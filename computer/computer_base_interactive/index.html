@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>计算机原理互动讲解</title>
+<meta name="claude:search" content="把一份计算机原理知识架构讲成可动手的互动页：从一行 c = a + b 穿过应用、操作系统、指令集、微架构、数字逻辑到晶体管七层，再按 M01–M08 八个模块逐一演示补码、UTF-8、NAND 门、加法器、触发器、玩具 CPU、流水线、Cache、虚拟内存、DMA、调度、容器、Amdahl 定律、MESI、Roofline、ECC 等。每个术语都有悬停弹出的大白话解释和比方。白底黑字、红色强调的报刊式排版，类似可交互的计算机组成原理教科书。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>一行代码，穿过计算机的七层</h1>
+   <p class="lead">笔记《计算机原理：完整研究专题知识架构》把计算机拆成八个模块、七个层次。这一页把它讲成能动手玩的演示：先点一点、拖一拖，再读「这说明」。</p>
+   <p>七层图里放的是购物车结算中再普通不过的一句 <code>c = a + b</code>。从上往下点，看它怎样从一行 Java 代码，变成一条机器指令、一串加法电路，最后变成几千个晶体管的开和关。</p>
+   <p class="small">带虚线下划线的词是术语，比如 <span class="t" data-k="cache">Cache</span>：鼠标停在上面（手机上轻点）会弹出一句大白话解释和一个比方。所有术语都收在页尾的「术语速查」里。</p>
+  </div>
+  <figure class="stackbox">
+   <div class="stk-end"><span>软件 · 抽象</span><span>同一句 c = a + b 在这一层的样子</span></div>
+   <ol class="stack" id="stack">
+    <li class="s1 on"><button class="sl" aria-expanded="true"><span class="ln">应用层<small>应用与业务任务</small></span><code>购物车结算：应付 = 商品价 + 运费</code></button>
+     <p class="say">用户只关心“一共要付多少钱”。这一层回答的是<b>用户想完成什么任务</b>；下面六层，都在为这个朴素的愿望服务。计算机原理研究的，正是这一层以下发生的一切。</p></li>
+    <li class="s2"><button class="sl" aria-expanded="false"><span class="ln">编程与运行时层<small>语言、编译器、虚拟机</small></span><code>int c = a + b;</code></button>
+     <p class="say">程序员写下一行高级语言，<span class="t" data-k="compiler">编译器</span>把它翻译成 CPU 认识的指令；Java 则先编成字节码，运行时再由 JVM 的 JIT 编成机器码。这一层回答<b>程序如何转化和运行</b>。<br><a class="mc" href="#m03">M03.5 机器级程序</a><a class="mc" href="#d-boot">M06.1 程序加载</a></p></li>
+    <li class="s3"><button class="sl" aria-expanded="false"><span class="ln">操作系统层<small>进程、线程、虚拟内存</small></span><code>进程被调度到一个 CPU 核心；a、b 住在它的虚拟内存里</code></button>
+     <p class="say">这行代码属于某个<span class="t" data-k="process">进程</span>。操作系统决定它什么时候能用 CPU（<span class="t" data-k="scheduler">调度</span>），并给它一套独立的<span class="t" data-k="vaddr">虚拟地址</span>空间，让 a、b 有地方放，又不会被别的程序踩到。这一层回答<b>如何管理和抽象资源</b>。<br><a class="mc" href="#d-sched">M06.3 进程与调度</a><a class="mc" href="#d-vm">M04.4 虚拟内存</a></p></li>
+    <li class="isa"><button class="sl" aria-expanded="false"><span class="ln">指令集层<small>ISA、寄存器、指令</small></span><code>add x3, x1, x2 &nbsp;⇒&nbsp; 0x002081B3</code></button>
+     <p class="say">编译结果是一条 RISC-V 指令：把寄存器 x1、x2 相加，结果放进 x3。<span class="t" data-k="isa">ISA</span> 规定了它的二进制格式 0x002081B3，任何 RISC-V 芯片都必须认得。这份“合同”把上面的软件和下面的硬件隔开，这一层回答<b>软件如何向处理器表达操作</b>。<br><a class="mc" href="#d-cpu">M03.1 指令集架构</a></p></li>
+    <li class="h1"><button class="sl" aria-expanded="false"><span class="ln">微架构层<small>流水线、Cache、分支预测</small></span><code>取指 → 译码 → 执行 → 访存 → 写回</code></button>
+     <p class="say">芯片内部，这条指令在<span class="t" data-k="pipeline">流水线</span>里走过五个阶段，前后还有别的指令在重叠执行；要是 a、b 不在寄存器里，还得先去 <span class="t" data-k="cache">Cache</span> 或内存里取。这一层回答<b>如何高效实现指令</b>。<br><a class="mc" href="#d-pipe">M03.4 流水线</a><a class="mc" href="#d-cache">M04.3 Cache</a></p></li>
+    <li class="h2"><button class="sl" aria-expanded="false"><span class="ln">数字逻辑层<small>组合逻辑、时序逻辑</small></span><code>64 个全加器串成进位链，时钟一到结果存进寄存器</code></button>
+     <p class="say"><span class="t" data-k="alu">ALU</span> 里的<span class="t" data-k="adder">加法器</span>由一串全加器组成，每一位算出“和”与“进位”交给下一位；<span class="t" data-k="clock">时钟</span>边沿一到，结果被锁进寄存器 x3。这一层回答<b>如何构建计算和控制电路</b>。<br><a class="mc" href="#d-adder">M02.3 加法器</a><a class="mc" href="#d-ff">M02.4 触发器</a></p></li>
+    <li class="h3"><button class="sl" aria-expanded="false"><span class="ln">器件层<small>晶体管、半导体</small></span><code>几千个晶体管同时开合：高电压 = 1，低电压 = 0</code></button>
+     <p class="say">每个逻辑门由几个 <span class="t" data-k="cmos">CMOS</span> <span class="t" data-k="transistor">晶体管</span>组成。一次 64 位加法要动用几千个晶体管，不到一纳秒就完成开合。这一层回答<b>如何实现物理开关和信号控制</b>。<br><a class="mc" href="#d-nand">M02.1–2.2 晶体管与逻辑门</a></p></li>
+   </ol>
+   <div class="stk-end"><span>硬件 · 物理</span><span>ISA 那条粗线是软件与硬件的分界</span></div>
+   <div class="stk-ctl">
+    <button class="b p" id="stk-next">往下一层</button>
+    <button class="b" id="stk-play">自动走一遍</button>
+   </div>
+   <p class="small" style="margin-top:10px">还有四个模块贯穿所有层：<a href="#m01">M01</a> 信息表示（每一层的数据最终都是 0 和 1）、<a href="#m05">M05</a> 互连与 I/O、<a href="#m07">M07</a> 并行、<a href="#m08">M08</a> 性能、功耗、可靠性与安全。</p>
+  </figure>
+ </div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a href="#map">地图</a>
+ <a href="#m01"><b>M01</b>信息</a>
+ <a href="#m02"><b>M02</b>电路</a>
+ <a href="#m03"><b>M03</b>CPU</a>
+ <a href="#m04"><b>M04</b>存储</a>
+ <a href="#m05"><b>M05</b>I/O</a>
+ <a href="#m06"><b>M06</b>操作系统</a>
+ <a href="#m07"><b>M07</b>并行</a>
+ <a href="#m08"><b>M08</b>性能</a>
+ <a href="#cases">案例</a>
+ <a href="#road">路线</a>
+ <a href="#glossary">术语</a>
+</div></nav>
+
+<main>
+
+<!-- ============ 地图与主线 ============ -->
+<section class="band pale" id="map">
+ <div class="wrap">
+  <h2>八个模块，回答八个根本问题</h2>
+  <p class="lead" style="margin-top:14px">计算机原理可以归结为八个问题。模块编号沿用原文，点一个直接跳过去。</p>
+  <div class="mods8">
+   <a href="#m01"><b>M01</b><span class="nm">信息与计算基础</span><span class="qq">信息如何表示？</span><span class="pl">把数字、文字、图像统一变成 0 和 1，并说清什么叫“能计算”。</span></a>
+   <a href="#m02"><b>M02</b><span class="nm">数字电路与硬件实现</span><span class="qq">逻辑如何实现？</span><span class="pl">用晶体管搭出逻辑门，再搭出加法器、寄存器和控制电路。</span></a>
+   <a href="#m03"><b>M03</b><span class="nm">指令集与处理器架构</span><span class="qq">指令如何执行？</span><span class="pl">CPU 怎样一条条取指、译码、执行，又怎样靠流水线提速。</span></a>
+   <a href="#m04"><b>M04</b><span class="nm">存储器与存储体系</span><span class="qq">数据如何存储？</span><span class="pl">寄存器、Cache、内存、SSD 怎样分层，地址又怎样翻译。</span></a>
+   <a href="#m05"><b>M05</b><span class="nm">计算机互连与输入输出</span><span class="qq">组件如何通信？</span><span class="pl">CPU、内存和外设之间，靠总线、中断和 DMA 交换数据。</span></a>
+   <a href="#m06"><b>M06</b><span class="nm">系统软件与操作系统</span><span class="qq">软件如何运行？</span><span class="pl">操作系统把硬件包装成进程、虚拟内存和文件，并负责分配。</span></a>
+   <a href="#m07"><b>M07</b><span class="nm">并行计算与异构系统</span><span class="qq">如何提高计算能力？</span><span class="pl">多核、GPU 一起干活，以及随之而来的同步与一致性成本。</span></a>
+   <a href="#m08"><b>M08</b><span class="nm">性能、功耗、可靠性与安全</span><span class="qq">如何评价和保障系统？</span><span class="pl">怎样测快慢、算功耗、防出错、守边界。</span></a>
+  </div>
+
+  <h2 style="margin-top:clamp(40px,5vw,64px)">八条主线：知识是怎样串起来的</h2>
+  <p class="lead" style="margin-top:14px">分类目录只说明“有什么”，原文认为更重要的是知识之间<b>为什么</b>相互依赖。下面每条主线都是一条因果链：选一条，沿着箭头走，标着「演示」的步骤可以直接跳过去动手试。</p>
+  <div class="seg" id="ln-seg" role="group" aria-label="选择主线" style="margin-top:18px">
+   <button class="b" data-i="0" aria-pressed="true">信息 → 电路</button>
+   <button class="b" data-i="1" aria-pressed="false">组件 → CPU</button>
+   <button class="b" data-i="2" aria-pressed="false">指令 → 执行</button>
+   <button class="b" data-i="3" aria-pressed="false">局部性 → 存储层次</button>
+   <button class="b" data-i="4" aria-pressed="false">地址 → 虚拟内存</button>
+   <button class="b" data-i="5" aria-pressed="false">设备 → I/O</button>
+   <button class="b" data-i="6" aria-pressed="false">单核 → 并行</button>
+   <button class="b" data-i="7" aria-pressed="false">机制 → 性能工程</button>
+  </div>
+  <div id="ln-body" aria-live="polite"></div>
+
+  <h2 style="margin-top:clamp(40px,5vw,64px)">九步发展脉络</h2>
+  <p class="lead" style="margin-top:14px">每一步都是在回应一个老问题：怎样算得更快、存得更多、让更多程序安全地共享同一台机器。</p>
+  <ol class="hist9">
+   <li><b>数学与机械计算</b><span>先有了“让机器按步骤自动算”和“用程序控制机器”的想法。</span></li>
+   <li><b>电子数字计算机</b><span>1940 年代，电子管取代齿轮和继电器，速度提升几个数量级。</span></li>
+   <li><b>存储程序思想</b><span>1945 年冯·诺依曼的 EDVAC 报告：指令和数据一起放进内存，换程序不用再改接线。</span></li>
+   <li><b>晶体管与集成电路</b><span>1947 年发明晶体管，1958 年后出现集成电路：机器变小、变可靠、变便宜。</span></li>
+   <li><b>微处理器</b><span>1971 年 Intel 4004 把 CPU 做进一块芯片，个人计算机随之普及。</span></li>
+   <li><b>缓存与流水线</b><span>CPU 越来越快、内存跟不上，于是用 Cache 分层、用流水线重叠执行。</span></li>
+   <li><b>多核与并行</b><span>2005 年前后单核频率撞上功耗墙，性能改靠多核和并行来扩展。</span></li>
+   <li><b>异构与专用加速器</b><span>GPU、NPU 等为图形、AI、网络这类特定任务定制硬件。</span></li>
+   <li><b>云计算与数据中心</b><span>计算机从一台机器，扩展成成千上万台协同工作的基础设施。</span></li>
+  </ol>
+ </div>
+</section>
+
+
+<!-- ============ M01 ============ -->
+<!-- ============ M01 ============ -->
+<section class="band" id="m01">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M01</span><div><h2>信息与计算基础</h2><p class="q">信息如何表示和计算？</p></div></div>
+  <div class="intro">
+   <p class="lead">计算机里只有一种东西：一串串 0 和 1。数字、文字、图片、声音，连程序本身，都要先编成这样的<span class="t" data-k="bit">位</span>，电路才能处理。这个模块研究“怎么编”：同一串位按不同规则去读，就是不同的数据；规则定得好，运算才能又快又准。</p>
+   <p class="hs"><b>通俗地说</b>就像 Java 里的 <code>byte[]</code>：同样 8 个位，当 <code>byte</code> 读是 −1，当无符号数读是 255，当字符读可能是乱码。类型并不存在内存里，而是“读的人”和“写的人”事先约定好的规则。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M01.1</b>数制与信息表示<span>二进制、十进制、十六进制、位、字节、字长、有符号数与无符号数、原码、反码、补码、定点数与浮点数、溢出、精度和舍入</span></li>
+   <li><b>M01.2</b>数据编码<span>ASCII、Unicode、UTF-8、数值编码与字符编码、图像音频视频的数字表示、数据压缩的基本思想、校验码与错误检测基础</span></li>
+   <li><b>M01.3</b>布尔代数与逻辑基础<span>命题逻辑、布尔变量与逻辑运算、与或非异或、真值表、逻辑表达式化简、德摩根定律</span></li>
+   <li><b>M01.4</b>计算模型基础<span>算法与可计算性、状态与状态转换、有限状态机、图灵机的基本思想、存储程序计算模型</span></li>
+  </ul>
+
+  <article class="demo" id="d-bits">
+   <div class="dh"><h3>一个字节的四种读法</h3><div class="tags"><span class="tag">M01.1 二进制 · 十六进制 · 补码 · 溢出</span></div></div>
+   <p class="how">点任意一位切换 0 / 1，或用下面的按钮加一、减一、求相反数，看同一个<span class="t" data-k="byte">字节</span>被读成四种不同的东西。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="bits" id="b-bits" role="group" aria-label="8 个位"></div>
+     <p class="small" style="margin:8px 0 0">最左边是最高位。按<span class="t" data-k="twos">补码</span>规则读的时候，它的权重不是 +128 而是 −128，所以也叫符号位。</p>
+     <p class="m01-calc" id="b-calc"></p>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="b-u">0</b><span>无符号整数</span></div>
+      <div class="k hot"><b id="b-s">0</b><span>有符号整数（补码）</span></div>
+      <div class="k"><b id="b-h">0x00</b><span><span class="t" data-k="hex">十六进制</span></span></div>
+      <div class="k"><b id="b-c">—</b><span><span class="t" data-k="ascii">ASCII</span> 字符</span></div>
+     </div>
+     <div class="row">
+      <button class="b p" id="b-inc">+1</button>
+      <button class="b" id="b-dec">−1</button>
+      <button class="b" id="b-neg">取反加一（求相反数）</button>
+     </div>
+     <div class="row" id="b-pre" role="group" aria-label="预设">
+      <button class="b" data-v="127">127</button>
+      <button class="b" data-v="128">−128</button>
+      <button class="b" data-v="255">−1</button>
+      <button class="b" data-v="65">'A'</button>
+     </div>
+     <p class="msg" id="b-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>位本身没有含义，含义来自解读规则：<code>1111 1111</code> 当无符号数是 255，当补码是 −1。补码就像汽车里程表：三位里程表从 000 倒退一格变成 999，于是 999 就可以当 −1 用。8 位补码能表示 −128 到 127，在 127 上再加 1，进位冲进符号位，结果“绕”成 −128，这就是<span class="t" data-k="overflow">溢出</span>。Java 的 <code>byte b = 127; b++;</code> 得到的正是 −128。</p>
+    </div>
+   </div>
+
+   <div class="m01-sub">
+    <h4>补码把减法变成加法</h4>
+    <p class="how">拖动 a 和 b，看 CPU 怎样不用减法器、只用加法器算出 a − b。</p>
+    <div class="dg">
+     <div class="stage pad">
+      <p class="small" style="margin:0 0 4px">第一步：求 −b，即把 b 的每一位取反，再加 1</p>
+      <div class="scroll"><table class="m01-col" id="s-neg"></table></div>
+      <p class="small" style="margin:14px 0 4px">第二步：a 加上 −b，丢掉冲出第 8 位的进位</p>
+      <div class="scroll"><table class="m01-col" id="s-add"></table></div>
+     </div>
+     <div class="side">
+      <div class="ctl"><label for="s-a">a</label><input type="range" id="s-a" min="-128" max="127" value="100"><output for="s-a">100</output></div>
+      <div class="ctl"><label for="s-b">b</label><input type="range" id="s-b" min="-128" max="127" value="45"><output for="s-b">45</output></div>
+      <div class="ro">
+       <div class="k hot"><b id="s-res">55</b><span>8 位加法器给出的 a − b</span></div>
+       <div class="k"><b id="s-true">55</b><span>数学上的 a − b</span></div>
+      </div>
+      <p class="msg" id="s-msg" aria-live="polite"></p>
+      <p class="note"><b>这说明</b>钟表上“倒拨 3 小时”和“正拨 9 小时”停在同一格，因为表盘只有 12 格。8 位寄存器同理只有 256 格，减去 b 等于加上 256 − b，而 256 − b 正好等于“b 取反再加 1”。所以 CPU 只要一个加法器和一排取反门，就能同时做加法和减法，有符号数和无符号数也共用同一套电路。真实结果超出 −128 到 127 时，答案就会绕回来，即溢出。</p>
+     </div>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-utf8">
+   <div class="dh"><h3>字符串在内存里长什么样</h3><div class="tags"><span class="tag">M01.2 ASCII · Unicode · UTF-8 · UTF-16</span></div></div>
+   <p class="how">在框里随便输入文字，逐个字符看它的编号和真正写进内存的字节；切换编码，比较占用的字节数。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <label class="small" for="u-in">输入文字（最多 40 个字符）</label>
+     <input type="text" id="u-in" maxlength="40" value="Hi 计算机 é" autocomplete="off" spellcheck="false">
+     <div class="scroll" style="margin-top:12px"><table id="u-tab"></table></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="u-enc" role="group" aria-label="选择编码">
+      <button class="b" data-e="8" aria-pressed="true">UTF-8</button>
+      <button class="b" data-e="16" aria-pressed="false">UTF-16</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="u-n">0</b><span>字符数（<span class="t" data-k="codepoint">码点</span>）</span></div>
+      <div class="k"><b id="u-len">0</b><span>Java <code>s.length()</code></span></div>
+     </div>
+     <div class="cmpb" id="u-bars"></div>
+     <p class="note"><b>这说明</b>字符串进内存分两步：先查 <span class="t" data-k="unicode">Unicode</span> 表拿到字符的编号（码点），再按编码规则把编号写成字节。<span class="t" data-k="utf8">UTF-8</span> 给英文只用 1 个字节，与 ASCII 完全兼容，汉字用 3 个字节；字节开头的红色前缀 <code>110</code>、<code>1110</code> 告诉读的人“这个字符一共占几个字节”，蓝色 <code>10</code> 表示“我是前一个字符的续字节”。乱码就是用错了规则，比如拿 GBK 去读 UTF-8 字节。Java 的 <code>s.length()</code> 数的是 UTF-16 单元（Java 9 起纯拉丁字符的字符串在内部会压成每字符 1 字节，但 <code>length()</code> 的含义不变），<code>s.getBytes(StandardCharsets.UTF_8).length</code> 才是写进文件或网络的字节数。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-float">
+   <div class="dh"><h3>0.1 为什么存不准</h3><div class="tags"><span class="tag">M01.1 浮点数 · 精度与舍入</span></div></div>
+   <p class="how">输入一个数或一个算式（支持 + − × ÷），看它变成<span class="t" data-k="float">浮点数</span>后的每一位和真正存进去的值；点任意一位可以翻转它。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="m01-fb" id="f-bits" role="group" aria-label="浮点数的各个位"></div>
+     <p class="fbl" style="margin:8px 0 0"><span><i style="background:var(--red)"></i>符号 1 位</span><span><i style="background:var(--slate)"></i><span id="f-el">指数 11 位</span></span><span><i style="background:var(--pale);box-shadow:inset 0 0 0 1px var(--rule)"></i><span id="f-ml">尾数 52 位</span></span></p>
+     <p class="m01-form" id="f-form"></p>
+     <p class="small" style="margin:0 0 4px">精确地说，内存里存的是这个二进制小数换成十进制后的值：</p>
+     <p class="m01-exact" id="f-exact"></p>
+    </div>
+    <div class="side">
+     <div class="ip" style="grid-template-columns:minmax(0,1fr)">
+      <input type="text" id="f-in" value="0.1" aria-label="输入数或算式" autocomplete="off" spellcheck="false">
+     </div>
+     <div class="seg" id="f-prec" role="group" aria-label="精度">
+      <button class="b" data-p="32" aria-pressed="false">32 位 float</button>
+      <button class="b" data-p="64" aria-pressed="true">64 位 double</button>
+     </div>
+     <div class="row" id="f-pre" role="group" aria-label="预设">
+      <button class="b" data-x="0.1">0.1</button>
+      <button class="b" data-x="0.5">0.5</button>
+      <button class="b" data-x="0.1+0.2" data-p="64">0.1+0.2</button>
+      <button class="b" data-x="16777217" data-p="32">16777217（float）</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="f-want">0.1</b><span>你想存的</span></div>
+      <div class="k"><b id="f-got">0.1</b><span>实际存进去的（约）</span></div>
+      <div class="k hot"><b id="f-err">0</b><span>误差</span></div>
+      <div class="k"><b id="f-gap">0</b><span>这附近相邻两个可表示数的间隔</span></div>
+     </div>
+     <p class="msg" id="f-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>浮点数是二进制的科学计数法：符号 × 1.<span class="t" data-k="mantissa">尾数</span> × 2<sup>指数</sup>。0.1 写成二进制是 0.000110011001100…，无限循环，就像 1/3 在十进制里写不完；尾数位用完只能<span class="t" data-k="rounding">舍入</span>，存进去的是“离 0.1 最近的那个二进制小数”。每做一次运算，结果还要再舍入一次，所以 0.1 + 0.2 算出来的数与直接写 0.3 存进去的数差了一个刻度。数越大刻度越粗：float 只有 24 位有效二进制数字，超过 2<sup>24</sup> 连整数都存不全。工程上，金额用 <code>BigDecimal</code> 或以“分”为单位的 <code>long</code>；比较浮点数用 <code>Math.abs(a − b) &lt; ε</code>，不用 <code>==</code>。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>为什么计算机普遍使用二进制？</summary><p>因为物理上区分两种状态最可靠。电路里“高电压 / 低电压”只要分得清两档，哪怕有噪声、元件有误差，也很少认错；十进制要分出 10 档电压，稍有干扰就会把 6 读成 7。<span class="t" data-k="transistor">晶体管</span>天然就是开关，两种状态正好对应 1 和 0，<span class="t" data-k="boolean">布尔代数</span>又提供了现成的运算规则（见 M02）。二进制写起来长，就用十六进制把每 4 位缩写成一个字符。</p></details>
+   <details><summary>补码如何将减法转化为加法？</summary><p>在 8 位里，−b 用“b 的每一位取反再加 1”表示，于是 a − b 就变成 a + (~b + 1)，冲出第 8 位的进位直接丢掉。原理和钟表一样：只有 256 格的表盘上，减 b 等于加 256 − b。好处是 CPU 只要一个加法器，加减法、有符号无符号都共用它。<a href="#d-bits">看上面的演示</a>。</p></details>
+   <details><summary>浮点数为什么存在精度误差？</summary><p>位数有限，而大多数十进制小数在二进制里是无限循环小数（0.1、0.2、0.3 都是），只能存最接近的那个值；每次运算后结果还要再舍入，误差会累积。浮点数可表示的点并不均匀：数越大，相邻两个可表示数之间的间隔越大。<a href="#d-float">看上面的演示</a>。</p></details>
+   <details><summary>字符串在内存中究竟如何表示？</summary><p>字符串就是一串字节。先用 Unicode 给每个字符一个编号（码点），再用编码规则（UTF-8、UTF-16、GBK 等）把编号写成字节。同一个字符串换一种编码，字节就不同；读写两端规则不一致就会乱码。C 语言还会在末尾放一个 0 字节表示结束，Java 则在对象里单独记录长度。<a href="#d-utf8">看上面的演示</a>。</p></details>
+   <details><summary>什么样的问题可以被算法计算？</summary><p><span class="t" data-k="turing">图灵机</span>给出了“可计算”的标准：凡是能拆成有限条机械规则、一步步照着做就能得出答案的问题，都可以计算。今天所有通用计算机的能力与图灵机等价，区别只在快慢和内存大小。但确实存在原理上无法计算的问题，最著名的是<span class="t" data-k="halting">停机问题</span>：不存在一个程序能判断任意程序会不会死循环。另外，“能算”不等于“算得快”，那是复杂度要研究的事。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M02 ============ -->
+<!-- ============ M02 ============ -->
+<section class="band pale" id="m02">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M02</span><div><h2>数字电路与硬件实现</h2><p class="q">逻辑如何通过硬件实现？</p></div></div>
+  <div class="intro">
+   <p class="lead">布尔逻辑只是纸上的规则，<span class="t" data-k="transistor">晶体管</span>让它变成真实的电路：高电压代表 1，低电压代表 0，晶体管是一个由电压控制的开关。开关组合成<span class="t" data-k="gate">逻辑门</span>，门组合成加法器和选择器，再加上能“记住”数据的<span class="t" data-k="flipflop">触发器</span>和统一节拍的<span class="t" data-k="clock">时钟</span>，CPU 需要的零件就齐了。</p>
+   <p class="hs"><b>通俗地说</b>像搭乐高：<span class="t" data-k="nand">NAND 门</span>这一种积木就能拼出所有逻辑。<span class="t" data-k="comb">组合逻辑</span>像 Java 里的纯函数，同样的输入永远得到同样的输出；<span class="t" data-k="seq">时序逻辑</span>像带成员变量的对象，结果还取决于它上一次记住了什么。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M02.1</b>半导体与晶体管基础<span>半导体和 PN 结、MOSFET、晶体管的开关特性、CMOS 基本结构、功耗、延迟和集成度</span></li>
+   <li><b>M02.2</b>逻辑门<span>AND、OR、NOT、NAND、NOR、XOR、XNOR、逻辑门的组合、功能完备性</span></li>
+   <li><b>M02.3</b>组合逻辑电路<span>多路选择器、译码器、编码器、加法器、比较器、ALU</span></li>
+   <li><b>M02.4</b>时序逻辑电路<span>锁存器、触发器、寄存器、计数器、时钟、建立时间与保持时间</span></li>
+   <li><b>M02.5</b>状态机与控制电路<span>有限状态机、状态转移、控制信号、微操作、控制器设计</span></li>
+   <li><b>M02.6</b>硬件描述与验证<span>Verilog / SystemVerilog 基础、模块化硬件设计、仿真、综合、时序分析、FPGA 入门</span></li>
+  </ul>
+
+  <article class="demo" id="d-nand">
+   <div class="dh"><h3>只用 NAND 搭出所有门</h3><div class="tags"><span class="tag">M02.1 CMOS · M02.2 逻辑门 · 功能完备性</span></div></div>
+   <p class="how">选一个要搭的门，再点电路左侧的 A、B（或下面的按钮、真值表的行）切换输入；红线是 1，灰线是 0。切到“晶体管”看单个 NAND 门里面的开关。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="n-svg" aria-label="用 NAND 门搭成的电路"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="n-gate" role="group" aria-label="目标门">
+      <button class="b" data-g="not" aria-pressed="false">NOT</button>
+      <button class="b" data-g="and" aria-pressed="false">AND</button>
+      <button class="b" data-g="or" aria-pressed="false">OR</button>
+      <button class="b" data-g="xor" aria-pressed="true">XOR</button>
+      <button class="b" data-g="nor" aria-pressed="false">NOR</button>
+     </div>
+     <div class="seg" id="n-view" role="group" aria-label="视图">
+      <button class="b" data-v="gate" aria-pressed="true">门电路</button>
+      <button class="b" data-v="cmos" aria-pressed="false">晶体管（单个 NAND）</button>
+     </div>
+     <div class="props">
+      <button class="sw" id="n-a" aria-pressed="false"><span class="sv">A</span>输入<em>0</em></button>
+      <button class="sw" id="n-b" aria-pressed="true"><span class="sv">B</span>输入<em>1</em></button>
+     </div>
+     <div class="row" style="align-items:flex-start;gap:16px">
+      <table class="m02-tt" id="n-tt"></table>
+      <div class="ro" style="flex:1 1 140px">
+       <div class="k hot"><b id="n-cnt">4</b><span>需要的 NAND 门</span></div>
+       <div class="k"><b id="n-tr">16</b><span>约合晶体管（每个 NAND 4 个）</span></div>
+      </div>
+     </div>
+     <p class="msg" id="n-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>NAND 只在两个输入都是 1 时输出 0，其余都输出 1。把它的两个输入接在一起就是 NOT；NAND 后面再接一个 NOT 就是 AND；先把 A、B 各自取反再 NAND，就是 OR（这正是<span class="t" data-k="demorgan">德摩根定律</span>：¬(¬A ∧ ¬B) = A ∨ B）。既然与、或、非都能拼出来，任何逻辑都能拼出来，这叫<span class="t" data-k="complete">功能完备性</span>。在晶体管层面，一个 <span class="t" data-k="cmos">CMOS</span> NAND 只要 4 个开关：上面两个并联接电源，下面两个串联接地，只有 A、B 都为 1 时下面的路才通，输出被拉到 0。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-adder">
+   <div class="dh"><h3>4 位行波进位加法器</h3><div class="tags"><span class="tag">M02.3 加法器 · ALU 的核心</span></div></div>
+   <p class="how">点 A、B 的各位设定两个 4 位数；按“逐级传播”看进位怎样从右往左一级级传过去。点任意一个全加器，查看它内部的计算。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="a-svg" aria-label="4 个全加器串联"></svg></div></div>
+    <div class="side">
+     <div class="m02-bits" id="a-A" role="group" aria-label="A 的 4 位"></div>
+     <div class="m02-bits" id="a-B" role="group" aria-label="B 的 4 位"></div>
+     <div class="row"><button class="b p" id="a-go">逐级传播</button></div>
+     <div class="ro">
+      <div class="k hot"><b id="a-sum">12</b><span>A + B</span></div>
+      <div class="k"><b id="a-chain">3 级</b><span>这次进位最多连续传递</span></div>
+     </div>
+     <p class="calc" id="a-fa"></p>
+     <p class="msg" id="a-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>一位加法只做两件事：本位和 s = a ⊕ b ⊕ c<sub>in</sub>，向高位的进位 c<sub>out</sub> = a·b + c<sub>in</sub>·(a ⊕ b)，用 2 个异或门、2 个与门、1 个或门就能实现，这叫全加器。把 4 个全加器串起来，每一位都得等右边那一位的进位到了才能定下结果，像推倒一排多米诺骨牌，所以叫<span class="t" data-k="ripple">行波进位</span>。位数越多，最坏情况下要等的级数越多：64 位加法如果纯靠行波要串 64 级，于是真实 CPU 用“超前进位”提前并行算出各位进位，缩短这条<span class="t" data-k="critpath">关键路径</span>。加法器再配上与、或、移位等电路和一个<span class="t" data-k="mux">多路选择器</span>，就是 <span class="t" data-k="alu">ALU</span>。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-ff">
+   <div class="dh"><h3>时钟、触发器与寄存器</h3><div class="tags"><span class="tag">M02.4 时序逻辑 · M02.5 状态机</span></div></div>
+   <p class="how">随时点 D 切换输入，再点“打一拍”或打开自动时钟。对比两条线：组合电路的输出 ¬D 立刻跟着变，触发器的 Q 只在时钟上升沿那一刻才更新。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><canvas id="ff-cv" aria-label="时钟、D、¬D、Q 与计数器的波形图"></canvas></div></div>
+    <div class="side">
+     <div class="props" style="grid-template-columns:minmax(0,1fr)">
+      <button class="sw" id="ff-d" aria-pressed="true"><span class="sv">D</span>数据输入<em>1</em></button>
+     </div>
+     <div class="row">
+      <button class="b p" id="ff-tick">打一拍（上升沿）</button>
+      <button class="b" id="ff-auto" aria-pressed="true">自动时钟</button>
+      <button class="b" id="ff-reset">计数器清零</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="ff-nd">0</b><span>¬D（组合逻辑，立刻变）</span></div>
+      <div class="k hot"><b id="ff-q">0</b><span>Q（触发器，上升沿才变）</span></div>
+      <div class="k"><b id="ff-c">0000</b><span>4 位<span class="t" data-k="counter">计数器</span>（每拍 +1）</span></div>
+     </div>
+     <p class="msg" id="ff-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>组合逻辑没有记忆，输入一变输出就跟着变；触发器内部有一个反馈回路能“自锁”，只在时钟由 0 跳到 1 的瞬间把 D 抄进来，其余时间 D 怎么变都不理。把 n 个触发器并排，共用一个时钟，就是 n 位<span class="t" data-k="register">寄存器</span>；计数器则是“寄存器 + 加 1 电路”，每拍把自己的值加 1 后写回。D 必须在上升沿之前稳定一小段时间、之后再保持一小段时间，分别叫<span class="t" data-k="setup">建立时间与保持时间</span>，违反了 Q 可能处于不确定的<span class="t" data-k="metastable">亚稳态</span>（演示中贴着上升沿切换 D 会被标红，但仍按边沿时的 D 采样）。“状态 + 时钟 + 转移规则”合在一起，就是<span class="t" data-k="fsm">有限状态机</span>，CPU 的控制单元正是这样一台状态机。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>如何从 NAND 门构建其他逻辑门？</summary><p>NOT：把 NAND 的两个输入接在一起，NAND(A, A) = ¬A。AND：NAND 后面接一个 NOT，共 2 个。OR：先把 A、B 分别取反再 NAND，¬(¬A ∧ ¬B) = A ∨ B，共 3 个。XOR 用 4 个，NOR 用 4 个。与、或、非齐了，任何布尔函数都能搭出来。<a href="#d-nand">看上面的演示</a>。</p></details>
+   <details><summary>如何用逻辑门实现加法器？</summary><p>先做一位的全加器：和 = a ⊕ b ⊕ c<sub>in</sub>，进位 = a·b + c<sub>in</sub>·(a ⊕ b)。再把 n 个全加器串起来，低位的进位接到高位的进位输入，就是 n 位行波进位加法器。它简单但慢，现代 CPU 用超前进位等结构并行算出进位。配合补码，同一个加法器也能做减法。<a href="#d-adder">看上面的演示</a>。</p></details>
+   <details><summary>寄存器如何保存状态？</summary><p>最小的存储单元是锁存器：两个门首尾相接形成反馈回路，输出又回到输入，只要通电就能一直“自锁”在 0 或 1。在锁存器外面加上时钟控制，让它只在上升沿接收新值，就是触发器。n 个触发器并排、共用时钟，就是 n 位寄存器。<a href="#d-ff">看上面的演示</a>。</p></details>
+   <details><summary>时钟如何协调不同电路的动作？</summary><p>时钟是一个固定频率的方波，所有寄存器在同一个上升沿一起更新。两拍之间，组合电路有一整个周期去把结果算稳；下一拍到来时，寄存器再统一把结果存下来。所以时钟周期必须大于最慢那条组合电路路径（关键路径）的延迟加上建立时间，这就决定了芯片能跑的最高主频。3 GHz 意味着每拍只有约 0.33 纳秒。</p></details>
+   <details><summary>组合逻辑和时序逻辑有什么根本区别？</summary><p>根本区别是有没有记忆。组合逻辑的输出只由当前输入决定，像纯函数；时序逻辑的输出还取决于内部保存的状态，像有成员变量的对象。时序电路 = 组合逻辑 + 寄存器 + 时钟：寄存器保存当前状态，组合逻辑根据“当前状态 + 输入”算出下一个状态，时钟决定什么时候切换，这就是有限状态机。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M03 ============ -->
+<section class="band" id="m03">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M03</span><div><h2>指令集与处理器架构</h2><p class="q">指令如何被处理器执行？</p></div></div>
+  <div class="intro">
+   <p class="lead">CPU 只听得懂一种语言：一条条<span class="t" data-k="machinecode">机器指令</span>。<span class="t" data-k="isa">指令集架构（ISA）</span>规定这门语言有哪些“单词”：能做哪些运算、有多少<span class="t" data-k="register">寄存器</span>、出错时怎么处理；<span class="t" data-k="uarch">微架构</span>决定 CPU 内部用什么电路、多快地把这些指令做完。理解这一层，就知道你写的每一行代码最后变成了什么。</p>
+   <p class="hs"><b>通俗地说</b>ISA 像 Java 里的 <code>interface</code>，微架构是它的实现类。x86-64 这个“接口”由 Intel 和 AMD 各自实现，ARM 也有苹果、高通等多家实现。只要接口不变，编译好的程序（调用方）一行不改，就能在新一代 CPU 上跑得更快。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M03.1</b>指令集架构 ISA<span>指令、操作码和操作数、寄存器集合、数据类型与寻址方式、指令格式、异常与中断的体系结构定义、特权级与系统指令、RISC 与 CISC</span></li>
+   <li><b>M03.2</b>CPU 基本组成<span>程序计数器 PC、指令寄存器、通用寄存器、ALU、控制单元、数据通路、状态寄存器</span></li>
+   <li><b>M03.3</b>指令执行过程<span>取指、译码、读取操作数、执行、访存、写回、控制流转移</span></li>
+   <li><b>M03.4</b>处理器微架构<span>单周期与多周期处理器、流水线、数据冒险、控制冒险和结构冒险、转发与流水线停顿、分支预测、乱序执行、寄存器重命名、推测执行</span></li>
+   <li><b>M03.5</b>机器级程序<span>汇编语言、函数调用约定、栈帧、寄存器分配、ELF 基础、机器码与反汇编、异常和特权级切换</span></li>
+   <li><b>M03.6</b>处理器设计与演进<span>单核处理器、多核处理器、处理器流水线深度、SIMD 指令、向量处理、RISC-V 等开放 ISA</span></li>
+  </ul>
+
+  <article class="demo" id="d-cpu">
+   <div class="dh"><h3>单步执行一台玩具 CPU：一条指令的五步</h3><div class="tags"><span class="tag">M03.2 CPU 组成</span><span class="tag">M03.3 指令执行过程</span><span class="tag">M03.5 机器码</span></div></div>
+   <p class="how">点「走一个阶段」，看一条指令依次经过取指、译码、执行、访存、写回；红色是这一步正在工作的部件和连线。</p>
+   <div class="m03-cpu">
+    <div class="stage">
+     <div class="fig"><svg id="cpu-svg" role="img" aria-label="CPU 数据通路：程序计数器、指令内存、指令寄存器、控制单元、寄存器堆、ALU 和数据内存"></svg></div>
+     <p class="m03-msg" id="cpu-msg" aria-live="polite"></p>
+    </div>
+    <div class="m03-cols">
+     <div class="side">
+      <div class="seg" id="cpu-prog" role="group" aria-label="选择程序">
+       <button class="b" data-p="0" aria-pressed="true">求和 5+4+…+1</button>
+       <button class="b" data-p="1" aria-pressed="false">找数组最大值</button>
+      </div>
+      <div class="row">
+       <button class="b p" id="cpu-step">走一个阶段</button>
+       <button class="b" id="cpu-ins">执行一条指令</button>
+       <button class="b" id="cpu-run" aria-pressed="false">连续运行</button>
+       <button class="b" id="cpu-reset">重置</button>
+      </div>
+      <div class="ctl"><label for="cpu-spd">运行速度</label><input type="range" id="cpu-spd" min="1" max="5" value="3"><output for="cpu-spd">中</output></div>
+      <div class="ro">
+       <div class="k hot"><b id="cpu-stage">—</b><span>当前阶段</span></div>
+       <div class="k"><b id="cpu-pc">0x00</b><span>程序计数器 PC</span></div>
+       <div class="k"><b id="cpu-cyc">0</b><span>时钟周期</span></div>
+       <div class="k"><b id="cpu-ret">0</b><span>已完成指令</span></div>
+      </div>
+     </div>
+     <div>
+      <h4 class="m03-h">高级语言（Java）</h4>
+      <pre class="codebox m03-src" id="cpu-src"></pre>
+      <h4 class="m03-h">编译成汇编与机器码（RISC-V）</h4>
+      <div class="scroll"><table class="m03-asm" id="cpu-asm"></table></div>
+     </div>
+     <div>
+      <h4 class="m03-h">把当前指令的 32 位拆开看</h4>
+      <p class="small" id="cpu-cur"></p>
+      <div class="m03-fields" id="cpu-fields"></div>
+      <h4 class="m03-h">寄存器</h4>
+      <div class="m03-regs" id="cpu-regs"></div>
+      <div id="cpu-memwrap"><h4 class="m03-h">数据内存（数组 a）</h4><div class="m03-regs" id="cpu-mem"></div></div>
+     </div>
+    </div>
+    <p class="note"><b>这说明</b>CPU 并不“理解”程序，它只是不停重复同一套动作：按 <span class="t" data-k="pc">PC</span> 取一条指令 → <span class="t" data-k="cu">控制单元</span>看<span class="t" data-k="opcode">操作码</span>决定接通哪些线路 → <span class="t" data-k="alu">ALU</span> 计算 → 把结果写回<span class="t" data-k="register">寄存器</span> → 改 PC。Java 里的 <code>for</code> 和 <code>if</code>，到机器层面只剩一种东西：会改写 PC 的分支指令（看 <code>bne</code> 怎样把 PC 拨回 loop）。右侧机器码是真实的 RISC-V RV32I 编码，可以拿反汇编工具验证；字段被拆得七零八落的分支立即数，是为了让硬件布线更简单。这台玩具 CPU 是<span class="t" data-k="singlecycle">多周期</span>设计：每条指令固定走满 5 步、每步一个时钟周期，所以每条指令 5 个周期；下一个演示的<span class="t" data-k="pipeline">流水线</span>会让它们重叠起来。</p>
+   </div>
+  </article>
+
+  <article class="demo" id="d-pipe">
+   <div class="dh"><h3>五级流水线：让指令像洗衣房一样重叠起来</h3><div class="tags"><span class="tag">M03.4 流水线 · 冒险 · 转发 · 分支预测</span></div></div>
+   <p class="how">选一种情况，看每条指令在每个时钟周期处在哪一级；「下一周期」可以一格一格推进。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="small m03-key">IF 取指 · ID 译码并读寄存器 · EX 执行 · MEM 访存 · WB 写回 · 停 = 原地等待（气泡）</p>
+     <div class="scroll"><table class="m03-pipe" id="pp-tab"></table></div>
+     <p class="calc" id="pp-now" aria-live="polite"></p>
+     <div class="m03-bp">
+      <h4 class="m03-h">小实验：分支预测器能猜多准？</h4>
+      <div class="seg" id="bp-pat" role="group" aria-label="分支的实际跳转规律">
+       <button class="b" data-p="0" aria-pressed="true">循环 10 次 × 4 轮</button>
+       <button class="b" data-p="1" aria-pressed="false">跳、不跳交替</button>
+       <button class="b" data-p="2" aria-pressed="false">随机</button>
+      </div>
+      <div class="seg" id="bp-pr" role="group" aria-label="预测方法">
+       <button class="b" data-r="0" aria-pressed="false">总猜「跳」</button>
+       <button class="b" data-r="1" aria-pressed="false">1 位：照抄上次</button>
+       <button class="b" data-r="2" aria-pressed="true">2 位饱和计数器</button>
+      </div>
+      <div class="m03-seq" id="bp-seq" aria-label="40 次分支的实际结果，红色为猜错"></div>
+      <div class="m03-bst" id="bp-st"><span>强不跳</span><span>弱不跳</span><span>弱跳</span><span>强跳</span></div>
+      <p class="calc" id="bp-out"></p>
+     </div>
+    </div>
+    <div class="side">
+     <div class="seg" id="pp-mode" role="group" aria-label="选择情况">
+      <button class="b" data-m="0" aria-pressed="false">不用流水线</button>
+      <button class="b" data-m="1" aria-pressed="false">理想流水线</button>
+      <button class="b" data-m="2" aria-pressed="true">数据冒险 · 停顿</button>
+      <button class="b" data-m="3" aria-pressed="false">数据冒险 · 转发</button>
+      <button class="b" data-m="4" aria-pressed="false">分支预测失败</button>
+     </div>
+     <div class="row">
+      <button class="b p" id="pp-next">下一周期</button>
+      <button class="b" id="pp-play" aria-pressed="false">播放</button>
+      <button class="b" id="pp-all">显示全部</button>
+     </div>
+     <div class="ro">
+      <div class="k hot"><b id="pp-t">—</b><span>总时钟周期</span></div>
+      <div class="k"><b id="pp-cpi">—</b><span>平均每条指令周期数 CPI</span></div>
+      <div class="k"><b id="pp-sp">—</b><span>比不用流水线快</span></div>
+     </div>
+     <p class="msg m03-why" id="pp-why"></p>
+     <p class="note"><b>这说明</b>想象洗衣房有洗衣机、烘干机、叠衣台。不用流水线：一筐衣服洗完、烘完、叠完才开始下一筐；流水线：第一筐进烘干机时，第二筐已经进了洗衣机。每筐衣服花的总时间（<span class="t" data-k="latency">延迟</span>）没变短，但单位时间完成的筐数（<span class="t" data-k="throughput">吞吐量</span>）大大提高。<span class="t" data-k="hazard">冒险</span>就是“下一筐要用上一筐还没烘干的床单”（数据冒险），或者“还不知道下一筐该洗哪一筐”（控制冒险）。对付它们的办法：原地<span class="t" data-k="stall">停顿</span>、<span class="t" data-k="forwarding">转发</span>（烘干机一出就直接递过去）、<span class="t" data-k="branchpred">分支预测</span>（先猜一个，猜错再重来）。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>ISA 为什么是软硬件之间的契约？</summary><p>ISA 规定了软件“看得见”的一切：有哪些指令、每条指令的二进制格式和效果、有多少寄存器、内存怎么寻址、发生异常时跳到哪里、哪些指令只有<span class="t" data-k="priv">特权级</span>高的内核才能执行。编译器和操作系统只按这份规定生成代码；CPU 厂商只要保证“行为符合规定”，内部怎么实现随便。就像一份 HTTP 接口文档：调用方只看文档，服务端从单机重构成集群，调用方也不用改。这就是为什么 20 年前编译的 x86 程序今天还能直接运行。</p></details>
+   <details><summary>一条机器指令在 CPU 内部经历什么过程？</summary><p>按 PC 从内存<b>取指</b>，放进指令寄存器；控制单元<b>译码</b>，看操作码决定要做什么，同时从寄存器堆读出操作数；ALU <b>执行</b>运算，或者算内存地址、比较分支条件；只有读写内存的指令需要<b>访存</b>；最后<b>写回</b>结果到寄存器，并把 PC 改成下一条（或跳转目标）。<a href="#d-cpu">看上面的玩具 CPU</a> 一步一步走。</p></details>
+   <details><summary>流水线为什么能提升吞吐量？</summary><p>把一条指令拆成 5 段，每段由独立的硬件负责，于是 5 条指令可以同时处在不同段里。单条指令从进到出的时间并没有变短，但稳定之后每个周期都能完成一条，吞吐量接近提高到 5 倍；而且每段电路更短，时钟频率还能定得更高。<a href="#d-pipe">看流水线演示</a>：5 条指令从 25 个周期降到 9 个，指令越多，CPI 越接近 1。</p></details>
+   <details><summary>为什么流水线会产生冒险？</summary><p>因为指令被重叠执行了，而程序原本假设“一条做完再做下一条”。后一条要用前一条还没算出或还没写回的结果，是数据冒险；分支还没算出跳不跳，就得决定下一条从哪里取，是控制冒险；两条指令同一时刻要用同一个硬件部件，是结构冒险。对策分别是停顿、转发、分支预测和增加硬件。</p></details>
+   <details><summary>分支预测和乱序执行解决什么问题？</summary><p>两者都是为了让流水线别闲着。<b>分支预测</b>：不等条件算出来，先猜一个方向继续取指执行，猜对就白赚，猜错就冲刷重来，现代 CPU 一次猜错要损失十几个周期。<b>乱序执行</b>：一条指令在等数据（例如等一次缓存缺失）时，先把后面不依赖它的指令拿去执行，最后再按原顺序“提交”结果，所以程序看起来仍是按顺序执行的。<span class="t" data-k="rename">寄存器重命名</span>负责消除“碰巧用了同一个寄存器名”造成的假依赖。这种“先做、必要时撤销”的做法统称<span class="t" data-k="spec">推测执行</span>，M08 会讲它带来的安全问题。</p></details>
+   <details><summary>为什么同一 ISA 可以有不同微架构？</summary><p>ISA 只规定“做什么”，不规定“怎么做”。同一套 ARM 指令，可以用几级流水线、一次只发射一两条指令的省电小核来实现，也可以用十几级流水线、每周期发射多条、带巨大乱序窗口的高性能大核来实现；手机里的大小核就是同一 ISA 的两种微架构，同一个程序可以在它们之间迁移运行。Intel 和 AMD 都实现 x86-64，内部设计却完全不同。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M04 ============ -->
+<section class="band pale" id="m04">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M04</span><div><h2>存储器与存储体系</h2><p class="q">数据如何存储和访问？</p></div></div>
+  <div class="intro">
+   <p class="lead">CPU 一纳秒能做好几次运算，可从内存取一个数要等约 100 纳秒。没有哪种存储器能同时做到又快、又大、又便宜、断电不丢，于是计算机把几种存储器叠成<span class="t" data-k="hierarchy">存储层次</span>：靠近 CPU 的小而快，远处的大而慢，再靠 <span class="t" data-k="cache">Cache</span> 和<span class="t" data-k="locality">局部性原理</span>让常用数据总在手边。另一边，操作系统和硬件用<span class="t" data-k="vaddr">虚拟地址</span>给每个程序一块看起来独占的内存。</p>
+   <p class="hs"><b>通俗地说</b>就像后端服务的多级缓存：进程内的本地缓存（如 Caffeine）≈ L1/L2，Redis ≈ 内存，MySQL 和磁盘 ≈ SSD/HDD。热点数据放近处，命中率决定接口快慢；容量、淘汰策略、一致性这些问题，在 CPU 里一个都不少。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M04.1</b>存储器基础<span>存储单元与地址、容量、带宽和延迟、易失性与非易失性、SRAM 与 DRAM、ROM 与闪存</span></li>
+   <li><b>M04.2</b>存储层次<span>寄存器、L1、L2、L3 Cache、主存 DRAM、SSD、HDD、存储层次的成本与性能权衡</span></li>
+   <li><b>M04.3</b>Cache 机制<span>时间局部性与空间局部性、Cache line、直接映射、组相联和全相联、写直达与写回、替换策略、命中率、缺失率和缺失代价</span></li>
+   <li><b>M04.4</b>虚拟内存与地址转换<span>虚拟地址与物理地址、页与页表、多级页表、TLB、MMU、缺页异常、页面置换</span></li>
+   <li><b>M04.5</b>内存保护与共享<span>地址空间、内存访问权限、用户态与内核态的内存隔离、共享内存、内存映射文件</span></li>
+   <li><b>M04.6</b>持久化存储基础<span>块设备、文件系统与块存储的关系、SSD 基本原理、存储控制器、持久化与缓存语义</span></li>
+  </ul>
+
+  <article class="demo" id="d-pyramid">
+   <div class="dh"><h3>存储金字塔：越快的越小，越大的越慢</h3><div class="tags"><span class="tag">M04.1 存储器基础</span><span class="tag">M04.2 存储层次</span></div></div>
+   <p class="how">点金字塔的任意一层，看它靠什么原理存数据；右边切到「如果 1 纳秒 = 1 秒」，感受各层差距。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="py-svg" role="group" aria-label="存储金字塔：从寄存器到机械硬盘"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="py-mode" role="group" aria-label="时间显示方式">
+      <button class="b" data-m="0" aria-pressed="true">真实延迟</button>
+      <button class="b" data-m="1" aria-pressed="false">如果 1 纳秒 = 1 秒</button>
+     </div>
+     <div class="m04-bars" id="py-bars"></div>
+     <div class="m04-axis" id="py-axis" aria-hidden="true"></div>
+     <div class="m04-info" id="py-info" aria-live="polite"></div>
+     <p class="note"><b>这说明</b>从 L1 到内存差约 100 倍，从内存到机械硬盘又差约 10 万倍。存储层次之所以能工作，是因为绝大多数访问都落在最上面几层（局部性）。性能优化很大一部分就是让数据待在更高的层：结构紧凑、顺序访问、批量读写、加缓存。</p>
+     <p class="small">延迟与容量为当代常见硬件的量级（约数），不同型号差异很大；横条按对数刻度画，每一格是 1000 倍。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-cache">
+   <div class="dh"><h3>Cache 模拟器：同一个数组，换个遍历顺序</h3><div class="tags"><span class="tag">M04.3 局部性 · 缓存行 · 映射方式 · 替换策略 · 命中率</span></div></div>
+   <p class="how">选访问模式和映射方式，点「单步」或「播放」。左边每一格是 <code>int[16][8]</code> 数组的一个元素，每 4 个元素（16 字节）是一个<span class="t" data-k="cacheline">缓存行</span>，Cache 一共只能放 8 行。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="m04-arr" id="ca-arr" aria-label="数组访问情况：红色为缺失，蓝色为命中，浅色为已在 Cache 中"></div>
+     <p class="calc m04-addr2" id="ca-addr" aria-live="polite"></p>
+     <h4 class="m04-h">Cache 里现在有什么（8 行）</h4>
+     <div class="m04-lines" id="ca-lines"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="ca-pat" role="group" aria-label="访问模式">
+      <button class="b" data-p="0" aria-pressed="true">行优先遍历</button>
+      <button class="b" data-p="1" aria-pressed="false">列优先遍历</button>
+      <button class="b" data-p="2" aria-pressed="false">随机访问</button>
+      <button class="b" data-p="3" aria-pressed="false">反复用小数组</button>
+     </div>
+     <div class="seg" id="ca-map" role="group" aria-label="映射方式">
+      <button class="b" data-m="0" aria-pressed="true">直接映射</button>
+      <button class="b" data-m="1" aria-pressed="false">2 路组相联</button>
+      <button class="b" data-m="2" aria-pressed="false">全相联</button>
+     </div>
+     <div class="row">
+      <button class="b p" id="ca-step">单步</button>
+      <button class="b" id="ca-play" aria-pressed="false">播放</button>
+      <button class="b" id="ca-all">跑完</button>
+      <button class="b" id="ca-reset">重来</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="ca-n">0 / 64</b><span>已访问</span></div>
+      <div class="k hot"><b id="ca-hr">—</b><span>命中率</span></div>
+      <div class="k"><b id="ca-amat">—</b><span>平均访存时间</span></div>
+     </div>
+     <pre class="codebox" id="ca-code"></pre>
+     <p class="note"><b>这说明</b>行优先遍历时，一次缺失会把整整一行（4 个 int）搬进 Cache，后面 3 次都命中，这是<b>空间局部性</b>；反复用小数组，第一遍之后全部命中，这是<b>时间局部性</b>。列优先每次都跳到下一行，刚搬进来的另外 3 个元素还没用上就被挤走，命中率掉到 0。直接映射里还有“冲突缺失”：几个行恰好映射到同一组就互相挤占；组相联、全相联更灵活，但硬件要同时比较更多 tag，更贵也更慢。常见 x86 CPU 的 L1 数据缓存是 8–12 路组相联、每行 64 字节。</p>
+     <p class="small">假设命中 1 ns、缺失代价 80 ns（量级示意）。Java 的二维数组其实是“数组的数组”，每一行内部连续；这里按整块连续来画，结论一样。随机序列为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-vm">
+   <div class="dh"><h3>虚拟地址 → 物理地址：MMU 的一次翻译</h3><div class="tags"><span class="tag">M04.4 虚拟内存 · TLB · 页表 · 缺页</span><span class="tag">M04.5 隔离与共享</span></div></div>
+   <p class="how">选一个情景（或自己输入地址），点「下一步」，看 <span class="t" data-k="mmu">MMU</span> 怎样查 <span class="t" data-k="tlb">TLB</span>、查<span class="t" data-k="pagetable">页表</span>，必要时请操作系统帮忙。地址按 16 位、每<span class="t" data-k="page">页</span> 4 KB 简化。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="m04-vm">
+      <div class="m04-box m04-wide" id="vm-vab">
+       <h4>地址 <span class="m04-osb" id="vm-os" hidden>操作系统接管中（内核态）</span></h4>
+       <div id="vm-addr"></div>
+      </div>
+      <div class="m04-box" id="vm-tlbb"><h4>TLB：最近用过的翻译（4 项）</h4><div class="scroll"><table class="m04-tb" id="vm-tlb"></table></div></div>
+      <div class="m04-box" id="vm-ptb"><h4 id="vm-pth">进程 A 的页表</h4><div class="scroll"><table class="m04-tb" id="vm-pt"></table></div></div>
+      <div class="m04-box m04-wide" id="vm-pmb"><h4>物理内存：8 个页框，每个 4 KB</h4><div class="m04-frames" id="vm-pm"></div><p class="m04-disk" id="vm-disk"></p></div>
+     </div>
+    </div>
+    <div class="side">
+     <div class="seg" id="vm-pre" role="group" aria-label="情景">
+      <button class="b" data-i="0" aria-pressed="false">TLB 命中</button>
+      <button class="b" data-i="1" aria-pressed="true">TLB 未命中</button>
+      <button class="b" data-i="2" aria-pressed="false">缺页异常</button>
+      <button class="b" data-i="3" aria-pressed="false">写只读页</button>
+      <button class="b" data-i="4" aria-pressed="false">进程 B 用同一地址</button>
+     </div>
+     <div class="row">
+      <div class="seg" id="vm-pr" role="group" aria-label="进程">
+       <button class="b" data-p="A" aria-pressed="true">进程 A</button>
+       <button class="b" data-p="B" aria-pressed="false">进程 B</button>
+      </div>
+      <div class="seg" id="vm-op" role="group" aria-label="读或写">
+       <button class="b" data-w="0" aria-pressed="true">读</button>
+       <button class="b" data-w="1" aria-pressed="false">写</button>
+      </div>
+     </div>
+     <div class="ip m04-ip"><input type="text" id="vm-in" value="0xF0A8" aria-label="虚拟地址（十六进制，0x0000 到 0xFFFF）" spellcheck="false" autocomplete="off"><button class="b" id="vm-go">翻译</button></div>
+     <div class="row">
+      <button class="b p" id="vm-next">下一步</button>
+      <button class="b" id="vm-auto" aria-pressed="false">自动播放</button>
+      <button class="b" id="vm-again">从头再看</button>
+      <button class="b" id="vm-reset">重置页表</button>
+     </div>
+     <ol class="m04-steps" id="vm-steps" aria-live="polite"></ol>
+     <div class="ro">
+      <div class="k hot"><b id="vm-res">…</b><span>翻译结果</span></div>
+      <div class="k"><b id="vm-cost" style="font-size:18px">…</b><span>额外代价</span></div>
+     </div>
+     <p class="note"><b>这说明</b>每个进程都以为自己从 0x0000 开始独占整片地址空间（这里简化成 64 KB；真实 64 位系统通常用 48 位虚拟地址，约 256 TB），实际住在哪由页表决定。同一个 0x1234，在 A 里落到页框 5，在 B 里落到页框 6，互不干扰，这是<b>隔离</b>；共享库 libc 两边都映射到页框 0，只占一份物理内存，这是<b>共享</b>。页表在内存里，每次都查太慢，所以有 TLB 缓存翻译结果；遇到<span class="t" data-k="pagefault">缺页</span>或越权访问，硬件自己解决不了，就触发异常交给操作系统。</p>
+     <p class="small">页表内容、页框分配为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>为什么需要多级存储？</summary><p>越快的存储（<span class="t" data-k="sram">SRAM</span>）每一位占的晶体管越多、越贵，也只能放在离核心很近的地方；越大的存储（<span class="t" data-k="dram">DRAM</span>、闪存、磁盘）越便宜，但越慢。只用一种：全用 SRAM 贵到装不下，全用 DRAM 又让 CPU 大部分时间在等。多级存储把少量快存储和大量慢存储叠起来，配合局部性，让平均速度接近快的那层、容量和单价接近慢的那层。<a href="#d-pyramid">看上面的金字塔</a>。</p></details>
+   <details><summary>局部性原理如何解释 Cache 的有效性？</summary><p>程序访问内存不是均匀随机的：刚用过的数据很快会再用（时间局部性，比如循环变量、热点对象）；用了某个地址，旁边的地址很可能马上也要用（空间局部性，比如顺序遍历数组、对象的连续字段）。Cache 按“行”整块搬运（常见每行 64 字节），并保留最近用过的行，正好吃到这两种红利，所以只有几十 KB 的 L1 也能拦下绝大多数访问。<a href="#d-cache">在模拟器里对比</a>行优先和列优先。</p></details>
+   <details><summary>TLB 为什么能够加速地址转换？</summary><p>每次访存都要先把虚拟地址翻译成物理地址，而页表本身放在内存里：x86-64 一次完整翻译要逐级查 4 层页表，最多多出 4 次访存。TLB 是 MMU 里专门缓存“页号 → 页框”的小表，同一页 4 KB 里的所有访问共用一项，命中率通常很高，于是绝大多数翻译只花一两个周期。数据库和大堆 JVM 常开<b>大页</b>（2 MB 或 1 GB 一页），让同样多的 TLB 项覆盖更多内存。</p></details>
+   <details><summary>缺页异常发生时系统做了什么？</summary><p>CPU 发现页表项无效，暂停当前指令，触发异常进入内核。内核先检查这个地址是否合法：不合法就发段错误；合法就分配一个物理页框（不够时按<span class="t" data-k="pagereplace">页面置换</span>策略腾出旧页），需要的话从磁盘或文件读入内容（第一次碰到的新内存则直接给一个清零页，不用读盘），然后更新页表，返回用户态重新执行那条指令。程序本身察觉不到，只是那一下变慢了。<a href="#d-vm">选「缺页异常」情景</a>一步步看。</p></details>
+   <details><summary>为什么随机访问和顺序访问性能差异明显？</summary><p>顺序访问时，一次缓存缺失搬进来的整行后面都用得上，硬件预取器还会提前把下一行搬来，TLB 也一页接一页地命中；到了磁盘，机械硬盘不用反复寻道，SSD 也能成批读取。随机访问则每次都可能缺失 Cache、缺失 TLB，在机械硬盘上还要寻道，延迟一层层叠加。在模拟器里，同一个数组，行优先命中率 75%，列优先是 0。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M05 ============ -->
+<!-- ============ M05 ============ -->
+<section class="band" id="m05">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M05</span><div><h2>计算机互连与输入输出</h2><p class="q">计算组件如何交换数据？</p></div></div>
+  <div class="intro">
+   <p class="lead">CPU 只负责计算，可数据来自键盘、磁盘和网卡，算完的结果还要送到屏幕和网络上。这个模块研究三件事：各个部件靠什么<span class="t" data-k="bus">总线</span>和 <span class="t" data-k="pcie">PCIe</span> 之类的互连接在一起；CPU 怎样通过<span class="t" data-k="devctrl">设备控制器</span>给设备下命令；设备做完以后又怎样通知 CPU。难就难在外设比 CPU 慢成千上万倍：CPU 不能干等着，也不该亲手搬每一个字节。</p>
+   <p class="hs"><b>通俗地说</b>这就像你的服务调用一个很慢的下游接口。你可以写个 while 循环不停地查结果（<span class="t" data-k="polling">轮询</span>）；可以注册一个回调，等对方来通知（<span class="t" data-k="interrupt">中断</span>）；也可以交给异步任务，让它把数据直接写进库里，写完再发一条消息（<span class="t" data-k="dma">DMA</span>）。CPU 和设备之间的协作，就是这三种模式的硬件版本。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M05.1</b>互连基础<span>数据总线、地址总线、控制总线、总线仲裁、总线带宽、点对点互连、片上互连、PCI Express</span></li>
+   <li><b>M05.2</b>设备与控制器<span>设备控制器、寄存器映射 I/O、内存映射 I/O、设备状态与命令、驱动接口</span></li>
+   <li><b>M05.3</b>I/O 控制方式<span>程序查询、中断驱动 I/O、DMA、轮询与异步 I/O、I/O 完成通知</span></li>
+   <li><b>M05.4</b>中断机制<span>中断请求、中断向量、中断优先级、中断处理程序、中断上下文、中断与异常的区别</span></li>
+   <li><b>M05.5</b>常见设备<span>键盘、鼠标和显示设备、磁盘和 SSD、网卡、USB 设备、GPU 和其他加速器</span></li>
+  </ul>
+
+  <article class="demo" id="d-io">
+   <div class="dh"><h3>搬运 64 KB：轮询、中断、DMA 比一比</h3><div class="tags"><span class="tag">M05.3 I/O 控制方式</span><span class="tag">M05.4 中断机制</span></div></div>
+   <p class="how">拖动数据量和设备速度，看三种方式下 CPU 的时间分别花在哪里；点「播放」可以看时间从左往右推进。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="io-svg" role="img" aria-label="轮询、中断、DMA 三种方式的时间线对比"></svg></div>
+     <div class="m05-lg">
+      <span><i style="background:var(--ss)"></i>CPU 做其他计算</span>
+      <span><i style="background:var(--rs)"></i>CPU 忙等、反复查状态</span>
+      <span><i style="background:var(--red)"></i>CPU 亲手搬数据</span>
+      <span><i style="background:var(--ink)"></i>驱动设置与中断处理</span>
+      <span><i style="background:var(--slate)"></i>设备准备数据</span>
+      <span><i style="background:var(--mute)"></i>DMA 在总线上搬数据</span>
+     </div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="io-size">数据量</label><input type="range" id="io-size" min="0" max="3" step="1" value="2"><output for="io-size">64 KB</output></div>
+     <div class="ctl"><label for="io-speed">设备速度</label><input type="range" id="io-speed" min="0" max="3" step="1" value="1"><output for="io-speed">约 150 MB/s</output></div>
+     <p class="small" id="io-dev">相当于机械硬盘</p>
+     <div class="row"><button class="b p" id="io-play">播放</button></div>
+     <div class="ro">
+      <div class="k"><b id="io-k0">—</b><span>轮询：CPU 被 I/O 占用</span></div>
+      <div class="k"><b id="io-k1">—</b><span>中断：CPU 被 I/O 占用</span></div>
+      <div class="k hot"><b id="io-k2">—</b><span>DMA：CPU 被 I/O 占用</span></div>
+     </div>
+     <p class="calc" id="io-free"></p>
+     <p class="note"><b>这说明</b>轮询像每隔几秒就打电话问快递「到了没」，电话一直占着线，别的事都干不了。中断像快递到了以后打电话叫你下楼，平时可以忙别的，但每个包裹都得自己下楼去搬。DMA 像物业代收，把包裹全部放进门口的柜子，放好以后只发一条通知。所以设备慢、数据多的时候，用 DMA 的 CPU 几乎全程空闲。再把设备速度拖到最快看看：每块数据很快就准备好了，每次中断的固定开销反而比轮询更费时间。高速网卡（Linux 的 <span class="t" data-k="napi">NAPI</span>）和 NVMe 固态硬盘在繁忙时会改用轮询，就是这个原因。这几种方式没有绝对的好坏，要看场景。</p>
+     <p class="small">数值为示意：数据按 4 KB 一块处理；CPU 亲手搬运约 2 µs/KB；处理一次中断约 3 µs；设置一次 DMA 约 2 µs。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-packet">
+   <div class="dh"><h3>一个网络包怎样到达你的程序</h3><div class="tags"><span class="tag">M05.4 中断机制</span><span class="tag">M06.6 I/O 与网络子系统</span></div></div>
+   <p class="how">点「下一步」或「自动播放」，跟着一个数据包从网线一路走到 Java 代码；切换「阻塞 read」和「epoll 事件通知」，比较两种等待方式。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="pk-svg" role="img" aria-label="网络包从网卡经过内核到达应用程序的路径"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="pk-mode" role="group" aria-label="等待方式">
+      <button class="b" data-m="block" aria-pressed="true">阻塞 read</button>
+      <button class="b" data-m="epoll" aria-pressed="false">epoll 事件通知</button>
+     </div>
+     <div class="m05-st" aria-live="polite"><p class="m05-sn" id="pk-n"></p><h4 id="pk-h"></h4><p id="pk-d"></p></div>
+     <div class="row">
+      <button class="b" id="pk-prev">上一步</button>
+      <button class="b p" id="pk-next">下一步</button>
+      <button class="b" id="pk-play" aria-pressed="false">自动播放</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="pk-z">—</b><span>当前所在层</span></div>
+      <div class="k"><b id="pk-dma">0</b><span>DMA 搬运次数</span></div>
+      <div class="k hot"><b id="pk-cpu">0</b><span>CPU 亲手拷贝次数</span></div>
+     </div>
+     <p class="note"><b>这说明</b>在程序看来只是调用了一次 read()，背后却是<span class="t" data-k="syscall">系统调用</span>、<span class="t" data-k="driver">驱动</span>、<span class="t" data-k="nic">网卡</span>、DMA、中断和<span class="t" data-k="kernel">内核</span>协议栈一棒接一棒完成的。从网卡到内存这一段靠 DMA，CPU 不碰数据；从内核到用户缓冲区这一段仍然是 CPU 在拷贝，<span class="t" data-k="zerocopy">零拷贝</span>技术（sendfile、mmap）要省掉的就是这类拷贝。用阻塞 I/O 时，一个线程只能守着一个连接；<span class="t" data-k="epoll">epoll</span> 让一个线程同时盯住成千上万个连接，Netty、Redis、Nginx 都靠它。注意，并不是每个包都会触发一次中断，网络繁忙时内核会改为成批轮询收包。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>CPU 如何与设备控制器通信？</summary><p>每个设备控制器上都有一组寄存器，分别管状态、命令和数据。CPU 访问它们有两种方式：一种是 x86 上专用的 in / out 指令（<span class="t" data-k="portio">端口 I/O</span>）；另一种是<span class="t" data-k="mmio">内存映射 I/O</span>，把设备寄存器映射到一段物理地址上，像读写内存一样用普通的 load / store 指令访问。驱动往命令寄存器里写命令来让设备干活，读状态寄存器了解进度。大批数据则通过 DMA，以及放在内存里的描述符队列来交换。</p></details>
+   <details><summary>中断为什么比持续轮询更适合某些场景？</summary><p>设备慢、事件又偶尔才发生时（键盘、慢速磁盘），轮询会让 CPU 把大部分时间花在白白查询上；用中断的话，CPU 平时做别的事，事件来了才去处理。不过每次中断都有固定开销：保存现场、跳转、恢复现场，缓存里的数据也会被打乱。事件极其频繁时（高速网卡、NVMe），轮询反而更省，所以 Linux 会在繁忙时从中断切换到轮询。可以在<a href="#d-io">上面的演示</a>里把设备速度拖到最快看看。</p></details>
+   <details><summary>DMA 如何减少 CPU 搬运数据的工作？</summary><p>CPU 只要告诉 DMA 引擎（通常就集成在设备里）三件事：从哪里搬、搬到内存的哪个地址、一共搬多少。之后数据由 DMA 引擎经过总线直接在设备和内存之间传输，CPU 去做别的事，全部搬完再用一次中断通知 CPU。这样一来，CPU 的工作从「搬每一个字节」变成「写一个描述符，再处理一次中断」。DMA 也有代价：要处理缓存一致性和地址映射（<span class="t" data-k="iommu">IOMMU</span>），而且搬运期间缓冲区不能被换出内存。</p></details>
+   <details><summary>设备数据如何进入主存？</summary><p>以网卡为例：驱动事先在内存里分配好一批缓冲区，把它们的地址写进网卡的描述符<span class="t" data-k="ringbuf">环形缓冲区</span>。数据到达后，网卡通过 PCIe 发起 DMA 写，把数据写进这些缓冲区，标记「已完成」，再发出中断，由内核接着处理（见<a href="#d-packet">上面的演示</a>）。读磁盘的过程也差不多：块设备驱动下发读请求，磁盘控制器用 DMA 把扇区里的数据直接写进页缓存的内存页。</p></details>
+   <details><summary>PCIe 等互连如何影响设备吞吐量？</summary><p>设备再快，数据也要经过互连才能到达内存。PCIe 由一条条点对点的串行通道组成，总带宽约等于单条通道的速率乘以通道数（x1、x4、x16），而且每升级一代，单通道速率大约翻一倍：PCIe 4.0 x4 约 8 GB/s，刚好够一块高端 NVMe SSD 用；x16 约 32 GB/s，留给显卡。设备插在通道数少的插槽上，或者几个设备挤同一条上行链路，互连就会成为瓶颈。每次传输还有协议开销和延迟，所以大量传小包时，实际吞吐量会比标称带宽低得多。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M06 ============ -->
+<!-- ============ M06 ============ -->
+<section class="band pale" id="m06">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M06</span><div><h2>系统软件与操作系统</h2><p class="q">软件如何使用和管理硬件？</p></div></div>
+  <div class="intro">
+   <p class="lead">硬件只认识寄存器、内存地址和设备命令，让程序直接操作它们，既危险又繁琐。<span class="t" data-k="os">操作系统</span>把硬件包装成<span class="t" data-k="process">进程</span>、<span class="t" data-k="thread">线程</span>、虚拟内存、文件、socket 这些好用的抽象，同时负责分配 CPU 时间、隔离各个程序、管理设备。弄懂了它，才能解释 Java 程序启动、线程切换、读写文件的背后到底发生了什么。</p>
+   <p class="hs"><b>通俗地说</b>操作系统就像公司的行政和 IT 部门。员工（程序）不能自己进机房插拔服务器，得提工单（<span class="t" data-k="syscall">系统调用</span>）申请；行政负责排会议室（CPU 调度）、分工位（内存）、管档案（文件系统），还要保证各部门互不干扰（隔离）。JVM 替 Java 对象做的那些管理工作，操作系统对整台机器又做了一遍。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M06.1</b>启动与程序加载<span>BIOS / UEFI、Bootloader、内核加载、初始化过程、ELF 文件、动态链接器、进程地址空间建立</span></li>
+   <li><b>M06.2</b>操作系统结构<span>内核与用户态、系统调用、内核模块、单体内核与微内核、中断与异常处理、设备驱动</span></li>
+   <li><b>M06.3</b>进程与线程<span>进程抽象、线程抽象、进程创建与退出、上下文切换、CPU 调度、进程间通信、同步与互斥</span></li>
+   <li><b>M06.4</b>内存管理<span>虚拟地址空间、页表管理、页面分配、缺页处理、内存映射、内核内存分配、内存回收</span></li>
+   <li><b>M06.5</b>文件系统<span>文件与目录抽象、inode、文件描述符、页缓存、缓冲 I/O、文件系统一致性、挂载机制</span></li>
+   <li><b>M06.6</b>I/O 与网络子系统<span>系统调用接口、阻塞与非阻塞 I/O、事件通知、设备驱动、内核网络栈基础、零拷贝相关机制</span></li>
+   <li><b>M06.7</b>虚拟化与容器基础<span>虚拟机、Hypervisor、硬件虚拟化支持、Namespace、Cgroups、容器与宿主机内核的关系</span></li>
+  </ul>
+
+  <article class="demo" id="d-boot">
+   <div class="dh"><h3>从按下电源到 main()</h3><div class="tags"><span class="tag">M06.1 启动与程序加载</span><span class="tag">M06.2 内核与用户态</span></div></div>
+   <p class="how">一步一步往下走。上方是这一刻控制权在谁手里；左图是 CPU 当前的特权级，右图是 java 进程的地址空间如何一块块建起来。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="m06-chain" id="bt-chain" aria-label="控制权的交接顺序"></div>
+     <div class="fig"><svg id="bt-svg" role="img" aria-label="CPU 特权级与进程地址空间"></svg></div>
+     <p class="m06-ring" id="bt-ring"></p>
+    </div>
+    <div class="side">
+     <div class="m05-st" aria-live="polite"><p class="m05-sn" id="bt-n"></p><h4 id="bt-h"></h4><p id="bt-d"></p></div>
+     <div class="row">
+      <button class="b" id="bt-prev">上一步</button>
+      <button class="b p" id="bt-next">下一步</button>
+      <button class="b" id="bt-play" aria-pressed="false">自动播放</button>
+     </div>
+     <div class="ctl"><label for="bt-s">跳到</label><input type="range" id="bt-s" min="1" max="12" step="1" value="1"><output for="bt-s">1 / 12</output></div>
+     <p class="note"><b>这说明</b>开机就是一场控制权的接力：<span class="t" data-k="uefi">固件</span>把控制权交给<span class="t" data-k="bootloader">引导程序</span>，引导程序交给<span class="t" data-k="kernel">内核</span>，内核再交给第一个用户进程，此后每个新程序都是靠 <span class="t" data-k="forkexec">fork + execve</span> 生出来的。CPU 的<span class="t" data-k="priv">特权级</span>是这一切的安全底线：内核在 Ring 0 可以做任何事，普通程序在 Ring 3 只能通过 syscall 指令这个受控的入口请内核帮忙。<span class="t" data-k="elf">ELF</span> 文件就像一张装配图，告诉内核代码、数据该放在地址空间的哪里；<span class="t" data-k="dynlink">动态链接器</span>再把共享库补齐。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-sched">
+   <div class="dh"><h3>CPU 调度器：谁先上 CPU？</h3><div class="tags"><span class="tag">M06.3 CPU 调度</span><span class="tag">M06.3 上下文切换</span></div></div>
+   <p class="how">换一种调度算法，或者直接改表格里的到达时刻和需要的 CPU 时间，看甘特图和各项指标怎么变。浅色条是在排队等待，彩色条是在 CPU 上运行。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="fig"><svg id="sc-svg" role="img" aria-label="调度甘特图"></svg></div>
+     <div class="scroll"><table class="m06-tab" id="sc-tab"></table></div>
+     <p class="small">进程和时间都是示例数据，时间单位按毫秒理解（示意）。</p>
+    </div>
+    <div class="side">
+     <div class="seg" id="sc-alg" role="group" aria-label="调度算法">
+      <button class="b" data-a="fcfs" aria-pressed="false">先来先服务</button>
+      <button class="b" data-a="sjf" aria-pressed="false">短作业优先</button>
+      <button class="b" data-a="rr" aria-pressed="true">时间片轮转</button>
+     </div>
+     <div class="ctl" id="sc-qrow"><label for="sc-q">时间片</label><input type="range" id="sc-q" min="1" max="6" step="1" value="2"><output for="sc-q">2 ms</output></div>
+     <div class="ctl"><label for="sc-cs">切换开销</label><input type="range" id="sc-cs" min="0" max="4" step="1" value="1"><output for="sc-cs">0.5 ms</output></div>
+     <div class="ro">
+      <div class="k hot"><b id="sc-aw">—</b><span>平均等待时间</span></div>
+      <div class="k"><b id="sc-ar">—</b><span>平均响应时间</span></div>
+      <div class="k"><b id="sc-at">—</b><span>平均周转时间</span></div>
+      <div class="k"><b id="sc-n">—</b><span>上下文切换次数</span></div>
+     </div>
+     <p class="calc" id="sc-calc"></p>
+     <div class="row"><button class="b" id="sc-rand">随机生成</button><button class="b" id="sc-reset">恢复示例</button></div>
+     <p class="note"><b>这说明</b>没有完美的<span class="t" data-k="scheduler">调度算法</span>。先来先服务最简单，可一旦长任务排在前面，后面的短任务就只能干等（P4 只要 2 ms，却要排很久）。短作业优先能让平均等待时间最短，但它得预先知道每个任务要跑多久，长任务还可能一直轮不到（“饥饿”）。时间片轮转让每个任务很快就能跑上第一次，响应时间短，交互程序用起来流畅；代价是频繁的<span class="t" data-k="ctxswitch">上下文切换</span>，因为保存和恢复寄存器、重新预热缓存都要花时间。把时间片调到 1、切换开销调到最大，看看 CPU 有多少时间耗在了“换人”上。Linux 的调度器（CFS，以及 6.6 版之后的 EEVDF）走的是折中路线：谁分到的 CPU 时间少，就优先让谁运行。<span class="t" data-k="schedmetric">几种时间指标</span>的含义见术语卡。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-iso">
+   <div class="dh"><h3>线程、进程、容器、虚拟机：共享什么，隔离什么</h3><div class="tags"><span class="tag">M06.3 进程与线程</span><span class="tag">M06.7 虚拟化与容器</span></div></div>
+   <p class="how">切换四种运行单位，看两个实例 A、B 从硬件往上，哪些层是共用的，哪些层各有一份。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="m06-stk" id="iso-stk" aria-live="polite"></div>
+     <p class="m06-cap">横跨两列的层由 A、B 共用；分成左右两块的层，A、B 各有一份。</p>
+    </div>
+    <div class="side">
+     <div class="seg" id="iso-seg" role="group" aria-label="运行单位">
+      <button class="b" data-m="thread" aria-pressed="false">线程</button>
+      <button class="b" data-m="process" aria-pressed="false">进程</button>
+      <button class="b" data-m="container" aria-pressed="true">容器</button>
+      <button class="b" data-m="vm" aria-pressed="false">虚拟机</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="iso-boot">—</b><span>创建 / 启动大约需要</span></div>
+      <div class="k"><b><span class="m06-meter" id="iso-lvl"></span></b><span>隔离强度</span></div>
+     </div>
+     <dl class="m06-kv">
+      <dt>操作系统内核</dt><dd id="iso-kern"></dd>
+      <dt>地址空间</dt><dd id="iso-as"></dd>
+      <dt>一个出事，影响谁</dt><dd id="iso-crash"></dd>
+     </dl>
+     <p class="calc" id="iso-desc"></p>
+     <p class="note"><b>这说明</b>隔离程度是连续变化的：从线程到虚拟机，共享的东西越来越少，越来越安全，代价是越来越重、越来越慢。<span class="t" data-k="container">容器</span>并不是轻量版的虚拟机。容器里的进程直接跑在宿主机的内核上，内核用 <span class="t" data-k="namespace">Namespace</span> 让它看到一个独立的世界（自己的进程号、网络和文件系统视图），再用 <span class="t" data-k="cgroups">Cgroups</span> 限制它能用多少 CPU 和内存。<span class="t" data-k="vm">虚拟机</span>则由 <span class="t" data-k="hypervisor">Hypervisor</span> 借助 CPU 的<span class="t" data-k="hwvirt">硬件虚拟化</span>功能，模拟出一整台机器，里面运行完整的客户机内核。启动时间是大致的量级，具体取决于镜像大小和硬件。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>操作系统为什么要提供进程抽象？</summary><p>一台机器上同时跑着很多程序。进程把“一个正在运行的程序”打包成一个独立单位，包括它自己的地址空间、打开的文件和 CPU 寄存器状态。有了进程，每个程序都可以当作自己独占 CPU 和内存：CPU 由调度器分时轮流使用（见<a href="#d-sched">调度演示</a>），内存则由虚拟内存隔开。写程序的人不必操心别的程序在干什么，一个进程崩溃也不会拖垮其他进程。</p></details>
+   <details><summary>用户态和内核态为什么需要隔离？</summary><p>如果任何程序都能直接修改页表、关闭中断、操作磁盘控制器，那么一个 bug 或一个恶意程序就能毁掉整个系统，或者偷看别人的数据。所以 CPU 提供了特权级：程序在用户态下执行特权指令或访问内核内存，会立刻触发<span class="t" data-k="exception">异常</span>，只能通过系统调用这个受控的入口请内核代劳。内核检查过权限，才会真正去操作硬件。</p></details>
+   <details><summary>系统调用如何进入内核？</summary><p>程序先把系统调用编号和参数放进约定好的寄存器（x86-64 上编号放在 rax，参数依次放在 rdi、rsi、rdx 等），然后执行 syscall 指令。CPU 硬件随即切换到 Ring 0，跳到内核启动时登记好的入口地址。内核保存用户态的寄存器，按编号查系统调用表，执行对应的内核函数，最后用 sysret 返回用户态。Java 的 FileInputStream.read() 最终也会走到这里，可以看<a href="#d-boot">启动演示</a>的第 8 步。</p></details>
+   <details><summary>线程切换涉及哪些硬件状态？</summary><p>至少要保存和恢复这些状态：通用寄存器、程序计数器 PC、栈指针、标志寄存器，以及浮点和向量寄存器（比如 AVX）。如果切到的是另一个进程的线程，还要换掉页表基址寄存器（x86 上是 CR3），TLB 里缓存的旧地址映射也可能随之失效。除了这些直接成本还有间接成本：切换之后，缓存里装的还是上一个线程的数据，新线程刚开始运行时会遇到一连串缓存缺失。</p></details>
+   <details><summary>虚拟内存如何为进程提供独立地址空间？</summary><p>每个进程都有自己的<span class="t" data-k="pagetable">页表</span>，负责把进程看到的虚拟地址映射到物理内存页。两个进程可以用同一个地址 0x400000，但它们映射到的是不同的物理页，所以互相看不到对方的数据。内核空间映射在每个进程的高地址区域，但被标记为只有内核才能访问。需要共享时，也可以把同一个物理页映射给多个进程（共享库、共享内存）。具体的地址翻译过程见 M04 的<a href="#d-vm">虚拟地址演示</a>。</p></details>
+   <details><summary>容器与虚拟机在底层机制上有什么不同？</summary><p>虚拟机由 Hypervisor 借助 CPU 的硬件虚拟化扩展模拟出整台计算机，每台虚拟机都运行自己完整的内核。容器则只是宿主机上的普通进程，和宿主机共用同一个内核：内核用 Namespace 让每个容器看到独立的进程号、网络和挂载点，再用 Cgroups 限制它们能用的资源。所以容器启动快、开销小，但所有容器的隔离边界都是同一个内核，内核一旦有漏洞，就可能波及全部容器；虚拟机更重，隔离也更强。可以在<a href="#d-iso">上面的演示</a>里切换对比。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M07 ============ -->
+<!-- ============ M07 ============ -->
+<section class="band" id="m07">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M07</span><div><h2>并行计算与异构系统</h2><p class="q">如何扩展计算能力？</p></div></div>
+  <div class="intro">
+   <p class="lead">大约从 2005 年起，单核 CPU 的频率就很难再往上提了：功耗和散热顶到了天花板。于是芯片改走另一条路：放进更多<span class="t" data-k="multicore">核心</span>、更宽的 <span class="t" data-k="simd">SIMD</span> 向量单元，再配上 <span class="t" data-k="gpu">GPU</span>、NPU 这类<span class="t" data-k="accel">专用加速器</span>。这个模块研究多个计算单元怎样分工、怎样共享数据，以及为什么核数翻倍，速度却不会跟着翻倍。</p>
+   <p class="hs"><b>通俗地说</b>这和后端扩容很像。一台服务器扛不住就加机器，可如果每个请求都要排队抢同一把数据库锁，加多少台都快不起来，这就是 Amdahl 定律。多台机器各自缓存同一份数据，还得保证谁也读不到过期值，这就是缓存一致性。GPU 像一个上千人的车间，每人只会几个简单动作，但能同时开工；CPU 则像几位什么都会的专家。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M07.1</b>并行计算基础<span>并发与并行、指令级并行、数据级并行、任务级并行、线程级并行、吞吐量与延迟</span></li>
+   <li><b>M07.2</b>多核与多处理器<span>多核 CPU、共享内存架构、SMP、NUMA、处理器间通信、任务调度</span></li>
+   <li><b>M07.3</b>缓存一致性与内存一致性<span>缓存一致性问题、MESI 等协议的基本思想、内存屏障、顺序一致性、弱内存模型、原子操作</span></li>
+   <li><b>M07.4</b>GPU 与异构计算<span>GPU 并行执行模型、SIMT、SIMD、CPU-GPU 协作、数据传输开销、专用加速器、NPU 和领域专用架构</span></li>
+   <li><b>M07.5</b>并行性能模型<span>Amdahl 定律、Gustafson 定律、并行效率、扩展性、同步开销、负载均衡</span></li>
+  </ul>
+
+  <article class="demo" id="d-amdahl">
+   <div class="dh"><h3>Amdahl 定律：加核为什么不线性</h3><div class="tags"><span class="tag">M07.5 并行性能模型</span><span class="tag">M07.2 多核</span></div></div>
+   <p class="how">拖动两个滑块：程序里能并行的比例、CPU 核数。再切到 Gustafson，看看“核多了就把题目做大”时会怎样。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="am-svg" role="img" aria-label="加速比随核数变化的曲线，横轴和纵轴都是每格翻倍"></svg></div>
+     <div class="m07-tb" id="am-bars"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="am-mode" role="group" aria-label="性能模型">
+      <button class="b" data-m="a" aria-pressed="true">Amdahl：题目固定</button>
+      <button class="b" data-m="g" aria-pressed="false">Gustafson：题目变大</button>
+     </div>
+     <div class="ctl"><label for="am-p">可并行比例 p</label><input type="range" id="am-p" min="0" max="100" value="90"><output for="am-p">90%</output></div>
+     <div class="ctl"><label for="am-n">核数 N</label><input type="range" id="am-n" min="0" max="10" value="4"><output for="am-n">16</output></div>
+     <div class="row"><button class="b" id="am-sync" aria-pressed="false">加上同步开销</button></div>
+     <div class="ro">
+      <div class="k hot"><b id="am-s">—</b><span>加速比</span></div>
+      <div class="k"><b id="am-lim">—</b><span id="am-limt">核再多也到不了的上限</span></div>
+      <div class="k"><b id="am-eff">—</b><span>并行效率</span></div>
+     </div>
+     <p class="calc mono" id="am-calc"></p>
+     <p class="note"><b>这说明</b>程序里总有一段只能一个核做的<b>串行部分</b>：读配置、抢锁更新共享状态、最后汇总结果。核再多，也只能把可并行的那部分时间压扁，串行那段一点不少，所以<span class="t" data-k="speedup">加速比</span>被锁死在 1 / (1 − p)。p = 90% 时，就算有一千个核，最多也只快 10 倍。打开“同步开销”还会看到，核太多时协调成本反而让程序变慢。Gustafson 换了个角度：核多了就去做更大的题（更多数据、更高分辨率），串行部分的占比越来越小，加速比又能接近线性。工程上的结论是：先找出并缩短串行瓶颈，往往比单纯加核、加线程更值。</p>
+     <p class="small">同步开销按“核数每翻一倍，多花 0.4% 的原始耗时”示意。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-race">
+   <div class="dh"><h3>count++ 为什么会丢数据</h3><div class="tags"><span class="tag">M07.3 原子操作</span><span class="tag">M07.1 线程级并行</span></div></div>
+   <p class="how">两个线程同时给共享变量 count 加 1。轮流点“线程 A / 线程 B 走一步”，看两条指令流怎样交错；再换成加锁或 CAS 试一遍。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="m07-race" id="rc-view"></div>
+     <div class="row m07-mt">
+      <button class="b p" id="rc-a">线程 A 走一步</button>
+      <button class="b p" id="rc-b">线程 B 走一步</button>
+      <button class="b" id="rc-reset">重来</button>
+     </div>
+     <ol class="m07-trace" id="rc-trace" aria-label="执行顺序"></ol>
+    </div>
+    <div class="side">
+     <div class="seg" id="rc-mode" role="group" aria-label="同步方式">
+      <button class="b" data-m="none" aria-pressed="true">不加保护</button>
+      <button class="b" data-m="lock" aria-pressed="false">加锁</button>
+      <button class="b" data-m="cas" aria-pressed="false">原子操作 CAS</button>
+     </div>
+     <p class="msg" id="rc-msg" aria-live="polite"></p>
+     <div class="row"><button class="b" id="rc-run">随机交错，各加 1000 次</button></div>
+     <div class="ro">
+      <div class="k"><b>2000</b><span>应该得到</span></div>
+      <div class="k"><b id="rc-got">—</b><span>实际 count</span></div>
+      <div class="k hot"><b id="rc-lost">—</b><span>丢失的更新</span></div>
+     </div>
+     <p class="calc" id="rc-extra"></p>
+     <p class="note"><b>这说明</b>count++ 在机器里是三步：从内存读到<span class="t" data-k="register">寄存器</span>、在寄存器里加 1、再写回内存（Java 字节码里同样是 getfield、iadd、putfield 三条）。两个线程的这三步一旦交错，后写的就会拿过期的值覆盖先写的，一次更新凭空消失，这叫<span class="t" data-k="race">数据竞争</span>。<span class="t" data-k="jvolatile">volatile</span> 只保证别的线程能及时看到新值，挡不住这三步被打断。synchronized（<span class="t" data-k="mutex">锁</span>）让同一时刻只有一个线程在“读-改-写”；AtomicInteger 则靠 CPU 的<span class="t" data-k="atomic">原子指令</span>（如 <span class="t" data-k="cas">CAS</span>）一步完成“值没被改过才写入”，失败就重读重算，不必阻塞等待。</p>
+     <p class="small">随机交错为模拟：真实机器上丢多少取决于硬件和调度，但只要不加保护，就可能丢。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-mesi">
+   <div class="dh"><h3>缓存一致性：MESI 协议</h3><div class="tags"><span class="tag">M07.3 缓存一致性</span><span class="tag">M07.2 共享内存</span></div></div>
+   <p class="how">每个核都可能把变量 x 缓存在自己的 Cache 里。点某个核的“读 / 写 / 驱逐”，看总线上发出了什么消息、别的核的副本怎样变化。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="me-svg" role="img" aria-label="多核缓存、总线与内存示意图"></svg></div>
+     <ol class="m07-log" id="me-log" aria-live="polite"></ol>
+    </div>
+    <div class="side">
+     <div class="seg" id="me-n" role="group" aria-label="核数">
+      <button class="b" data-n="2" aria-pressed="false">2 核</button>
+      <button class="b" data-n="3" aria-pressed="true">3 核</button>
+      <button class="b" data-n="4" aria-pressed="false">4 核</button>
+     </div>
+     <div class="m07-ops" id="me-ops"></div>
+     <div class="ro">
+      <div class="k"><b id="me-hit">0</b><span>缓存命中</span></div>
+      <div class="k"><b id="me-bus">0</b><span>总线消息</span></div>
+      <div class="k hot"><b id="me-inv">0</b><span>被作废的副本</span></div>
+      <div class="k"><b id="me-wb">0</b><span>写回内存</span></div>
+     </div>
+     <p class="note"><b>这说明</b>每个核都有私有<span class="t" data-k="cache">缓存</span>，同一个 x 可能同时存在好几份副本。<span class="t" data-k="mesi">MESI</span> 的规矩是“写之前先让别人的副本作废”：同一时刻要么几个核一起只读（S），要么只有一个核能写（E 或 M），所以谁都读不到过期数据。各核靠<span class="t" data-k="snoop">监听总线</span>得知别人的动作。代价是总线消息和缓存缺失：两个线程反复写同一个变量，这条缓存行就在核之间来回搬。更隐蔽的是<span class="t" data-k="falseshare">伪共享</span>：两个线程写的是不同变量，只因它们落在同一个 64 字节的<span class="t" data-k="cacheline">缓存行</span>里，照样互相作废。</p>
+     <p class="note">注意，<span class="t" data-k="coherence">缓存一致性</span>只保证“同一个地址”的副本一致。不同地址之间的读写顺序，在别的核看来是否和程序顺序一样，归<span class="t" data-k="weakmodel">内存一致性模型</span>管，需要用<span class="t" data-k="barrier">内存屏障</span>、volatile 等手段约束。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-gpu">
+   <div class="dh"><h3>CPU 与 GPU：少数强核 vs 大量小核</h3><div class="tags"><span class="tag">M07.4 GPU 与异构计算</span><span class="tag">SIMT · 数据传输开销</span></div></div>
+   <p class="how">任务：把一张 64×64 图片的每个像素调亮。拖动滑块改变每个像素的运算量和搬运数据的开销，再点“开跑”看两边谁先完成。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="m07-gp">
+      <figure><figcaption>CPU：8 个强核，各包 8 行</figcaption><canvas id="gp-cpu" aria-label="CPU 处理进度"></canvas><p class="m07-gt" id="gp-cpu-t"></p></figure>
+      <figure><figcaption>GPU：1024 个线程，32 个一组</figcaption><canvas id="gp-gpu" aria-label="GPU 处理进度"></canvas><p class="m07-gt" id="gp-gpu-t"></p></figure>
+     </div>
+     <div class="m07-tl" id="gp-tl"></div>
+     <p class="small">时间为示意单位：CPU 核每次运算记 1 个单位；GPU 线程更简单、频率更低，记 4 个单位；GPU 启动一次计算约 50 个单位。</p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="gp-w">每像素运算量</label><input type="range" id="gp-w" min="1" max="100" value="20"><output for="gp-w">20 次</output></div>
+     <div class="ctl"><label for="gp-x">搬运开销</label><input type="range" id="gp-x" min="0" max="20000" step="250" value="3000"><output for="gp-x">3000</output></div>
+     <div class="row"><button class="b p" id="gp-go">开跑</button><button class="b" id="gp-div" aria-pressed="false">warp 内分支分歧</button></div>
+     <div class="ro">
+      <div class="k"><b id="gp-c">—</b><span>CPU 耗时</span></div>
+      <div class="k"><b id="gp-g">—</b><span>GPU 耗时（含搬运）</span></div>
+      <div class="k hot"><b id="gp-win">—</b><span>谁更快</span></div>
+     </div>
+     <p class="calc" id="gp-calc"></p>
+     <p class="note"><b>这说明</b>GPU 不是“更快的 CPU”，而是“多得多、也简单得多的核”。调亮图片这种活，每个像素做同样的运算、彼此独立，属于<span class="t" data-k="dlp">数据级并行</span>，正适合 GPU：同一个 <span class="t" data-k="warp">warp</span> 里的 32 个线程执行同一条指令、各算各的像素，这叫 <span class="t" data-k="simt">SIMT</span>。但数据得先经 <span class="t" data-k="pcie">PCIe</span> 从内存搬到显存，算完再搬回来；运算量很小时，光搬运就比 CPU 自己算完还慢（把运算量拖到最左试试）。warp 里的线程如果走了 if / else 的不同分支，两条路要先后各跑一遍，优势再打折扣。所以实际系统让 CPU 管调度和串行逻辑，把大块、规整、计算密集的活成批交给 GPU 或 NPU，并尽量减少来回搬运。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>并发和并行有什么区别？</summary><p><span class="t" data-k="concurrency">并发</span>是“同一段时间里有多件事都在推进”，一个核轮流切换也能做到，就像一个厨师来回照看三口锅；并行是“同一时刻真的有多件事在执行”，必须有多个执行单元，就像三个厨师各管一口锅。Java 线程池在单核机器上也能并发，但只有在多核上才真正并行。可以这样记：并发是程序怎么组织，并行是硬件怎么执行。</p></details>
+   <details><summary>为什么增加核心数量不一定线性提升性能？</summary><p>第一，程序里有串行部分，它决定了加速比的上限（<a href="#d-amdahl">看 Amdahl 演示</a>）。第二，核之间要同步：抢锁、等待、通知都要花时间。第三，大家共享内存带宽和最后一级缓存，核多了就互相挤。第四，共享数据要靠缓存一致性协议来回同步（<a href="#d-mesi">看 MESI 演示</a>）。第五，任务分得不均，<span class="t" data-k="loadbalance">负载不均衡</span>时快的核只能干等慢的核。</p></details>
+   <details><summary>缓存一致性解决什么问题？</summary><p>每个核有自己的缓存，同一个变量可能有好几份副本。一个核改了，别的核不能再读旧副本。一致性协议（如 MESI）在硬件里保证：同一个地址在任意时刻要么只读共享、要么只有一个核可写，写之前先让别人的副本作废，于是程序员看起来就像只有一份内存。它只管单个地址；多个地址之间的先后顺序由内存一致性模型规定（<a href="#d-mesi">看演示</a>）。</p></details>
+   <details><summary>GPU 为什么适合大规模数据并行任务？</summary><p>GPU 把晶体管主要花在大量简单的计算单元上，而不是复杂的分支预测和大缓存；成千上万个线程按 warp 成组、同步执行同一条指令，配合高带宽的显存（如 <span class="t" data-k="hbm">HBM</span>），一个线程等内存时就切换到另一组继续算。图像处理、矩阵乘法、神经网络训练都是“同一个操作作用在海量独立数据上”，正好吃满这种结构。反过来，分支多、数据之间依赖强、或数据量小到搬运开销占大头的任务，交给 GPU 反而更慢（<a href="#d-gpu">看演示</a>）。</p></details>
+   <details><summary>NUMA 为什么会影响服务器程序的性能？</summary><p>多路服务器上，每颗 CPU 都有离自己最近的一组内存。访问本地内存快；访问挂在另一颗 CPU 上的远端内存要走处理器之间的互连，延迟通常高出几十个百分点甚至一倍，带宽也更低，这就是 <span class="t" data-k="numa">NUMA</span>（非一致内存访问）。如果线程跑在 0 号 CPU 上，数据却分配在 1 号 CPU 的内存里，程序就会莫名变慢。常见对策是把线程和内存绑在同一个节点（numactl、绑核），JVM 也有 -XX:+UseNUMA 让堆按节点分配。</p></details>
+  </div>
+ </div>
+</section>
+
+<!-- ============ M08 ============ -->
+<section class="band pale" id="m08">
+ <div class="wrap">
+  <div class="mh"><span class="ml">M08</span><div><h2>系统性能、功耗、可靠性与安全</h2><p class="q">如何评价和保障系统？</p></div></div>
+  <div class="intro">
+   <p class="lead">前七个模块回答「计算机怎么工作」，这个模块追问「工作得好不好」：够不够快、费不费电、出了错能不能发现、会不会被人钻空子。它不是某个硬件部件，而是一套横跨所有层次的评价与保障方法，原则只有一条：先测量，再下结论。</p>
+   <p class="hs"><b>通俗地说</b>就像线上服务除了功能正确，还要盯 QPS 和 P99 延迟（性能）、机房电费和散热（功耗）、主从切换和重试（可靠性）、鉴权和租户隔离（安全）。排查慢接口时你会先看监控和火焰图，而不是凭感觉加机器；到了 CPU 这一层，对应的工具是<span class="t" data-k="perfcounter">性能计数器</span>和 perf，async-profiler 的火焰图底层用的也是它。</p>
+  </div>
+  <ul class="subs">
+   <li><b>M08.1</b>性能评价<span>响应时间、吞吐量、延迟、CPU 利用率、IPC、CPI、基准测试、性能计数器</span></li>
+   <li><b>M08.2</b>性能分析方法<span>性能瓶颈定位、Amdahl 定律、Roofline 模型、CPU profiling、Cache miss 分析、内存带宽分析、I/O 延迟分析</span></li>
+   <li><b>M08.3</b>功耗与能效<span>动态功耗、静态功耗、DVFS、热设计功耗、能效比、散热与频率限制</span></li>
+   <li><b>M08.4</b>可靠性与容错<span>ECC、奇偶校验、冗余、故障检测、故障隔离、可用性、RAS 思想</span></li>
+   <li><b>M08.5</b>硬件与系统安全<span>特权级与隔离、内存保护、安全启动、可信执行环境、侧信道攻击的基本原理、推测执行相关安全问题、固件与微码更新</span></li>
+  </ul>
+
+  <article class="demo" id="d-roof">
+   <div class="dh"><h3>Roofline：程序卡在算力上，还是卡在内存上</h3><div class="tags"><span class="tag">M08.2 Roofline 模型 · 瓶颈定位</span><span class="tag">M08.1 IPC · CPU 利用率</span></div></div>
+   <p class="how">选一种典型程序（或直接拖「算术强度」），再调 CPU 峰值算力和内存带宽，看它落在屋顶的斜坡上还是平顶上。图上的灰点也可以点。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="rf-svg" role="img" aria-label="Roofline 图：横轴算术强度，纵轴性能上限，均为对数刻度"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="rf-seg" role="group" aria-label="典型程序">
+      <button class="b" data-i="0" aria-pressed="true">向量加法</button>
+      <button class="b" data-i="1" aria-pressed="false">稀疏矩阵×向量</button>
+      <button class="b" data-i="2" aria-pressed="false">模板计算</button>
+      <button class="b" data-i="3" aria-pressed="false">FFT</button>
+      <button class="b" data-i="4" aria-pressed="false">稠密矩阵乘</button>
+     </div>
+     <div class="ctl"><label for="rf-i">算术强度</label><input type="range" id="rf-i" min="-2" max="2" step="0.01" value="-1.08"><output for="rf-i"></output></div>
+     <div class="ctl"><label for="rf-p">峰值算力 GFLOP/s</label><input type="range" id="rf-p" min="100" max="2000" step="50" value="500"><output for="rf-p"></output></div>
+     <div class="ctl"><label for="rf-b">内存带宽 GB/s</label><input type="range" id="rf-b" min="10" max="400" step="5" value="50"><output for="rf-b"></output></div>
+     <div class="ro">
+      <div class="k hot"><b id="rf-perf"></b><span>可达性能上限（GFLOP/s）</span></div>
+      <div class="k"><b id="rf-pct"></b><span>占峰值算力</span></div>
+      <div class="k"><b id="rf-ridge"></b><span>拐点（FLOP/Byte）</span></div>
+     </div>
+     <p class="msg" id="rf-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>先算出程序的<span class="t" data-k="aintensity">算术强度</span>（每搬 1 字节数据做几次计算），就知道该优化什么。它低于<span class="t" data-k="ridge">拐点</span>时，性能 = <span class="t" data-k="bandwidth">内存带宽</span> × 强度，换更快的 CPU 也白搭；高于拐点，才是算力说了算。这也是 <span class="t" data-k="utilization">CPU 利用率</span> 100% 不等于快的原因：内存瓶颈的程序里，核心大部分周期在等数据，操作系统照样记作「忙」，可 <span class="t" data-k="ipcperf">IPC</span> 也许只有 0.3（<span class="t" data-k="cpi">CPI</span> 约 3）。用 perf stat 看 IPC 和 cache-misses，比只看利用率靠谱得多。</p>
+     <p class="small">算力、带宽和各程序的算术强度都是示意数值，真实值随硬件、数据类型和实现而变。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-power">
+   <div class="dh"><h3>频率、电压与功耗：CPU 为什么不能一直提速</h3><div class="tags"><span class="tag">M08.3 动态功耗 · 静态功耗 · DVFS · 热设计功耗</span></div></div>
+   <p class="how">拖动频率和同时工作的核心数，看总功耗什么时候撞上散热上限。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="pw-svg" role="img" aria-label="总功耗随频率变化的曲线，以及散热上限"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="pw-f">每核频率</label><input type="range" id="pw-f" min="0.5" max="5" step="0.1" value="2.6"><output for="pw-f"></output></div>
+     <div class="ctl"><label for="pw-n">工作核心数</label><input type="range" id="pw-n" min="1" max="8" step="1" value="4"><output for="pw-n"></output></div>
+     <div class="ro">
+      <div class="k"><b id="pw-v"></b><span>所需电压</span></div>
+      <div class="k hot"><b id="pw-p"></b><span>芯片总功耗</span></div>
+      <div class="k"><b id="pw-t"></b><span>吞吐：核数 × 频率（十亿条指令/秒，设每周期 1 条）</span></div>
+      <div class="k"><b id="pw-e"></b><span>能效（亿条指令/焦耳）</span></div>
+     </div>
+     <p class="msg" id="pw-msg" aria-live="polite"></p>
+     <p class="calc">同样每秒 40 亿条指令（核数 × 频率 = 4），谁更省电：</p>
+     <div class="cmpb">
+      <div><span>1 核 × 4 GHz</span><em class="hot" id="pw-c1"></em></div>
+      <div><span>2 核 × 2 GHz</span><em id="pw-c2"></em></div>
+      <div><span>4 核 × 1 GHz</span><em id="pw-c4"></em></div>
+     </div>
+     <p class="note"><b>这说明</b><span class="t" data-k="dynpower">动态功耗</span>约等于 α·C·V²·f：频率 f 越高，晶体管要更高的电压 V 才能及时翻转，而电压是按平方计入的，于是功耗涨得比频率快得多。在这个示意模型里，单核从 2 GHz 提到 4 GHz，吞吐翻倍，功耗却变成约 <span id="pw-r">3</span> 倍。功耗全部变成热，散热能力（<span class="t" data-k="tdp">TDP</span>）有上限，2005 年前后单核频率就这样停在 4 GHz 附近，厂商改为堆多核：几个低频核心做同样的活，总功耗更低。<span class="t" data-k="dvfs">DVFS</span> 让 CPU 闲时降频降压、忙时升频。浅色区域是<span class="t" data-k="staticpower">静态功耗</span>（漏电），它不随频率下降，所以降频省电有底；多核也只在程序能并行时有用（见 M07 的 Amdahl 定律）。</p>
+     <p class="small">电压、功耗、散热上限均为示意模型（V ≈ 0.6 + 0.15·f），不对应某款具体处理器。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-ecc">
+   <div class="dh"><h3>奇偶校验与 ECC：内存里的一位悄悄翻转了怎么办</h3><div class="tags"><span class="tag">M08.4 奇偶校验 · ECC · 故障检测 · RAS</span></div></div>
+   <p class="how">点下排任意一位，模拟宇宙射线或电干扰让它翻转；切换两种方案，比一比谁能发现错误、谁能纠正。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="small" style="margin:0 0 6px">上排：写入内存时的样子；下排：读出来时的样子（点它翻转）。</p>
+     <div class="m08-orig" id="ec-orig" aria-hidden="true"></div>
+     <div class="m08-bits" id="ec-bits"></div>
+     <div class="scroll" style="margin-top:14px"><table id="ec-tab"></table></div>
+     <p class="calc" id="ec-syn" style="margin-top:8px"></p>
+    </div>
+    <div class="side">
+     <div class="seg" id="ec-mode" role="group" aria-label="校验方案">
+      <button class="b" data-m="par" aria-pressed="false">奇偶校验</button>
+      <button class="b" data-m="ham" aria-pressed="true">汉明码 SECDED</button>
+     </div>
+     <div class="row">
+      <button class="b" id="ec-rand">随机翻转 1 位</button>
+      <button class="b p" id="ec-fix">按校验子纠正</button>
+      <button class="b" id="ec-reset">复原</button>
+      <button class="b" id="ec-new">换一组数据</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="ec-n"></b><span>实际翻转的位数</span></div>
+      <div class="k hot"><b id="ec-res"></b><span>校验结论</span></div>
+     </div>
+     <p class="msg" id="ec-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b><span class="t" data-k="parity">奇偶校验</span>只多存 1 位，让 1 的总个数凑成偶数：能发现奇数个位出错，但不知道错在哪，两位同时翻转还会漏检。<span class="t" data-k="ecc">ECC</span> 常用 <span class="t" data-k="secded">SECDED</span> <span class="t" data-k="hamming">汉明码</span>：每个校验位负责检查一组位置，各组的通过 / 不通过拼成「校验子」，正好是出错位的编号，于是能纠正 1 位、发现 2 位。服务器 ECC 内存每 64 位数据配 8 位校验，原理相同。纠不了的错误会被上报，由系统把出问题的进程或内存页隔离，这就是 <span class="t" data-k="ras">RAS</span>（可靠性、可用性、可维护性）的思路。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-spectre">
+   <div class="dh"><h3>性能优化为什么会带来安全风险：缓存计时侧信道</h3><div class="tags"><span class="tag">M08.5 侧信道攻击 · 推测执行安全问题</span><span class="tag case">概念示意</span></div></div>
+   <p class="how">按「下一步」走完五步，看秘密怎样从 Cache 的快慢里漏出来；再换一种缓解措施重来一遍。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="codebox m08-code" id="sp-code"><div class="m08-c">// 受害者的代码（伪代码，仅示意原理）</div><div>if (x &lt; 数组长度) {</div><div>    s = 数据[x]</div><div>    t = probe[s × 4096]</div><div>}</div><div class="m08-c">// 攻击者：逐个计时读取 probe[i × 4096]，i = 0…15</div></div>
+     <div class="m08-cpu"><span>分支预测器</span><b id="sp-bp"></b><span>推测执行</span><b id="sp-sx"></b></div>
+     <div class="m08-bars" id="sp-bars"><p class="m08-wait" id="sp-wait">第 5 步测量后，这里显示每次读取的耗时</p></div>
+     <div class="m08-slots" id="sp-slots" aria-label="probe 0 到 15 是否在 Cache 中"></div>
+     <p class="small" style="margin:6px 0 0">柱高 = 读取耗时（时钟周期，示意）。下排是 probe[0]–probe[15]，红色 = 已在 Cache 里（上帝视角，攻击者看不见）。</p>
+    </div>
+    <div class="side">
+     <div class="seg" id="sp-mit" role="group" aria-label="缓解措施">
+      <button class="b" data-m="0" aria-pressed="true">不设防</button>
+      <button class="b" data-m="1" aria-pressed="false">推测屏障</button>
+      <button class="b" data-m="2" aria-pressed="false">隔离秘密</button>
+     </div>
+     <div class="m08-step" aria-live="polite"><b id="sp-st"></b><p id="sp-desc"></p></div>
+     <div class="row">
+      <button class="b" id="sp-prev">上一步</button>
+      <button class="b p" id="sp-next">下一步</button>
+      <button class="b" id="sp-new">换一个秘密</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="sp-real"></b><span>真实秘密（只有受害者知道）</span></div>
+      <div class="k hot"><b id="sp-guess">—</b><span>攻击者推断</span></div>
+     </div>
+     <p class="note"><b>这说明</b><span class="t" data-k="spec">推测执行</span>和 <span class="t" data-k="cache">Cache</span> 都是为了快：CPU 不等边界检查算完就按<span class="t" data-k="branchpred">分支预测</span>先往下跑，猜错了再撤销。撤销能恢复寄存器，却恢复不了 Cache 的冷热，而快慢是能测出来的。这就是<span class="t" data-k="sidechannel">侧信道</span>：不直接读秘密，而是从时间、功耗这类「副作用」里把它推出来。2018 年公开的 <span class="t" data-k="spectre">Spectre / Meltdown</span> 就属于这类问题，补救办法（推测屏障、内核页表隔离、<span class="t" data-k="microcode">微码</span>更新、浏览器降低计时精度）都要付出一些性能。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>为什么 CPU 利用率不能代表系统整体性能？</summary><p>利用率只说明 CPU 有多少时间「没闲着」，不说明这些时间干了多少活。核心在等内存（Cache miss）时，操作系统仍把它算作忙，每周期完成的指令数（IPC）可能很低；反过来，程序卡在磁盘、网络或锁上时 CPU 利用率很低，用户却在干等。所以要同时看吞吐量、延迟（尤其是 P99）、IPC 和各类等待时间。<a href="#d-roof">看上面的 Roofline 演示</a></p></details>
+   <details><summary>如何区分计算瓶颈、内存瓶颈和 I/O 瓶颈？</summary><p>先测量再判断。用 perf stat 看 IPC 和 cache-misses：核心满载、IPC 高，是计算瓶颈；IPC 低、cache miss 多、内存带宽接近上限，是内存瓶颈；CPU 利用率不高、大量时间花在 I/O 等待（iowait、阻塞的系统调用）上，是 I/O 瓶颈。Roofline 告诉你该在算力还是带宽上下功夫，改完再用<span class="t" data-k="benchmark">基准测试</span>验证。<a href="#d-roof">看上面的演示</a></p></details>
+   <details><summary>为什么频率提高会受到功耗和散热约束？</summary><p>动态功耗约等于 α·C·V²·f，频率越高需要的电压越高，功耗增长远快于频率。这些功耗最终都变成热量，而芯片的散热能力（TDP）有上限，温度过高时芯片会自动降频保护自己。这堵「功耗墙」让单核频率在 2005 年前后停在约 4 GHz 附近，业界转向多核和专用加速器。<a href="#d-power">看上面的演示</a></p></details>
+   <details><summary>ECC 如何发现或纠正部分内存错误？</summary><p>在数据旁边多存几位校验位。奇偶校验只多 1 位，能发现奇数个位翻转，但不知道是哪一位；ECC 常用 SECDED 汉明码，每个校验位负责一组位置，出错时各组结果拼成的校验子正好指向出错位，所以能纠正 1 位、发现 2 位。它只能处理少量位错，更大范围的故障要靠冗余、故障隔离等手段。<a href="#d-ecc">看上面的演示</a></p></details>
+   <details><summary>为什么性能优化可能引入安全风险？</summary><p>很多优化靠「先猜、后验证」或「共享资源」：推测执行、Cache、分支预测、超线程共享一个核心。它们让程序更快，却留下可以被测量的副作用，比如 Cache 的冷热、执行时间的长短，攻击者借此推出本不该看到的数据。修补往往要限制这些优化，于是性能和安全需要权衡。防御也是多层的：<span class="t" data-k="secureboot">安全启动</span>保证开机运行的固件和内核没被篡改，<span class="t" data-k="tee">可信执行环境</span>给敏感代码一块连操作系统都看不到的区域，<span class="t" data-k="firmware">固件</span>和微码更新能在不换芯片的情况下修补处理器漏洞。<a href="#d-spectre">看上面的演示</a></p></details>
+  </div>
+ </div>
+</section>
+
+
+<!-- ============ 案例 ============ -->
+<section class="band" id="cases">
+ <div class="wrap">
+  <h2>六个经典案例：原理落在真实系统里</h2>
+  <p class="lead" style="margin-top:14px">每个案例都回答四件事：解决什么问题、背后是什么思想、能迁移到哪里、局限在哪。下面的按钮跳到本页对应的演示。</p>
+  <div class="cs">
+   <article><h3>Nand2Tetris：从 NAND 门造一台计算机</h3><span class="md">M01 · M02 · M03</span>
+    <p>只用最基础的与非门，一步步搭出 ALU、寄存器、内存、CPU，直到能运行程序的简单计算机。</p>
+    <div class="ideas"><span>抽象层次化</span><span>组件组合</span><span>接口约定</span><span>自底向上</span><span>软硬件协同</span></div>
+    <dl><dt>可迁移经验</dt><dd>复杂系统可以拆成职责明确、接口稳定的子系统，再组合出更高层的能力。</dd><dt class="lim">局限</dt><dd>教学模型刻意省略了真实 CPU 的时序、流水线、缓存、异常和复杂微架构。</dd></dl>
+    <div class="go"><a href="#d-nand">NAND 搭万物</a><a href="#d-adder">加法器</a><a href="#d-cpu">玩具 CPU</a></div></article>
+   <article><h3>RISC-V：看清 ISA 与实现的分离</h3><span class="md">M03 · M07</span>
+    <p>借助开放、规范清晰的指令集，研究软件与处理器之间的接口，以及不同微架构怎样实现同一套 ISA。</p>
+    <div class="ideas"><span>指令集即契约</span><span>规范与实现分离</span><span>模块化可扩展</span><span>软硬件协同设计</span></div>
+    <dl><dt>可迁移经验</dt><dd>稳定接口让底层实现持续演进，上层软件不必跟着改，和面向接口编程是同一个道理。</dd><dt class="lim">局限</dt><dd>ISA 简洁不等于芯片好做，性能、功耗、验证和软件生态仍要大量工程投入。</dd></dl>
+    <div class="go"><a href="#d-cpu">玩具 CPU</a><a href="#d-pipe">流水线</a></div></article>
+   <article><h3>Cache：用局部性填平速度鸿沟</h3><span class="md">M03 · M04 · M08</span>
+    <p>CPU 比主存快得多，处理器常常在等数据。Cache 利用局部性，把近期用过和邻近的数据放在更快的存储里。</p>
+    <div class="ideas"><span>时间局部性</span><span>空间局部性</span><span>存储层次</span><span>命中率与缺失代价</span><span>性能与成本权衡</span></div>
+    <dl><dt>可迁移经验</dt><dd>缓存、预取和分层存储到处适用：Redis、CDN、数据库的 Buffer Pool 都是这个思路。</dd><dt class="lim">局限</dt><dd>容量有限；随机访问、工作集太大、多核共享写入、访问模式突变都会削弱效果。</dd></dl>
+    <div class="go"><a href="#d-cache">Cache 模拟器</a><a href="#d-pyramid">存储金字塔</a></div></article>
+   <article><h3>Linux 虚拟内存：硬件与内核合作</h3><span class="md">M04 · M06</span>
+    <p>多个程序怎样各自拥有独立的地址空间，又怎样做到内存保护、映射和按需调入。</p>
+    <div class="ideas"><span>虚拟化与抽象</span><span>地址转换</span><span>页表与 TLB</span><span>异常驱动的资源管理</span><span>软硬件协作</span></div>
+    <dl><dt>可迁移经验</dt><dd>用硬件支持加软件策略，把复杂的资源管理封装成应用程序好用的抽象。</dd><dt class="lim">局限</dt><dd>虚拟内存不等于内存无限，页表、TLB、缺页处理和内存回收都有成本。</dd></dl>
+    <div class="go"><a href="#d-vm">地址翻译</a><a href="#d-boot">从开机到 main()</a></div></article>
+   <article><h3>DMA 与网卡：高效 I/O 的秘密</h3><span class="md">M05 · M06</span>
+    <p>大量数据在设备和内存之间搬运时，如果全靠 CPU 一个字节一个字节地搬，处理器就被拖垮了。</p>
+    <div class="ideas"><span>设备控制器</span><span>DMA</span><span>中断与完成通知</span><span>缓冲区</span><span>异步 I/O</span></div>
+    <dl><dt>可迁移经验</dt><dd>把搬运和计算解耦，让专门的机制去做重复的搬运工作，CPU 就能腾出手来。</dd><dt class="lim">局限</dt><dd>DMA 仍涉及地址映射、缓存一致性、同步和设备限制，并不是零成本。</dd></dl>
+    <div class="go"><a href="#d-io">轮询 · 中断 · DMA</a><a href="#d-packet">网络包之旅</a></div></article>
+   <article><h3>多核处理器：并行的收益与账单</h3><span class="md">M03 · M04 · M07 · M08</span>
+    <p>单核性能受功耗、频率和复杂度限制，于是在一块芯片上放多个核心，靠并行提升能力。</p>
+    <div class="ideas"><span>并行计算</span><span>共享内存</span><span>缓存一致性</span><span>同步与互斥</span><span>Amdahl 定律</span></div>
+    <dl><dt>可迁移经验</dt><dd>加人不会自动线性提速，要算清可并行比例、同步开销、数据竞争和通信成本。</dd><dt class="lim">局限</dt><dd>串行部分、锁竞争、内存带宽和负载不均都会卡住扩展性。</dd></dl>
+    <div class="go"><a href="#d-amdahl">Amdahl 定律</a><a href="#d-race">数据竞争</a><a href="#d-mesi">MESI</a><a href="#d-power">功耗墙</a></div></article>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 路线 ============ -->
+<section class="band pale" id="road">
+ <div class="wrap">
+  <h2>怎么学：先立三根支柱，再走四个阶段</h2>
+  <p class="lead" style="margin-top:14px">原文的建议是不要平均用力。先把三根支柱立起来，再去深入并行、性能、可靠性和安全，知识更容易连成网。</p>
+  <div class="pillars">
+   <div class="pl3"><h3>支柱一：计算机如何执行计算</h3><ol><li>二进制</li><li>数字电路</li><li>ISA</li><li>CPU</li><li>指令执行</li></ol><p>重点 M01、M02、M03</p></div>
+   <div class="pl3"><h3>支柱二：计算机如何存取和传输数据</h3><ol><li>寄存器</li><li>Cache</li><li>RAM</li><li>SSD</li><li>总线</li><li>DMA</li></ol><p>重点 M03、M04、M05</p></div>
+   <div class="pl3"><h3>支柱三：计算机如何运行软件</h3><ol><li>编译器</li><li>机器码</li><li>程序加载</li><li>操作系统</li><li>进程与线程</li><li>内存管理</li><li>I/O</li></ol><p>重点 M03、M04、M05、M06</p></div>
+  </div>
+
+  <div class="stages" style="margin-top:36px">
+   <div class="sg"><span class="chip">M01</span><span class="chip">M02</span><h3>第一阶段 基础：建立整体认知</h3><p>理解计算机如何表示信息，以及如何用物理电路实现逻辑运算。</p>
+    <ul><li>实现二进制、补码转换</li><li>分析整数溢出和浮点误差</li><li>用电路模拟器搭 XOR、加法器、ALU</li><li>完成 Nand2Tetris 部分硬件项目</li></ul>
+    <p class="out"><b>阶段成果</b> 能解释从晶体管、逻辑门到计算组件的构造过程。</p><p class="small">资料：Nand2Tetris、MIT 6.004、The Elements of Computing Systems</p></div>
+   <div class="sg"><span class="chip">M03</span><span class="chip">M04</span><h3>第二阶段 核心：程序如何执行</h3><p>理解 CPU 的内部机制、程序怎样执行、数据怎样在各层存储之间流动。</p>
+    <ul><li>写简单的 RISC-V 汇编</li><li>反汇编一个 C 程序</li><li>分析函数调用、栈帧和寄存器使用</li><li>对比数组顺序访问与随机访问的性能</li><li>观察 L1、L2、L3 Cache 的行为</li></ul>
+    <p class="out"><b>阶段成果</b> 能从汇编、CPU、内存三个角度解释程序运行。</p><p class="small">资料：Computer Organization and Design、CS:APP</p></div>
+   <div class="sg"><span class="chip">M05</span><span class="chip">M06</span><h3>第三阶段 进阶：完整的计算机系统</h3><p>从硬件机制出发，理解操作系统怎样管理计算资源。</p>
+    <ul><li>用 readelf、objdump 分析可执行文件</li><li>用 strace 观察系统调用</li><li>用 /proc 研究进程和内存</li><li>读 Linux 内存管理与调度文档</li><li>研究 xv6 的进程、内存和系统调用</li></ul>
+    <p class="out"><b>阶段成果</b> 能解释一个 Linux 程序如何被加载、运行、调度和管理。</p><p class="small">资料：OSTEP、MIT 6.1810、Linux Kernel Documentation、xv6</p></div>
+   <div class="sg"><span class="chip">M07</span><span class="chip">M08</span><h3>第四阶段 应用：理解并优化现代系统</h3><p>掌握复杂系统的性能优化、并行执行和可靠性机制。</p>
+    <ul><li>比较不同并行度下的执行时间</li><li>研究多线程共享数据的行为</li><li>测试访问模式对 Cache 的影响</li><li>用 perf 分析程序性能</li><li>分析服务器的 CPU、内存、磁盘、网络瓶颈</li></ul>
+    <p class="out"><b>阶段成果</b> 能从系统整体分析性能问题，提出有依据的优化方案。</p><p class="small">资料：Computer Architecture: A Quantitative Approach、Amdahl 与 Lamport 的论文、perf 文档</p></div>
+  </div>
+
+  <article class="demo" id="d-dep">
+   <div class="dh"><h3>前置依赖图：学它之前要先懂什么</h3><div class="tags"><span class="tag">原文 6.3 / 9.2</span></div></div>
+   <p class="how">点任意一个节点，红色会标出它的全部前置知识，下方给出对应演示的链接。</p>
+   <div class="dg">
+    <div class="stage"><div class="scroll"><div class="fig dep" style="min-width:380px"><svg id="dep-svg" role="img" aria-label="计算机原理知识前置依赖图"></svg></div></div></div>
+    <div class="side">
+     <p class="depcap" id="dep-cap"></p>
+     <p class="note"><b>这说明</b>依赖图有三条并行的“车道”：左边是计算（从数制一路到程序运行），中间是存储（从 Cache 到操作系统内存管理），右边是 I/O（从中断到驱动）。三条车道最后在“并发、多核、虚拟化”汇合，再通向性能分析。这张图只表达主要的学习先后，不代表知识之间的全部关系。</p>
+    </div>
+   </div>
+  </article>
+
+  <h3 style="margin-top:clamp(36px,4.5vw,56px)">推荐阅读顺序</h3>
+  <ol class="reads">
+   <li><i>The Elements of Computing Systems</i><span>配合 Nand2Tetris，从 NAND 门亲手搭一台计算机。</span></li>
+   <li><i>Computer Organization and Design</i><span>Patterson 与 Hennessy 合著，理解 CPU、ISA 和存储系统。</span></li>
+   <li><i>Computer Systems: A Programmer’s Perspective</i><span>通过 C、汇编和 Linux 工具看程序怎样运行。</span></li>
+   <li><i>Operating Systems: Three Easy Pieces</i><span>建立操作系统机制的整体模型。</span></li>
+   <li><i>Computer Architecture: A Quantitative Approach</i><span>深入现代处理器与定量的性能设计。</span></li>
+   <li><i>官方规范与内核文档</i><span>RISC-V、Intel / AMD / Arm 手册和 Linux 文档，针对具体机制查阅。</span></li>
+  </ol>
+
+  <h3 style="margin-top:clamp(36px,4.5vw,56px)">实践工具箱</h3>
+  <p style="margin-top:8px;max-width:46em">已有的 Java 后端经验是理解应用层和运行时的好入口，但 Java 会藏起不少机器级细节；想看到底层，C、汇编和 Linux 工具更合适。</p>
+  <div class="tools">
+   <div><b>Linux</b><span>观察真实系统运行 · M03–M08</span></div>
+   <div><b>C 语言</b><span>看清内存布局和机器级程序 · M01、M03、M04</span></div>
+   <div><b>GCC / Clang</b><span>编译、生成汇编 · M03</span></div>
+   <div><b>GDB</b><span>单步调试程序执行 · M03、M06</span></div>
+   <div><b>objdump / readelf</b><span>分析机器码和 ELF 文件 · M03、M06</span></div>
+   <div><b>strace</b><span>追踪系统调用 · M06</span></div>
+   <div><b>perf</b><span>性能分析 · M08</span></div>
+   <div><b>QEMU</b><span>模拟不同架构和虚拟硬件 · M03、M06</span></div>
+   <div><b>xv6</b><span>阅读和修改教学操作系统 · M06</span></div>
+   <div><b>RISC-V 模拟器</b><span>模拟指令和 CPU 行为 · M03</span></div>
+   <div><b>Nand2Tetris 模拟器</b><span>搭逻辑门和计算机 · M02、M03</span></div>
+   <div><b>Verilator</b><span>硬件描述语言仿真 · M02、M03</span></div>
+  </div>
+
+  <article class="demo" id="d-level">
+   <div class="dh"><h3>掌握程度自测</h3><div class="tags"><span class="tag">原文 12.7</span></div></div>
+   <p class="how">点一下你现在能做到的最高一级，看看下一步该做什么。选择只保存在这台设备的浏览器里。</p>
+   <div class="lv" id="lv">
+    <button class="lvb" data-l="1" style="--w:20%" aria-pressed="false"><span class="bar">Level 1</span><span class="tx"><b>概念理解</b>知道 CPU、内存、ISA、操作系统是什么，能准确解释基本概念</span></button>
+    <button class="lvb" data-l="2" style="--w:32%" aria-pressed="false"><span class="bar">Level 2</span><span class="tx"><b>机制理解</b>理解组件内部如何工作，能描述关键执行过程</span></button>
+    <button class="lvb" data-l="3" style="--w:44%" aria-pressed="false"><span class="bar">Level 3</span><span class="tx"><b>系统理解</b>理解多个模块怎样协同，能解释端到端的运行链路</span></button>
+    <button class="lvb" data-l="4" style="--w:56%" aria-pressed="false"><span class="bar">Level 4</span><span class="tx"><b>实践验证</b>能用代码、工具、模拟器和实验验证原理，并解释结果</span></button>
+    <button class="lvb" data-l="5" style="--w:68%" aria-pressed="false"><span class="bar">Level 5</span><span class="tx"><b>设计与分析</b>能分析架构选择、性能瓶颈和工程权衡，提出有证据的方案</span></button>
+   </div>
+   <p class="lvmsg" id="lv-msg">还没选。大多数人读完本页的演示，能稳稳站在 Level 2。</p>
+  </article>
+
+  <h3 style="margin-top:clamp(36px,4.5vw,56px)">第一个端到端实践项目</h3>
+  <p style="margin-top:8px;max-width:46em">从 NAND 门开始造一个简单 CPU，再让一个简单程序在上面跑起来。以 Nand2Tetris 为主线，用 CS:APP 在真实机器上做对照。</p>
+  <ol class="proj">
+   <li><span>NAND 搭基础逻辑门</span></li><li><span>加法器与 ALU</span></li><li><span>寄存器与存储器</span></li><li><span>CPU 数据通路与控制</span></li><li><span>理解一套简单指令集</span></li><li><span>写汇编程序并运行</span></li><li><span>对照真实 CPU、C 与 Linux</span></li>
+  </ol>
+  <p class="small" style="margin-top:12px">最终产出：一张从 NAND 到 CPU 的硬件构造图、一份简单 ISA 说明、一个可运行的程序、一份程序执行过程分析、一份“教学计算机与现代 CPU 的差异”笔记。</p>
+
+  <h3 style="margin-top:clamp(36px,4.5vw,56px)">长期跟踪的设计权衡</h3>
+  <p style="margin-top:8px;max-width:46em">这些不是是非题，而是不同目标下的取舍。</p>
+  <div class="tools trade">
+   <div><b>RISC 与 CISC</b><span>指令集的简洁，还是单条指令的表达能力</span></div>
+   <div><b>冯·诺依曼与哈佛架构</b><span>指令和数据共用一条存储通路，还是分开走</span></div>
+   <div><b>强一致与弱一致</b><span>编程的方便，还是硬件的效率</span></div>
+   <div><b>大 Cache 与高频核心</b><span>芯片面积花在存储上，还是花在计算上</span></div>
+   <div><b>通用处理器与专用加速器</b><span>灵活性，还是特定任务的能效</span></div>
+   <div><b>调度策略</b><span>公平、响应速度与吞吐量</span></div>
+   <div><b>软件抽象与硬件直控</b><span>易用和隔离，还是控制效率</span></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 术语速查 ============ -->
+<section class="band" id="glossary">
+ <div class="wrap">
+  <h2>术语速查：每个词都配一句大白话</h2>
+  <p class="lead" style="margin-top:14px">正文里带虚线下划线的词都收在这里。可以搜中文、英文缩写，或比方里的关键词。</p>
+  <div class="gctl">
+   <input type="search" id="g-q" placeholder="搜索，例如 TLB、补码、锁" aria-label="搜索术语" autocomplete="off">
+   <div class="seg" id="g-mod" role="group" aria-label="按模块筛选">
+    <button class="b" data-m="" aria-pressed="true">全部</button>
+    <button class="b" data-m="M01" aria-pressed="false">M01</button>
+    <button class="b" data-m="M02" aria-pressed="false">M02</button>
+    <button class="b" data-m="M03" aria-pressed="false">M03</button>
+    <button class="b" data-m="M04" aria-pressed="false">M04</button>
+    <button class="b" data-m="M05" aria-pressed="false">M05</button>
+    <button class="b" data-m="M06" aria-pressed="false">M06</button>
+    <button class="b" data-m="M07" aria-pressed="false">M07</button>
+    <button class="b" data-m="M08" aria-pressed="false">M08</button>
+   </div>
+  </div>
+  <p class="small" id="g-n" aria-live="polite"></p>
+  <div id="g-list"></div>
+ </div>
+</section>
+
+</main>
+
+<footer class="band small">
+ <div class="wrap">内容依据知识库笔记 computer/computer_base_artifact.md 整理。演示中的程序、地址、进程、延迟与功耗数字为教学示例或量级估算，真实数值因硬件而异。</div>
+</footer>
+
+<div id="pop" role="tooltip" hidden></div>
+
+<script src="js/core.js"></script>
+<script src="js/terms.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/m01.js"></script>
+<script src="js/m02.js"></script>
+<script src="js/m03.js"></script>
+<script src="js/m04.js"></script>
+<script src="js/m05.js"></script>
+<script src="js/m06.js"></script>
+<script src="js/m07.js"></script>
+<script src="js/m08.js"></script>
+<script src="js/glossary.js"></script>
+</body>
+</html>

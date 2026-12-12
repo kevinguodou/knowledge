@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络通信互动讲解</title>
+<meta name="claude:search" content="把一份网络连接与通信协议知识架构讲成可动手的互动页：一个 HTTPS 请求从应用层穿过 TLS、TCP、IP、以太网直到物理信号，再按 N01–N09 九个模块逐一演示封装、带宽时延积、信号编码、交换机学习、ARP、子网计算、最长前缀匹配、traceroute、BGP 劫持、TCP 握手与重传、拥塞控制、粘包、QUIC、DNS、HTTP、Redis RESP、Diffie-Hellman、TLS 证书、SSH 隧道、NAT、负载均衡、CDN、Linux 收包路径、epoll 与故障分层排查。每个术语都有悬停弹出的大白话解释和比方。白底黑字、红色强调的报刊式排版，像一本可交互的计算机网络教科书。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>按下回车之后，一个请求穿过网络的每一层</h1>
+   <p class="lead">笔记《网络连接与通信协议体系》把网络拆成九个模块、十条主线。这一页把它讲成能动手玩的演示：先点一点、拖一拖，再读「这说明」。</p>
+   <p>右边是浏览器打开 <code>https://shop.example.com/cart</code> 时发出的那个请求。从上往下点，看它怎样被一层层套上「信封」：先是 HTTP 消息，再被 TLS 加密，被 TCP 编号，被 IP 写上地址，被以太网装进帧，最后变成线上的电信号。</p>
+   <p class="small">带虚线下划线的词是术语，比如 <span class="t" data-k="rtt">RTT</span>：鼠标停在上面（手机上轻点）会弹出一句大白话解释和一个比方。所有术语都收在页尾的「术语速查」里。</p>
+  </div>
+  <figure class="stackbox">
+   <div class="pkt hpkt" id="hpkt" aria-label="数据包结构：每一层加上的头部">
+    <span class="ll" data-l="4">以太网头<small>14 B</small></span>
+    <span class="ln" data-l="3">IP 头<small>20 B</small></span>
+    <span class="lt" data-l="2">TCP 头<small>20 B</small></span>
+    <span class="ls" data-l="1">TLS 头<small>5 B</small></span>
+    <span class="la hp-app" data-l="0">HTTP 请求<small>约 400 B</small></span>
+    <span class="ls" data-l="1">认证标签<small>16 B</small></span>
+    <span class="ll" data-l="4">FCS<small>4 B</small></span>
+   </div>
+   <p class="hcap" id="hcap"></p>
+   <ol class="stack" id="stack">
+    <li class="s1 on"><button class="sl" aria-expanded="true"><span class="ln">应用层<small>HTTP · DNS · SSH · Redis</small></span><code>GET /cart HTTP/1.1<br>Host: shop.example.com</code></button>
+     <p class="say">浏览器只想说一句「把购物车页面给我」。<span class="t" data-k="http">HTTP</span> 规定这句话怎么写：方法、路径、头部，各占一行。在这之前，浏览器已经用 <span class="t" data-k="dns">DNS</span> 把域名换成了 IP 地址。这一层回答<b>数据代表什么意思</b>，下面几层都不关心它说的是什么。<br><a class="mc" href="#n06">N06 应用层</a><a class="mc" href="#d-dns">DNS 解析</a><a class="mc" href="#d-http">HTTP 报文</a></p></li>
+    <li class="s2"><button class="sl" aria-expanded="false"><span class="ln">安全层<small>TLS · SSH 安全通道</small></span><code>17 03 03 01 a8  9f 2c e1 7b 04 d3 …<br>（HTTP 已被加密成乱码）</code></button>
+     <p class="say"><span class="t" data-k="tls">TLS</span> 先用<span class="t" data-k="cert">证书</span>确认对面真的是 shop.example.com，再和它协商出一把只有双方知道的密钥，然后把整条 HTTP 消息加密，并附上防篡改的认证标签。路上的人能看到你在和谁通信，看不到你说了什么。这一层回答<b>怎样在不可信的网络上建立可信通信</b>。<br><a class="mc" href="#n07">N07 安全</a><a class="mc" href="#d-tls">TLS 握手</a><a class="mc" href="#d-sniff">窃听者看到什么</a></p></li>
+    <li class="s3"><button class="sl" aria-expanded="false"><span class="ln">传输层<small>TCP · UDP · QUIC</small></span><code>端口 52814 → 443<br>seq=1001  ack=5321  flags=PSH,ACK</code></button>
+     <p class="say"><span class="t" data-k="tcp">TCP</span> 给数据编上序号，丢了就重传，乱了就重排，保证对面的程序收到的字节一个不少、顺序不乱。<span class="t" data-k="port">端口号</span> 443 告诉对方主机：这些数据交给 HTTPS 服务那个进程。这一层回答<b>两端的进程怎样可靠地交换数据</b>。<br><a class="mc" href="#n05">N05 传输层</a><a class="mc" href="#d-hs">三次握手</a><a class="mc" href="#d-cwnd">拥塞控制</a></p></li>
+    <li class="isa"><button class="sl" aria-expanded="false"><span class="ln">网络层<small>IPv4 · IPv6 · ICMP · 路由</small></span><code>192.168.1.10 → 203.0.113.80<br>TTL=64  协议=TCP</code></button>
+     <p class="say"><span class="t" data-k="ip">IP</span> 写上最终目的地的地址。途中每台<span class="t" data-k="router">路由器</span>只看这一层：查<span class="t" data-k="rtable">路由表</span>决定下一跳交给谁，再把 <span class="t" data-k="ttl">TTL</span> 减 1。它只尽力而为，不保证送到。这一层回答<b>不同的网络怎样互联</b>，是整个互联网的「细腰」。<br><a class="mc" href="#n04">N04 网络层</a><a class="mc" href="#d-lpm">最长前缀匹配</a><a class="mc" href="#d-trace">traceroute</a></p></li>
+    <li class="h1"><button class="sl" aria-expanded="false"><span class="ln">链路层<small>以太网 · Wi-Fi · MAC</small></span><code>3c:22:fb:12:34:56 → a4:91:b1:00:00:01<br>（下一跳：家里的路由器）</code></button>
+     <p class="say">帧上的目的 <span class="t" data-k="mac">MAC 地址</span>不是购物网站，而是家里路由器的网卡：链路层只管「交给同一根线上的下一个设备」。下一跳的 MAC 是用 <span class="t" data-k="arp">ARP</span> 问出来的。每过一台路由器，这层头部就拆掉重写一次，IP 头却一路不变。这一层回答<b>相邻的设备怎样交换数据</b>。<br><a class="mc" href="#n03">N03 链路层</a><a class="mc" href="#d-switch">交换机学习</a><a class="mc" href="#d-arp">ARP</a></p></li>
+    <li class="h2"><button class="sl" aria-expanded="false"><span class="ln">物理层<small>电 · 光 · 无线电</small></span><code>0100 0111 0100 0101 0101 0100 …<br>→ 网线上的电压 / 光纤里的光 / Wi-Fi 电波</code></button>
+     <p class="say">整个帧变成一长串 0 和 1，再按<span class="t" data-k="encoding">线路编码</span>或<span class="t" data-k="modulation">调制</span>规则变成电压、光脉冲或无线电波。噪声可能让某个 1 被看成 0，帧尾的 <span class="t" data-k="crc">CRC</span> 就是为了发现这种错误。这一层回答<b>比特怎样通过物理介质传过去</b>。<br><a class="mc" href="#n02">N02 物理层</a><a class="mc" href="#d-signal">比特变信号</a></p></li>
+   </ol>
+   <div class="stk-ctl">
+    <button class="b p" id="stk-next">往下一层</button>
+    <button class="b" id="stk-play">自动走一遍</button>
+    <p class="small">接收方从下往上，把这些头部一层层拆掉。</p>
+   </div>
+  </figure>
+ </div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a href="#map">地图</a>
+ <a href="#n01"><b>N01</b>基础</a>
+ <a href="#n02"><b>N02</b>物理</a>
+ <a href="#n03"><b>N03</b>链路</a>
+ <a href="#n04"><b>N04</b>网络</a>
+ <a href="#n05"><b>N05</b>传输</a>
+ <a href="#n06"><b>N06</b>应用</a>
+ <a href="#n07"><b>N07</b>安全</a>
+ <a href="#n08"><b>N08</b>架构</a>
+ <a href="#n09"><b>N09</b>运维</a>
+ <a href="#cases">案例</a>
+ <a href="#road">路线</a>
+ <a href="#glossary">术语</a>
+</div></nav>
+
+<main>
+
+<!-- ============ 地图与主线 ============ -->
+<section class="band pale" id="map">
+ <div class="wrap">
+  <h2>九个模块，回答同一个根本问题</h2>
+  <p class="lead" style="margin-top:14px">怎样让彼此独立、分处不同设备和网络的程序，在会丢包、会延迟、会出故障的环境里，准确、安全、高效地交换信息？笔记把它拆成九个模块，编号沿用原文，点一个直接跳过去。</p>
+  <div class="mods8">
+   <a href="#n01"><b>N01</b><span class="nm">网络通信基础与协议设计</span><span class="qq">为什么网络要这样设计？</span><span class="pl">分层、封装、端到端原则、分组交换，以及时延和带宽的基本账。</span></a>
+   <a href="#n02"><b>N02</b><span class="nm">物理层与通信介质</span><span class="qq">比特如何通过介质传递？</span><span class="pl">0 和 1 怎样变成电、光、无线电，噪声又怎样把它们弄错。</span></a>
+   <a href="#n03"><b>N03</b><span class="nm">数据链路层与局域网</span><span class="qq">相邻节点如何通信？</span><span class="pl">帧、MAC 地址、交换机学习、VLAN、Wi-Fi 和 ARP。</span></a>
+   <a href="#n04"><b>N04</b><span class="nm">网络层与路由体系</span><span class="qq">不同网络如何互联？</span><span class="pl">IP 地址与子网、路由表、最长前缀匹配、ICMP、BGP。</span></a>
+   <a href="#n05"><b>N05</b><span class="nm">传输层与端到端通信</span><span class="qq">两端进程如何交换数据？</span><span class="pl">端口与 Socket、TCP 握手与重传、流量控制、拥塞控制、UDP、QUIC。</span></a>
+   <a href="#n06"><b>N06</b><span class="nm">应用层与网络服务协议</span><span class="qq">应用如何表达通信语义？</span><span class="pl">DNS、HTTP、SSH、文件传输、数据库协议、RPC 与消息系统。</span></a>
+   <a href="#n07"><b>N07</b><span class="nm">网络安全与加密通信</span><span class="qq">如何建立可信通信？</span><span class="pl">密码学基础、证书与 PKI、TLS、SSH、防火墙与 VPN。</span></a>
+   <a href="#n08"><b>N08</b><span class="nm">网络架构与连接技术</span><span class="qq">如何构建可扩展的网络服务？</span><span class="pl">NAT、代理、负载均衡、隧道与 VPN、CDN、云网络。</span></a>
+   <a href="#n09"><b>N09</b><span class="nm">网络工程、操作系统与运维</span><span class="qq">网络如何在真实系统中运行？</span><span class="pl">网卡、Linux 协议栈、Socket、epoll、观测工具与排障。</span></a>
+  </div>
+
+  <div class="demo" id="d-cross">
+   <div class="dh"><h3>纵向分层，横向交叉</h3><div class="tags"><span class="tag">3.1 纵向层次关系</span><span class="tag">3.2 横向交叉关系</span><span class="tag">10.1 宏观总览图</span></div></div>
+   <p class="how">N02–N06 从下往上叠成协议栈，安全、架构、实现、性能、分布式这几件事横跨多层。点上面一行的横向主题，看它作用在哪几层。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="seg xseg" id="x-seg" role="group" aria-label="横向主题">
+      <button class="b" data-k="sec" aria-pressed="true">安全机制</button>
+      <button class="b" data-k="arch" aria-pressed="false">网络架构</button>
+      <button class="b" data-k="os" aria-pressed="false">操作系统实现</button>
+      <button class="b" data-k="perf" aria-pressed="false">性能工程</button>
+      <button class="b" data-k="dist" aria-pressed="false">分布式系统</button>
+     </div>
+     <div class="xgrid" id="x-grid"></div>
+    </div>
+    <div class="side">
+     <p class="stp" id="x-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>分层图是「便于理解的视图」，不是所有通信都严格一层调一层的固定调用链。安全、架构、实现和性能这几件事，都要跨层去看：TLS 握手失败，表现出来是应用打不开；网卡队列满了，表现出来是 TCP 重传。排查问题时，既要会按层拆开看，也要会把各层连起来看。</p>
+    </div>
+   </div>
+  </div>
+
+  <div class="demo">
+   <div class="dh"><h3>九个阶段：网络是怎样一步步长成今天这样的</h3><div class="tags"><span class="tag">2.3 网络体系的关键演化</span></div></div>
+   <ol class="hist9">
+    <li><b>点对点通信</b><span>两台设备之间怎样交换信号和数据。</span></li>
+    <li><b>局域网</b><span>有限范围内多台设备共用一个通信介质。</span></li>
+    <li><b>分组交换</b><span>数据拆成<span class="t" data-k="packet">分组</span>，在共享网络里各自转发。</span></li>
+    <li><b>互联网协议体系</b><span>用统一的 IP 把各种异构网络连成一张网。</span></li>
+    <li><b>端到端传输</b><span>在尽力而为的 IP 之上，由两端的 TCP / UDP 提供传输服务。</span></li>
+    <li><b>应用协议繁荣</b><span>Web、邮件、远程登录、数据库、消息系统各有协议。</span></li>
+    <li><b>安全通信普及</b><span>TLS、SSH、IPsec 保护通信内容和身份。</span></li>
+    <li><b>云化与边缘化</b><span>代理、负载均衡、CDN、服务网格成为常态。</span></li>
+    <li><b>传输协议演进</b><span>QUIC、HTTP/3 针对移动网络和高延迟重新设计。</span></li>
+   </ol>
+  </div>
+
+  <div class="demo">
+   <div class="dh"><h3>十条主线：知识点为什么互相依赖</h3><div class="tags"><span class="tag">6. 知识模块之间的逻辑关系</span></div></div>
+   <p class="how">目录解决「东西放在哪」，主线解释「为什么需要它」。每条主线都连到页面里能动手验证它的演示。</p>
+   <ol class="lines10" id="lines10"></ol>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="n01">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N01</span><div><h2>网络通信基础与协议设计</h2><p class="q">为什么网络要这样设计？</p></div></div>
+  <div class="intro">
+   <p class="lead">同一台电脑里的两个程序，可以直接调用函数、共享内存。可一旦隔着网络，这些都没了：两边的硬件和操作系统可能不同，中间要穿过许多别人管理的网络，数据会丢、会乱序、会延迟，对方也未必可信。<span class="t" data-k="protocol">协议</span>就是为此事先约好的格式和规则。这个模块讲网络为什么这样设计：<span class="t" data-k="layering">分层</span>、<span class="t" data-k="encap">封装</span>、<span class="t" data-k="e2e">端到端原则</span>、<span class="t" data-k="besteffort">尽力而为</span>、<span class="t" data-k="pktswitch">分组交换</span>和开放标准，以及衡量网络快慢的<span class="t" data-k="bandwidth">带宽</span>、<span class="t" data-k="latency">时延</span>和<span class="t" data-k="bdp">带宽时延积</span>。</p>
+   <p class="hs"><b>通俗地说</b>网络通信就像寄快递。你只管把东西装箱、写好收件人（应用层）；快递公司保证不丢件（传输层）；干线物流按城市一站站转运（网络层）；每一段路上的货车只负责把箱子送到下一个站点（链路层）；公路和铁轨就是物理层。每一层只做自己的事，箱子外面一层层贴上各自的运单，这就是分层和封装。</p>
+  </div>
+  <ul class="subs">
+   <li><b>1.1</b>通信基本模型<span>发送方、接收方、信道、消息；数据、信号、比特、字节、报文；<span class="t" data-k="duplex">单工、半双工、全双工</span>；点对点、广播、组播、任播；同步与异步通信</span></li>
+   <li><b>1.2</b>网络体系结构<span><span class="t" data-k="osi">OSI 七层</span>；<span class="t" data-k="tcpip">TCP/IP 体系</span>；两者的映射；层、协议、服务、接口；<span class="t" data-k="peer">对等实体</span>与协议栈；服务访问点与端口</span></li>
+   <li><b>1.3</b>封装与解封装<span>应用数据；传输层报文段或数据报；IP 数据报；链路层帧；物理层比特与信号；各层<span class="t" data-k="header">头部</span>、<span class="t" data-k="payload">载荷</span>和尾部；<span class="t" data-k="mtu">MTU</span>、<span class="t" data-k="frag">分片</span>与<span class="t" data-k="pmtud">路径 MTU 发现</span></span></li>
+   <li><b>1.4</b>网络架构设计思想<span>分层与模块化；端到端原则；尽力而为；分组交换与<span class="t" data-k="statmux">统计复用</span>；开放标准与互操作；<span class="t" data-k="ctrlplane">控制平面与数据平面</span>；<span class="t" data-k="netcore">网络核心与边缘</span>；复杂性放在哪里</span></li>
+   <li><b>1.5</b>网络性能基础<span>带宽与<span class="t" data-k="throughput">吞吐量</span>；时延、<span class="t" data-k="rtt">RTT</span>、<span class="t" data-k="jitter">抖动</span>；丢包率与错误率；BDP（带宽时延积）；排队与缓冲；延迟与吞吐量的权衡</span></li>
+  </ul>
+
+  <h3 class="n01-ih">六个设计思想：各自换来什么，又付出什么</h3>
+  <div class="n01-ideas">
+   <div><b>分层与模块化</b><p>把通信拆成相对独立的几层，每层向上提供服务、隐藏自己的实现。</p><p><i>价值</i>降低耦合：网线换成 Wi-Fi，浏览器毫无感觉；不同厂商可以各自实现某一层。</p><p class="x"><i>局限</i>分层不是绝对隔离，性能优化、安全策略和故障诊断常常要跨层一起看。</p></div>
+   <div><b>封装与解封装</b><p>每层把上层数据当作载荷，加上本层的控制信息；接收端逐层拆开。</p><p><i>价值</i>每层只处理自己关心的那部分头部，互不干扰。</p><p class="x"><i>局限</i>每层头部都是开销，数据越小，开销占比越大（见下方第一个演示）。</p></div>
+   <div><b>端到端原则</b><p>数据完整性、业务语义检查这类功能，放在通信两端完成，而不是指望网络中间设备。</p><p><i>价值</i>网络核心保持简单，新应用不需要改造网络。</p><p class="x"><i>局限</i>现实里到处是 NAT、代理、防火墙和 CDN，要在原则与运营、安全、性能之间权衡。</p></div>
+   <div><b>尽力而为 + 端点可靠</b><p>IP 只尽力投递，不保证送达；可靠性由 TCP 或应用在两端补上。</p><p><i>价值</i>网络核心简单、便宜、容易扩展，复杂功能只由需要它的端点承担。</p><p class="x"><i>局限</i>两端必须自己处理丢包、乱序、重复。</p></div>
+   <div><b>分组交换与统计复用</b><p>数据切成分组，许多通信流按需共享同一条链路。</p><p><i>价值</i>链路利用率高，不用给每个通信预留专线。</p><p class="x"><i>局限</i>带来排队、丢包、时延抖动和拥塞，需要协议去管理。</p></div>
+   <div><b>开放标准与互操作</b><p><span class="t" data-k="ietf">IETF</span>、IEEE 等组织公开制定标准（如 <span class="t" data-k="rfc">RFC</span>）。</p><p><i>价值</i>不同厂商、操作系统和实现能够互相通信。</p><p class="x"><i>局限</i>标准演进慢，新版本必须兼容大量旧实现。</p></div>
+  </div>
+
+  <article class="demo" id="d-encap">
+   <div class="dh"><h3>跟着一条 HTTP 请求走一遍：封装、转发、解封装</h3><div class="tags"><span class="tag">1.3 封装与解封装</span><span class="tag">5.3 封装与解封装</span><span class="tag">6.1 主线一</span></div></div>
+   <p class="how">点「下一步」或「自动播放」，看浏览器发出的一条请求怎样在发送端一层层贴上头部，经过一台路由器，再在接收端一层层拆开。拖动「应用数据」，看头部开销怎么变。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="en-svg" role="img" aria-label="发送端、路由器、接收端三列协议栈，以及数据当前所在的层"></svg></div>
+     <div class="n01-pk">
+      <p class="small" id="en-cap"></p>
+      <div class="pkt" id="en-pkt"></div>
+      <pre class="codebox" id="en-hdr"></pre>
+     </div>
+    </div>
+    <div class="side">
+     <div class="stp" aria-live="polite"><p class="sn" id="en-n"></p><h4 id="en-h"></h4><p id="en-d"></p></div>
+     <div class="row"><button class="b" id="en-prev">上一步</button><button class="b p" id="en-next">下一步</button><button class="b" id="en-play" aria-pressed="false">自动播放</button></div>
+     <div class="ctl"><label for="en-size">应用数据</label><input type="range" id="en-size" min="0" max="5" step="1" value="2"><output for="en-size">120 字节</output></div>
+     <div class="ro">
+      <div class="k"><b id="en-len">—</b><span>此刻的数据长度</span></div>
+      <div class="k hot"><b id="en-ovh">—</b><span>头部开销占比</span></div>
+      <div class="k"><b id="en-at">—</b><span id="en-atl">当前所在层</span></div>
+     </div>
+     <p class="note"><b>这说明</b>每一层只读写自己那层头部：TCP 头里是端口和序号，IP 头里是 IP 地址和 <span class="t" data-k="ttl">TTL</span>，以太网头里是 <span class="t" data-k="mac">MAC 地址</span>。<span class="t" data-k="router">路由器</span>只拆到网络层，它要的只是目标 IP：查表决定下一跳，把 TTL 减 1，换上一个新的以太网头再发出去。TCP 头和 HTTP 数据对它来说只是一串载荷，所以路由器不需要看懂 HTTP、MySQL 或 Redis，世界上出现一个新的应用协议，也不用升级任何路由器。还要留意：帧头里的 MAC 地址每过一跳都会换，IP 头里的源、目标 IP 一路不变（这里不考虑 NAT）。再把应用数据拖到 10 字节看看：头部比数据还大。这正是小包很多的通信效率低、TCP 会把小数据攒一攒再发（<span class="t" data-k="nagle">Nagle 算法</span>）的原因之一。</p>
+     <p class="small">数值为示意：TCP 头、IP 头按不带选项的 20 字节计；以太网头 14 字节、尾部 FCS 4 字节，未计前导码和帧间隙。为简单起见用公司内网里的明文 HTTP（端口 80），HTTPS 会在 TCP 和 HTTP 之间多一层 TLS。地址均为示例。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-osi">
+   <div class="dh"><h3>OSI 七层和 TCP/IP 四层怎么对上</h3><div class="tags"><span class="tag">1.2 网络体系结构</span><span class="tag">5.2 协议、服务与接口</span></div></div>
+   <p class="how">点左列 OSI 的任意一层，看它在实际使用的 TCP/IP 体系里对应哪一层、数据单元叫什么、有哪些协议和设备、靠什么地址找到对方。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="n01-osi" id="osi-grid">
+      <span class="hd">OSI 七层（理论）</span><span class="hd">本页用的五层</span><span class="hd">TCP/IP 四层（实际）</span>
+      <button class="n01-ob" data-i="0" aria-pressed="true" style="grid-row:2">7 应用层<small>Application</small></button>
+      <button class="n01-ob" data-i="1" aria-pressed="false" style="grid-row:3">6 表示层<small>Presentation</small></button>
+      <button class="n01-ob" data-i="2" aria-pressed="false" style="grid-row:4">5 会话层<small>Session</small></button>
+      <button class="n01-ob" data-i="3" aria-pressed="false" style="grid-row:5">4 传输层<small>Transport</small></button>
+      <button class="n01-ob" data-i="4" aria-pressed="false" style="grid-row:6">3 网络层<small>Network</small></button>
+      <button class="n01-ob" data-i="5" aria-pressed="false" style="grid-row:7">2 数据链路层<small>Data Link</small></button>
+      <button class="n01-ob" data-i="6" aria-pressed="false" style="grid-row:8">1 物理层<small>Physical</small></button>
+      <div class="n01-tb" data-c="la" data-s="0,1,2" style="grid-column:2;grid-row:2/5">应用层</div>
+      <div class="n01-tb" data-c="lt" data-s="3" style="grid-column:2;grid-row:5">传输层</div>
+      <div class="n01-tb" data-c="ln" data-s="4" style="grid-column:2;grid-row:6">网络层</div>
+      <div class="n01-tb" data-c="ll" data-s="5" style="grid-column:2;grid-row:7">链路层</div>
+      <div class="n01-tb" data-c="lp" data-s="6" style="grid-column:2;grid-row:8">物理层</div>
+      <div class="n01-tb" data-c="la" data-s="0,1,2" style="grid-column:3;grid-row:2/5">应用层<small>HTTP、DNS、SSH…</small></div>
+      <div class="n01-tb" data-c="lt" data-s="3" style="grid-column:3;grid-row:5">传输层<small>TCP、UDP</small></div>
+      <div class="n01-tb" data-c="ln" data-s="4" style="grid-column:3;grid-row:6">网际层<small>IP</small></div>
+      <div class="n01-tb" data-c="ll" data-s="5,6" style="grid-column:3;grid-row:7/9">网络接口层<small>以太网、Wi-Fi</small></div>
+     </div>
+     <figure class="n01-psi" aria-label="协议、服务、接口三者的关系">
+      <figcaption>三个常被混用的词</figcaption>
+      <div class="n01-psg">
+       <span class="n01-pa la">浏览器</span><span class="n01-pp">⟵ HTTP 协议 ⟶</span><span class="n01-pa la">Web 服务器</span>
+       <span class="n01-pv">↓ Socket API：<b>接口</b><br>↑ 可靠字节流：<b>服务</b></span><span></span><span class="n01-pv">↑ 交给监听 80 端口的进程</span>
+       <span class="n01-pa lt">TCP</span><span class="n01-pp">⟵ TCP <b>协议</b> ⟶</span><span class="n01-pa lt">TCP</span>
+      </div>
+     </figure>
+    </div>
+    <div class="side">
+     <div class="stp" aria-live="polite"><p class="sn" id="osi-n"></p><h4 id="osi-h"></h4><p id="osi-d"></p></div>
+     <dl class="n01-dl" id="osi-dl"></dl>
+     <p class="note"><b>这说明</b>OSI 是一套完整的分类法，适合讲概念；互联网真正跑的是 TCP/IP。OSI 的会话层和表示层在 TCP/IP 里没有独立的一层，这些工作由应用协议自己、或者 TLS 和序列化库完成。所以排查问题时，最常用的是“应用、传输、网络、链路、物理”五层说法。左下的小图区分三个常被混用的词：<span class="t" data-k="protocol">协议</span>是两台机器同一层之间的约定（横向）；<span class="t" data-k="service">服务</span>是下层给上层提供的能力，<span class="t" data-k="interface">接口</span>是上层使用这项能力的方式（纵向）。TCP 协议在两端的内核之间运行，它向应用提供可靠字节流服务，应用通过 Socket 接口来使用它。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-delay">
+   <div class="dh"><h3>一次传输的时间花在哪：四种时延与带宽时延积</h3><div class="tags"><span class="tag">1.5 网络性能基础</span><span class="tag">5.6 网络性能的基本模型</span><span class="tag">6.9 主线九</span></div></div>
+   <p class="how">上半部分：拖动数据量、带宽、距离和排队，看总时延由哪一部分主导。下半部分：选一条链路，再拖动窗口大小，看为什么带宽很大却跑不满。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="n01-tot"><b id="dl-tot">—</b><span>端到端单程时延（示意）</span></div>
+     <div class="n01-stk" id="dl-stk" aria-hidden="true"></div>
+     <ul class="n01-lg" id="dl-lg"></ul>
+     <p class="calc" id="dl-msg"></p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="dl-sz">数据量</label><input type="range" id="dl-sz" min="0" max="4" step="1" value="1"><output for="dl-sz">—</output></div>
+     <div class="ctl"><label for="dl-bw">带宽</label><input type="range" id="dl-bw" min="0" max="4" step="1" value="2"><output for="dl-bw">—</output></div>
+     <div class="ctl"><label for="dl-di">距离</label><input type="range" id="dl-di" min="0" max="4" step="1" value="2"><output for="dl-di">—</output></div>
+     <div class="ctl"><label for="dl-q">排队</label><input type="range" id="dl-q" min="0" max="100" step="1" value="2"><output for="dl-q">—</output></div>
+     <p class="small" id="dl-hint"></p>
+     <p class="note"><b>这说明</b>总时延 = 处理 + 排队 + 传输 + 传播。<span class="t" data-k="ttrans">传输时延</span>取决于“管子多粗”，就是带宽；<span class="t" data-k="tprop">传播时延</span>取决于“路有多长”，光在光纤里每毫秒只能走约 200 公里。两者互不替代：小数据跨洋时，带宽再加十倍也省不掉那几十毫秒；传大文件时，带宽才是瓶颈。<span class="t" data-k="tqueue">排队时延</span>来自路由器和主机里的队列，网络拥塞或缓冲区过大（<span class="t" data-k="bufferbloat">缓冲膨胀</span>）时，它会突然成为最大的一块，而且忽高忽低，表现为<span class="t" data-k="jitter">抖动</span>。<span class="t" data-k="tproc">处理时延</span>在现代设备上通常最小。</p>
+    </div>
+   </div>
+   <div class="dg n01-bdp">
+    <div class="stage pad">
+     <div class="fig n01-pipe"><svg id="bd-svg" role="img" aria-label="把链路画成一根管道：长度是 RTT，粗细是带宽，红色部分是窗口内的在途数据"></svg></div>
+     <div class="bars" id="bd-bars"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="bd-pre" role="group" aria-label="链路预设">
+      <button class="b" data-p="city" aria-pressed="false">同城机房</button>
+      <button class="b" data-p="intl" aria-pressed="true">跨国专线</button>
+      <button class="b" data-p="sat" aria-pressed="false">卫星链路</button>
+     </div>
+     <div class="ctl"><label for="bd-bw">带宽</label><input type="range" id="bd-bw" min="0" max="3" step="1" value="2"><output for="bd-bw">—</output></div>
+     <div class="ctl"><label for="bd-rtt">RTT</label><input type="range" id="bd-rtt" min="0" max="11" step="1" value="8"><output for="bd-rtt">—</output></div>
+     <div class="ctl"><label for="bd-win">窗口</label><input type="range" id="bd-win" min="0" max="6" step="1" value="1"><output for="bd-win">—</output></div>
+     <div class="ro">
+      <div class="k"><b id="bd-bdp">—</b><span>BDP：管道能装多少</span></div>
+      <div class="k hot"><b id="bd-thr">—</b><span>吞吐上限 = 窗口 ÷ RTT</span></div>
+      <div class="k"><b id="bd-util">—</b><span>链路利用率</span></div>
+     </div>
+     <p class="note"><b>这说明</b>一个 RTT 里，TCP 最多只能让“一个<span class="t" data-k="window">窗口</span>”的数据在路上，发完就得停下来等确认，所以吞吐上限是 窗口 ÷ RTT。管道能装多少由<span class="t" data-k="bdp">带宽时延积</span>决定：BDP = 带宽 × RTT。窗口比 BDP 小，管子就填不满：跨国专线上用 64 KB 的窗口，1 Gbps 只能跑出约 3.5 Mbps。这就是 TCP 需要窗口扩大选项、Linux 要调大 Socket 缓冲区的原因，也说明带宽高不等于快，RTT 低也不等于吞吐一定高。实际吞吐还受拥塞窗口和丢包影响，见 N05。</p>
+     <p class="small">数值为示意：只看窗口这一个限制，忽略协议头开销、慢启动和丢包。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-cast">
+   <div class="dh"><h3>一份数据发给谁：单播、广播、组播、任播</h3><div class="tags"><span class="tag">1.1 通信基本模型</span><span class="tag">8.5 Anycast 的基本思想</span></div></div>
+   <p class="how">切换四种方式，点「发送」看数据到了哪些设备。单播：点一台主机选目标；组播：点主机让它加入或退出组（右上角带红点的是组成员）；任播：点服务器让它下线。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="cs-svg" role="img" aria-label="两个局域网经路由器相连的网络图，高亮显示收到数据的设备"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="cs-mode" role="group" aria-label="通信方式">
+      <button class="b" data-m="uni" aria-pressed="true">单播</button>
+      <button class="b" data-m="bc" aria-pressed="false">广播</button>
+      <button class="b" data-m="mc" aria-pressed="false">组播</button>
+      <button class="b" data-m="any" aria-pressed="false">任播</button>
+     </div>
+     <div class="row"><button class="b p" id="cs-send">发送</button><button class="b" id="cs-user" hidden>换个地方的用户</button></div>
+     <div class="ro">
+      <div class="k"><b id="cs-dst">—</b><span>目的地址</span></div>
+      <div class="k hot"><b id="cs-cnt">—</b><span>收到的设备</span></div>
+     </div>
+     <p class="msg" id="cs-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>单播是一对一，打开网页、SSH 登录这类绝大多数通信都是单播。广播发给本网段的所有设备，交换机会把它送到每个端口，但路由器不转发广播，所以广播出不了自己的<span class="t" data-k="bcastDomain">广播域</span>；ARP、DHCP 就靠广播找人。组播只发给加入了某个组的设备，发送方只发一份，网络在分叉处复制，适合视频直播、行情推送，跨路由器还需要组播路由支持。<span class="t" data-k="anycast">任播</span>是多台服务器共用同一个 IP，路由会把你带到“网络距离最近”的那台；那台下线了，路由会自动把你带到下一台。根域名服务器、公共 DNS 和 <span class="t" data-k="cdn">CDN</span> 都在用它。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>为什么网络需要分层？</summary><p>一次通信要同时解决信号传输、相邻设备交接、跨网络寻路、进程间可靠传输、业务语义等许多问题，全揉在一起就没人改得动。分层后，每层只解决一类问题，对上提供服务、对下使用服务，层与层之间只靠约定好的接口打交道。好处是：可以单独替换某一层（网线换 Wi-Fi、IPv4 换 IPv6，上层不用改）；不同厂商可以各自实现某一层还能互通；排查时也能一层层缩小范围。<a href="#d-encap">上面的封装演示</a>就是分层在数据上的样子。</p></details>
+   <details><summary>协议、服务和接口有什么区别？</summary><p>协议是“同一层的两端之间”说话的规则，比如两台机器的 TCP 怎样握手、怎样编号确认。服务是“下层给上层”的承诺，比如 TCP 承诺给应用一个可靠、有序的字节流。接口是上层“怎么调用”这项服务，比如 Socket API 里的 connect、send、recv。同一种服务可以有不同的接口（Java 的 Socket 和 NIO Channel），同一个接口背后也可以换实现。见 <a href="#d-osi">OSI 演示</a>左下的小图。</p></details>
+   <details><summary>为什么 IP 尽力而为，而可靠性由端点补充？</summary><p>如果让网络中间的每台路由器都保证可靠，它们就得为每条连接记状态、缓存数据、负责重传，网络核心会变得又贵又复杂，还会拖慢所有不需要可靠性的应用（比如语音、视频宁可丢一点也不要等）。端到端原则说：只有两端才真正知道数据有没有完整到达、业务上对不对，所以干脆让 IP 只管尽力投递，由需要可靠性的端点用 TCP 或应用层机制自己补上。这样网络简单、便宜、容易扩展，代价是两端要自己处理丢包、乱序和重复。</p></details>
+   <details><summary>为什么分层并不能完全消除跨层耦合？</summary><p>现实中，层与层之间总会互相“看一眼”。TCP 的校验和要把 IP 地址也算进去；TCP 的最大报文段长度要根据链路的 MTU 来定；NAT 设备在网络层工作，却要改传输层的端口；负载均衡要读 TLS 握手里的域名（SNI）才能决定转给谁；Wi-Fi 信号差造成的丢包，会被 TCP 误当成拥塞而降速。性能优化、安全策略和排障都要跨层看，分层只是让这种耦合变得有边界、可管理。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band pale" id="n02">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N02</span><div><h2>物理层与通信介质</h2><p class="q">比特如何通过物理介质传递？</p></div></div>
+  <div class="intro">
+   <p class="lead">在电脑里，数据是 0 和 1；可网线里只有电压，光纤里只有光，空气里只有电磁波。物理层研究怎样把比特变成这些<span class="t" data-k="signal">信号</span>，又怎样在另一端把它们还原回来。难处有三个：信号走得越远越弱（<span class="t" data-k="attenuation">衰减</span>）；路上会混进噪声；接收方还得知道该在哪一刻读一个比特（<span class="t" data-k="clockrec">时钟恢复</span>）。这一层出的错，往上看就是“帧坏了”“丢包了”。</p>
+   <p class="hs"><b>通俗地说</b>物理层就像两个人隔着一条街用手电筒打信号：约好亮代表 1、灭代表 0（编码），按节拍一下一下地打（时钟）。离得越远光越弱（衰减），街上有路灯就容易看错（噪声、信噪比）。打得越快，同样时间能传的信息越多，但也越容易看错。</p>
+  </div>
+  <ul class="subs">
+   <li><b>2.1</b>信号基础<span>模拟信号与数字信号；周期、频率、相位、振幅；时域与频域；带宽与<span class="t" data-k="spectrum">频谱</span>；采样、量化和编码</span></li>
+   <li><b>2.2</b>传输介质<span><span class="t" data-k="twisted">双绞线</span>与同轴电缆；<span class="t" data-k="fiber">光纤</span>；无线电波；传输距离、衰减和干扰；屏蔽、<span class="t" data-k="crosstalk">串扰</span>和<span class="t" data-k="snr">信噪比</span></span></li>
+   <li><b>2.3</b>编码与调制<span><span class="t" data-k="encoding">线路编码</span>；时钟恢复；<span class="t" data-k="modulation">调制与解调</span>；<span class="t" data-k="mqam">多进制调制</span>；<span class="t" data-k="ofdm">OFDM</span> 等多载波思想；<span class="t" data-k="fec">纠错编码</span>的基本概念</span></li>
+   <li><b>2.4</b>物理接口与设备<span>网卡物理接口；光模块与收发器；以太网 <span class="t" data-k="phy">PHY</span>；速率、双工和<span class="t" data-k="autoneg">自动协商</span>；链路状态</span></li>
+   <li><b>2.5</b>无线通信基础<span>Wi-Fi 物理层概念；信道与频段；干扰和信号覆盖；无线介质共享</span></li>
+  </ul>
+
+  <article class="demo" id="d-signal">
+   <div class="dh"><h3>把文字变成电信号，再加点噪声</h3><div class="tags"><span class="tag">2.1 信号基础</span><span class="tag">2.3 编码与调制</span></div></div>
+   <p class="how">输入几个字，选一种线路编码，再拖动噪声。上面是发出去的干净波形，下面是接收端看到的波形，以及它判断出的比特，判错的位标红。点「再传一次」换一组随机噪声。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="sg-svg" role="img" aria-label="发送波形、带噪声的接收波形，以及接收端判断出的比特"></svg></div></div>
+    <div class="side">
+     <input type="text" id="sg-text" value="Hi" maxlength="8" aria-label="要发送的文字" autocomplete="off">
+     <div class="row" id="sg-pre"><button class="b" data-t="Hi">Hi</button><button class="b" data-t="网">网</button><button class="b" data-t="@@">@@（长串 0）</button></div>
+     <div class="seg" id="sg-enc" role="group" aria-label="线路编码">
+      <button class="b" data-e="nrz" aria-pressed="true">NRZ</button>
+      <button class="b" data-e="man" aria-pressed="false">曼彻斯特</button>
+     </div>
+     <div class="ctl"><label for="sg-noise">噪声</label><input type="range" id="sg-noise" min="0" max="100" value="40"><output for="sg-noise">40%</output></div>
+     <div class="row"><button class="b" id="sg-again">再传一次</button></div>
+     <div class="ro">
+      <div class="k"><b id="sg-bits">—</b><span>发送的比特</span></div>
+      <div class="k"><b id="sg-run">—</b><span>最长一段没有跳变</span></div>
+      <div class="k hot"><b id="sg-err">—</b><span>判错的比特</span></div>
+     </div>
+     <p class="calc" id="sg-out" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>接收方只看到一条起伏的电压，它要在每个比特的中间“读一下”：高于门限当 1，低于门限当 0。噪声一大就会读错，这就是<span class="t" data-k="snr">信噪比</span>的意义。读错的比特不会自己暴露，要靠链路层的 <span class="t" data-k="crc">CRC 校验</span>发现，然后整帧丢弃，再由 TCP 之类的上层重传。所以物理层的问题，往上看就是“丢包”。另一个难点是节拍：选「@@」看 <span class="t" data-k="nrz">NRZ</span>，连续 6 个 0 是一条平线，接收方只能靠自己的时钟数“过去了几个比特”，时钟稍有偏差就会数错。<span class="t" data-k="manchester">曼彻斯特编码</span>在每个比特中间都强制跳变一次，接收方随时能对表，代价是信号变化快了一倍，要占用更多带宽。所以 10 Mbps 以太网用曼彻斯特编码，更快的以太网改用 4B/5B、64b/66b 之类的编码再配合扰码，用较少的额外开销换来足够多的跳变。</p>
+     <p class="small">数值为示意：每个比特采样 20 次，噪声为高斯随机噪声，接收端在比特中间取 3 个采样点判决。NRZ 用高电平表示 1；曼彻斯特按 IEEE 802.3 约定，比特中间由低到高跳变表示 1，由高到低表示 0。真实链路还有衰减、串扰和时钟漂移。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-media">
+   <div class="dh"><h3>把距离拉长：双绞线、光纤和 Wi-Fi 谁还够得着</h3><div class="tags"><span class="tag">2.2 传输介质</span><span class="tag">2.4 物理接口与设备</span><span class="tag">2.5 无线通信基础</span></div></div>
+   <p class="how">拖动距离，红线是你选的距离，蓝条是每种介质单段能直接到达的典型范围（对数刻度）。</p>
+   <div class="dg">
+    <div class="stage pad"><div id="md-rows"></div><div class="n02-ax" aria-hidden="true"><span></span><div id="md-ax"></div></div></div>
+    <div class="side">
+     <div class="ctl"><label for="md-d">距离</label><input type="range" id="md-d" min="0" max="100" value="45"><output for="md-d">—</output></div>
+     <p class="msg" id="md-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>信号在介质里走得越远越弱，还会不断混进噪声，到了某个距离，接收方就分不清 0 和 1 了。铜线衰减快、怕电磁干扰，所以以太网双绞线规定单段不超过 100 米，两根线绞在一起正是为了抵消干扰和<span class="t" data-k="crosstalk">串扰</span>。光纤衰减极小，又不受电磁干扰，单模光纤一段就能跑几十公里，所以骨干网和数据中心之间都用光纤。Wi-Fi 最方便，但所有设备共享同一段无线电频谱，只能轮流说话（<span class="t" data-k="csmaca">CSMA/CA</span>），穿墙衰减也大：2.4 GHz 传得远但拥挤，5 GHz 更快但穿墙差。网卡上的 <span class="t" data-k="phy">PHY</span> 和光模块负责把比特变成对应介质的信号，并和对端<span class="t" data-k="autoneg">自动协商</span>速率与双工。</p>
+     <p class="small">数值为常见规格的典型值（示意），实际距离受线缆等级、光模块型号、墙体和干扰影响。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>计算机中的 0 和 1 如何转化为电、光或无线信号？</summary><p>靠网卡上的 PHY 芯片和光模块。双绞线上，按线路编码规则把比特变成不同的电压电平和跳变（<a href="#d-signal">上面的演示</a>）；光纤上，用激光器的明暗或强弱表示比特；无线网络里，把比特“搭”到高频载波的振幅和相位上发出去，这叫调制。Wi-Fi 还会用多进制调制让一个信号状态同时携带好几个比特，并用 OFDM 把一条宽信道拆成许多窄的子载波并行传输。接收方做相反的事：解调、判决，再还原成比特。</p></details>
+   <details><summary>带宽、信噪比和编码方式如何影响传输能力？</summary><p>可以这样理解：带宽决定信号每秒能变化多少次；信噪比决定每次变化能被可靠区分成多少种状态（信噪比高，就能用更“密”的多进制调制，一次多带几个比特）；编码方式决定这些状态里有多少用来传数据，多少用来帮对方对时钟、纠错。香农定理把前两者的关系写成了信道容量的上限：容量 = 带宽 × log₂(1 + 信噪比)。所以想跑得更快，要么拿到更宽的频谱，要么让信号更干净，要么用更聪明的编码去逼近这个上限。</p></details>
+   <details><summary>为什么物理链路的错误会向上层表现为帧错误或丢包？</summary><p>物理层只负责送比特，并不知道哪些比特错了。错误一路被带到链路层，链路层用 CRC 校验发现这一帧不对，就悄悄把整帧丢掉，不会通知谁。对 IP 和 TCP 来说，这个包就像从没出现过：TCP 等不到确认，只好重传，吞吐量随之下降，甚至被误当成拥塞而主动降速。所以遇到“网络时快时慢、重传很多”，除了查拥塞，也要看网卡的错误计数（macOS 用 netstat -i，Linux 用 ip -s link 或 ethtool -S 看 CRC 错误），换一根网线、清洁一下光模块，往往就好了。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="n03">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N03</span><div><h2>数据链路层与局域网</h2><p class="q">相邻节点如何通信？</p></div></div>
+  <div class="intro">
+   <p class="lead">物理层只管把比特送过一根线，可一台交换机、一个 Wi-Fi 热点下面往往连着很多设备。链路层负责“相邻节点之间”的事：把比特组织成<span class="t" data-k="frame">帧</span>，用 <span class="t" data-k="mac">MAC 地址</span>标明这一跳交给谁，用 <span class="t" data-k="crc">CRC</span> 发现传坏的帧。<span class="t" data-k="switch">交换机</span>靠学习 MAC 地址把帧只送到该去的端口；<span class="t" data-k="arp">ARP</span> 把“我要发给哪个 IP”翻译成“这一跳该交给哪块网卡”；<span class="t" data-k="vlan">VLAN</span> 把一台交换机切成几个互不相通的局域网。</p>
+   <p class="hs"><b>通俗地说</b>链路层管的是“同一栋楼里怎么送信”。MAC 地址是房间号，交换机是前台：记得每个人坐在哪间，不认识的人就在每层楼喊一遍。IP 地址是写在信里的最终目的地，可能在别的城市；但这一程，你只需要知道把信交给楼里的哪个人，往往就是收发室，也就是网关。</p>
+  </div>
+  <ul class="subs">
+   <li><b>3.1</b>帧与链路服务<span>帧结构；MAC 地址；帧定界；差错检测与 CRC；MTU 与帧大小；链路层寻址</span></li>
+   <li><b>3.2</b>Ethernet<span><span class="t" data-k="ethernet">以太网</span>帧格式；MAC 地址格式；单播、广播和组播；全双工与交换式以太网；VLAN 与 802.1Q；<span class="t" data-k="lag">链路聚合</span></span></li>
+   <li><b>3.3</b>交换机<span>MAC 地址学习；<span class="t" data-k="macTable">MAC 地址表</span>；转发与<span class="t" data-k="flood">泛洪</span>；<span class="t" data-k="bcastDomain">广播域</span>；VLAN 隔离；环路与<span class="t" data-k="stp">生成树协议 STP</span></span></li>
+   <li><b>3.4</b>Wi-Fi<span>IEEE 802.11 基础；<span class="t" data-k="ap">无线接入点 AP</span>；SSID 与 BSSID；介质访问控制；<span class="t" data-k="csmaca">CSMA/CA</span>；无线认证与加密的基本结构</span></li>
+   <li><b>3.5</b>地址解析与邻居发现<span>ARP；IPv6 <span class="t" data-k="ndp">邻居发现 NDP</span>；IP 地址到链路层地址的映射；<span class="t" data-k="arpCache">邻居缓存</span>；地址解析失败的表现</span></li>
+   <li><b>3.6</b>局域网诊断<span>网卡接口状态；MAC 地址表；ARP/NDP 缓存；VLAN 配置；MTU 不匹配；二层环路与<span class="t" data-k="bstorm">广播风暴</span></span></li>
+  </ul>
+
+  <article class="demo" id="d-frame">
+   <div class="dh"><h3>拆开一个以太网帧</h3><div class="tags"><span class="tag">3.1 帧与链路服务</span><span class="tag">3.2 Ethernet</span></div></div>
+   <p class="how">点帧里的任意一段，看它是干什么的。打开 VLAN 标签，看 802.1Q 在帧里插进了什么。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="pkt n03-fr" id="fr-pkt" role="group" aria-label="以太网帧的各个字段"></div>
+     <p class="small" id="fr-sum"></p>
+    </div>
+    <div class="side">
+     <div class="row"><button class="b" id="fr-vlan" aria-pressed="false">加上 VLAN 标签</button></div>
+     <div class="stp" aria-live="polite"><p class="sn" id="fr-n"></p><h4 id="fr-h"></h4><p id="fr-d"></p></div>
+     <p class="note"><b>这说明</b>以太网帧只负责“这一跳”：目的 MAC 是下一跳设备的地址，帧每过一个路由器就被拆掉重建。类型字段告诉接收方把数据交给哪个上层协议；FCS 只负责发现错误，不负责纠正，也不负责重传。数据部分最多 1500 字节，这就是以太网的 <span class="t" data-k="mtu">MTU</span>。如果链路两端的 MTU 配得不一样（比如一端开了 9000 字节的<span class="t" data-k="jumbo">巨型帧</span>），就会出现“ping 小包通、传大文件卡住”的怪现象，这是局域网排障的常见坑。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-switch">
+   <div class="dh"><h3>交换机怎样学会“谁在哪个端口”</h3><div class="tags"><span class="tag">3.3 交换机</span><span class="tag">5.4 交换与路由</span></div></div>
+   <p class="how">选发送方和接收方，点「发送帧」。一开始交换机什么都不知道，只能泛洪；多发几次，看 MAC 地址表怎样填满。打开「VLAN 分组」再发一次广播，或者让 A 发给 F 试试。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="sw-svg" role="img" aria-label="一台六端口交换机连接主机 A 到 F，动画显示帧被转发到哪些端口"></svg></div></div>
+    <div class="side">
+     <div><p class="small n03-lb">发送方</p>
+      <div class="seg" id="sw-src" role="group" aria-label="发送方">
+       <button class="b" data-h="A" aria-pressed="true">A</button><button class="b" data-h="B" aria-pressed="false">B</button><button class="b" data-h="C" aria-pressed="false">C</button><button class="b" data-h="D" aria-pressed="false">D</button><button class="b" data-h="E" aria-pressed="false">E</button><button class="b" data-h="F" aria-pressed="false">F</button>
+      </div></div>
+     <div><p class="small n03-lb">接收方</p>
+      <div class="seg" id="sw-dst" role="group" aria-label="接收方">
+       <button class="b" data-h="A" aria-pressed="false">A</button><button class="b" data-h="B" aria-pressed="false">B</button><button class="b" data-h="C" aria-pressed="true">C</button><button class="b" data-h="D" aria-pressed="false">D</button><button class="b" data-h="E" aria-pressed="false">E</button><button class="b" data-h="F" aria-pressed="false">F</button><button class="b" data-h="*" aria-pressed="false">广播</button>
+      </div></div>
+     <div class="row"><button class="b p" id="sw-send">发送帧</button><button class="b" id="sw-vlan" aria-pressed="false">VLAN 分组</button><button class="b" id="sw-age">快进 5 分钟</button><button class="b" id="sw-reset">清空表</button></div>
+     <p class="msg" id="sw-msg" aria-live="polite"></p>
+     <div class="scroll"><table class="n03-tb"><thead><tr><th>MAC 地址</th><th>端口</th><th>VLAN</th><th>剩余老化</th></tr></thead><tbody id="sw-tb"></tbody></table></div>
+     <div class="ro">
+      <div class="k"><b id="sw-k1">0</b><span>表项</span></div>
+      <div class="k hot"><b id="sw-k2">0</b><span>累计泛洪次数</span></div>
+     </div>
+     <p class="note"><b>这说明</b>交换机只看帧头里的 MAC 地址：用<b>源地址</b>学习“这个地址在哪个端口”，用<b>目的地址</b>查表转发；查不到就从其他所有端口泛洪，广播帧则永远泛洪。表项一段时间不用就会老化删除（常见 300 秒），所以设备换了端口，交换机也能重新学到。泛洪和广播能到达的范围就是一个<span class="t" data-k="bcastDomain">广播域</span>。打开 VLAN 后，一台交换机被切成两个互不相通的广播域，A 想和 F 通信就必须经过路由器。要是几台交换机之间连成了环，广播帧会无限绕圈，形成<span class="t" data-k="bstorm">广播风暴</span>，这正是 <span class="t" data-k="stp">STP</span> 要防的。</p>
+     <p class="small">主机上方显示“收下”或“丢弃”：泛洪时，目的地址不是自己的主机会直接丢弃这个帧。每发一帧模拟时间前进 20 秒；MAC 地址为示例。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-arp">
+   <div class="dh"><h3>ARP：知道 IP，怎么问出 MAC</h3><div class="tags"><span class="tag">3.5 地址解析与邻居发现</span><span class="tag">10.4 IP 与路由体系</span><span class="tag">6.2 主线二</span></div></div>
+   <p class="how">选一个目标，点「下一步」一步步走。走完后点「再发一次」，看缓存命中时少了哪几步。换成外网目标 8.8.8.8，看这一次 ARP 问的是谁。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="ar-svg" role="img" aria-label="局域网里的 Mac、服务器、打印机和网关路由器，动画显示 ARP 广播和应答"></svg></div>
+     <div class="n03-env" id="ar-env"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="ar-dst" role="group" aria-label="目标">
+      <button class="b" data-d="lan" aria-pressed="true">发往 192.168.1.20</button>
+      <button class="b" data-d="wan" aria-pressed="false">发往 8.8.8.8</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="ar-n"></p><h4 id="ar-h"></h4><p id="ar-d"></p></div>
+     <div class="row"><button class="b p" id="ar-next">下一步</button><button class="b" id="ar-again">再发一次</button><button class="b" id="ar-clear">清空 ARP 缓存</button></div>
+     <pre class="codebox" id="ar-cache" aria-label="ARP 缓存"></pre>
+     <div class="ro">
+      <div class="k"><b id="ar-k1">0</b><span>发出的 ARP 广播</span></div>
+      <div class="k hot"><b id="ar-k2">0</b><span>缓存命中</span></div>
+     </div>
+     <p class="note"><b>这说明</b>IP 地址写的是最终目的地，一路不变；MAC 地址只管“这一跳交给谁”。目标在同一网段时，下一跳就是目标本身，ARP 问的是它；目标在外网时，主机根本不会去问 8.8.8.8 的 MAC（它不在这条链路上，问了也没人答），而是问<span class="t" data-k="defaultroute">默认网关</span>的 MAC，把帧交给网关，由路由器继续转发。ARP 请求是广播，整个网段都会收到；应答是单播，只回给提问的人。结果记进缓存，下次直接用，所以第二次少了三步。IPv6 用 <span class="t" data-k="ndp">NDP</span> 做同样的事，但改用组播，只惊动可能相关的邻居。如果 ARP 一直没人回答（对方关机、不在这个网段、VLAN 配错），上层看到的就是连接超时，在 arp -a 里能看到 (incomplete)。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>交换机如何根据 MAC 地址转发帧？</summary><p>四个动作：收到帧先看源 MAC，把“这个地址在这个端口”记进 MAC 地址表（学习）；再看目的 MAC，表里有就只从那个端口发出（转发）；表里没有、或者是广播地址，就从除来源端口外的所有端口发出（泛洪）；表项一段时间不用就删掉（老化）。整个过程不看 IP、不看端口号，所以交换机又叫二层设备。可以在<a href="#d-switch">上面的演示</a>里多发几次看表怎么长出来。</p></details>
+   <details><summary>为什么 IP 地址不能直接替代 MAC 地址？</summary><p>两者解决的是不同范围的问题。MAC 地址是网卡出厂自带的、扁平的编号，没有“属于哪个网络”的层次信息，全世界几百亿块网卡的地址没法汇总成路由表，只适合在一条链路里找人。IP 地址按网络分配，前缀能聚合，路由器靠它跨网络寻路，设备换了网络还能换一个 IP。另外，分层让 IP 可以跑在以太网、Wi-Fi、蜂窝网络等各种链路上，每种链路都用自己的地址格式投递帧。所以 IP 管“最终去哪”，MAC 管“这一跳交给谁”，两层之间用 ARP 或 NDP 来翻译。</p></details>
+   <details><summary>ARP 和 IPv6 NDP 分别解决什么问题？</summary><p>都是把“下一跳的 IP”翻译成“下一跳的链路层地址”。ARP 是 IPv4 的做法：广播一个“谁是 192.168.1.20？”，对方单播回复自己的 MAC。NDP 是 IPv6 的做法，基于 ICMPv6，用组播代替广播，只惊动可能相关的主机；它还顺带做了更多事：发现本网段的路由器、让主机自动配置 IPv6 地址、检查地址有没有被别人占用。在 macOS 上用 arp -a 和 ndp -a，Linux 上用 ip neigh 查看邻居缓存。</p></details>
+   <details><summary>VLAN 如何划分广播域？</summary><p>交换机给每个端口指定一个 VLAN 编号，并按 VLAN 分开维护 MAC 地址表。一个 VLAN 里的广播和泛洪只会发往同一 VLAN 的端口，于是一台物理交换机就变成了几台逻辑上的交换机。交换机之间的连线（Trunk）需要同时承载多个 VLAN，就在帧里插入 4 字节的 802.1Q 标签，写明它属于哪个 VLAN。不同 VLAN 之间要通信，必须经过路由器或三层交换机，这也给了网络管理员一个做访问控制的位置。</p></details>
+   <details><summary>局域网出问题，先查哪几样？</summary><p>按 3.6 的清单从下往上看：网卡接口是否 UP、速率和双工是否正常（macOS 用 ifconfig en0，Linux 用 ip link、ethtool eth0）；ARP 或邻居缓存里网关是否解析成功，有没有 (incomplete)；端口所在的 VLAN 配得对不对；链路两端 MTU 是否一致，症状是小包通大包不通；有没有二层环路导致的广播风暴，症状是整个网段突然卡死、交换机指示灯狂闪、CPU 飙高。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band pale" id="n04">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N04</span><div><h2>网络层与路由体系</h2><p class="q">不同网络如何互联？</p></div></div>
+  <div class="intro">
+   <p class="lead">靠 <span class="t" data-k="mac">MAC 地址</span>和<span class="t" data-k="switch">交换机</span>，数据只能送到同一个局域网里的隔壁。可互联网是成千上万个各自管理的网络拼起来的。网络层要做两件事：先给每个网络接口一个全球统一格式的 <span class="t" data-k="ipaddr">IP 地址</span>，这叫寻址；再让<span class="t" data-k="router">路由器</span>一跳一跳地把数据报转发到目标网络，这叫路由。<span class="t" data-k="ip">IP</span> 只<span class="t" data-k="besteffort">尽力而为</span>，不保证一定送到，可靠性交给两端的 TCP。</p>
+   <p class="hs"><b>通俗地说</b>IP 地址像邮政地址：<span class="t" data-k="subnet">网络前缀</span>是“城市 + 街道”，主机部分是门牌号。路由器是各地的转运中心，墙上贴着一张“发往哪片区域就交给哪个下一站”的<span class="t" data-k="rtable">路由表</span>。它从不规划全程，只决定<span class="t" data-k="nexthop">下一跳</span>。全世界的转运中心各管一段，接力把包裹送到。</p>
+  </div>
+  <ul class="subs">
+   <li><b>4.1</b>IP 基础<span>IPv4 / IPv6 地址结构、网络前缀与主机部分、子网掩码与 CIDR、私有与公网地址、单播 / 组播 / 广播 / 任播、TTL / Hop Limit</span></li>
+   <li><b>4.2</b>IP 数据报<span>IPv4 头部、IPv6 基本头部与扩展头部、分片与重组、MTU、Path MTU Discovery、IP 数据报转发</span></li>
+   <li><b>4.3</b>路由基础<span>路由表、直连路由、静态路由、默认路由、下一跳、最长前缀匹配、路由收敛、控制平面与数据平面</span></li>
+   <li><b>4.4</b>路由协议<span>RIP 距离向量、OSPF / IS-IS 链路状态、BGP 路径向量与策略路由、AS 与 AS_PATH、路由泄漏与前缀劫持</span></li>
+   <li><b>4.5</b>网络控制与诊断协议<span>ICMP、ping、traceroute、ICMP 错误消息、ICMPv6、网络不可达、超时与路径诊断</span></li>
+   <li><b>4.6</b>NAT 与地址转换基础<span>SNAT、DNAT、PAT / NAPT、端口映射、NAT 对端到端连接的影响、NAT 穿越（演示见 <a href="#d-nat">N08</a>）</span></li>
+  </ul>
+
+  <article class="demo" id="d-cidr">
+   <div class="dh"><h3>拆开一个 IP 地址：哪几位管“去哪个网络”</h3><div class="tags"><span class="tag">4.1 IP 基础</span><span class="tag">10.4 IP 与路由体系</span></div></div>
+   <p class="how">改 IP 地址，拖动前缀长度，看 32 个比特怎样被分成网络位和主机位；再填第二个地址，看两台设备能不能直接对话。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="n04-bits" id="cd-bits" aria-live="polite"></div>
+     <div class="n04-lg"><span><i class="ln"></i>网络位（<b id="cd-nb">24</b> 位）：路由器只看这部分，决定送到哪个网络</span><span><i class="n04-hi"></i>主机位（<b id="cd-hb">8</b> 位）：区分同一网络里的不同设备</span></div>
+     <div class="n04-calc" id="cd-calc"></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="cd-ip">IP 地址</label><input type="text" id="cd-ip" value="192.168.1.37" inputmode="decimal" autocomplete="off" spellcheck="false"><span></span></div>
+     <div class="ctl"><label for="cd-p">前缀长度</label><input type="range" id="cd-p" min="8" max="32" step="1" value="24"><output for="cd-p">/24</output></div>
+     <div class="row" id="cd-pre">
+      <button class="b" data-ip="192.168.1.37" data-p="24">家庭网 /24</button>
+      <button class="b" data-ip="10.1.2.37" data-p="16">公司内网 /16</button>
+      <button class="b" data-ip="192.168.1.37" data-p="26">切小 /26</button>
+      <button class="b" data-ip="127.0.0.1" data-p="8">回环</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="cd-mask">—</b><span>子网掩码</span></div>
+      <div class="k"><b id="cd-net">—</b><span>网络地址</span></div>
+      <div class="k"><b id="cd-bc">—</b><span>广播地址</span></div>
+      <div class="k hot"><b id="cd-n">—</b><span>可用主机数</span></div>
+     </div>
+     <p class="calc" id="cd-range"></p>
+     <p class="calc"><span class="pill" id="cd-kind">—</span> <span id="cd-kd"></span></p>
+     <div class="ctl"><label for="cd-ip2">另一台设备</label><input type="text" id="cd-ip2" value="192.168.1.200" inputmode="decimal" autocomplete="off" spellcheck="false"><span></span></div>
+     <p class="msg" id="cd-same" aria-live="polite"></p>
+     <p class="note"><b>这说明</b><span class="t" data-k="mask">子网掩码</span>就是“前缀有多长”：IP 地址和掩码按位与，得到的就是网络地址。<span class="t" data-k="cidr">CIDR</span> 写法 /24 意思是前 24 位是网络位。前缀每长 1 位，网络就小一半。同一子网的两台设备可以直接用 <span class="t" data-k="arp">ARP</span> 问出对方 MAC，把帧直接发过去；不在同一子网，就得先交给<span class="t" data-k="defaultroute">默认网关</span>。电脑每发一个包都要做这个判断。<span class="t" data-k="private">私有地址</span>可以在千万个家庭和公司里重复使用，要上互联网得靠 <span class="t" data-k="nat">NAT</span> 换成公网地址。</p>
+     <p class="small">/31 用于两台路由器之间的点对点链路，两个地址都能用；/32 只代表一台主机。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-lpm">
+   <div class="dh"><h3>路由器查表：多条都匹配时，选最“具体”的那条</h3><div class="tags"><span class="tag">4.3 路由基础</span><span class="tag">5.4 交换与路由</span></div></div>
+   <p class="how">输入一个目的 IP，或点下面的例子。每条路由右边的比特串里，蓝色是和目的地址对上的前缀位，红色是第一个对不上的位。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="n04-dst">目的地址 <code id="lp-dbits"></code></p>
+     <div class="n04-rts" id="lp-rts"></div>
+     <table class="n04-vs">
+      <caption>交换和路由的区别</caption>
+      <thead><tr><th>对比</th><th>交换（二层）</th><th>路由（三层）</th></tr></thead>
+      <tbody>
+       <tr><td>典型设备</td><td>交换机</td><td>路由器、三层交换机</td></tr>
+       <tr><td>看什么地址</td><td>MAC 地址</td><td>IP 前缀 + 路由表</td></tr>
+       <tr><td>管多大范围</td><td>同一局域网</td><td>不同 IP 网络之间</td></tr>
+       <tr><td>查表方式</td><td>MAC 精确匹配</td><td>最长前缀匹配</td></tr>
+       <tr><td>表从哪来</td><td>看源地址自动学</td><td>手工配或路由协议算</td></tr>
+      </tbody>
+     </table>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="lp-ip">目的 IP</label><input type="text" id="lp-ip" value="10.1.2.37" inputmode="decimal" autocomplete="off" spellcheck="false"><span></span></div>
+     <div class="row" id="lp-pre">
+      <button class="b" data-ip="10.1.2.37">10.1.2.37</button>
+      <button class="b" data-ip="10.1.9.9">10.1.9.9</button>
+      <button class="b" data-ip="10.200.3.4">10.200.3.4</button>
+      <button class="b" data-ip="172.20.1.1">172.20.1.1</button>
+      <button class="b" data-ip="192.168.1.88">192.168.1.88</button>
+      <button class="b" data-ip="8.8.8.8">8.8.8.8</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="lp-cnt">—</b><span>匹配的路由</span></div>
+      <div class="k hot"><b id="lp-best">—</b><span>最终选中</span></div>
+      <div class="k"><b id="lp-nh">—</b><span>下一跳</span></div>
+      <div class="k"><b id="lp-if">—</b><span>出接口</span></div>
+     </div>
+     <p class="msg" id="lp-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>路由表里几乎总有好几条都能“装下”目的地址：<span class="t" data-k="defaultroute">默认路由</span> 0.0.0.0/0 匹配一切，/8 管一大片，/24 只管一小块。<span class="t" data-k="lpm">最长前缀匹配</span>规定选最具体的那条，所以“去 10.1.2.x 走专线”这样的例外规则能压过“去 10.x 走 VPN”的笼统规则，管理员不必把每个地址都写一遍。路由器只决定下一跳交给谁、从哪个口发出，然后为下一段链路重新封装帧：IP 地址不变，<span class="t" data-k="mac">MAC 地址</span>每一跳都换。</p>
+     <p class="small">路由表为示意。直连路由是接口所在的网段，不需要下一跳。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-trace">
+   <div class="dh"><h3>traceroute：故意让数据包“半路死掉”，逐跳画出路径</h3><div class="tags"><span class="tag">4.5 网络控制与诊断协议</span><span class="tag">4.1 TTL</span></div></div>
+   <p class="how">点「发下一个探测包」，TTL 从 1 开始一次加 1：每过一台路由器 TTL 减 1，减到 0 的那台会回一个 ICMP 超时报文，于是你就知道了它的地址和往返时间。打开「第 3 跳不回应」再试一次。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="tr-svg" role="img" aria-label="从你的 Mac 经过多个路由器到达服务器的路径，探测包按 TTL 逐跳前进"></svg></div>
+     <pre class="codebox n04-out" id="tr-out" aria-live="polite"></pre>
+    </div>
+    <div class="side">
+     <div class="row">
+      <button class="b p" id="tr-next">发 TTL=1 的探测包</button>
+      <button class="b" id="tr-all">自动跑完</button>
+      <button class="b" id="tr-reset">重来</button>
+     </div>
+     <div class="row"><button class="b" id="tr-silent" aria-pressed="false">第 3 跳不回应 ICMP</button></div>
+     <div class="stp" aria-live="polite"><p class="sn" id="tr-sn">还没发包</p><h4 id="tr-h">TTL 是“最多还能走几站”</h4><p id="tr-d">IP 头里有个 TTL 字段，每台路由器转发前都把它减 1，减到 0 就把包扔掉，并用 ICMP 告诉发送方“超时了”。它本来是防止数据包在环路里永远打转的，traceroute 借它来探路。</p></div>
+     <div class="ro">
+      <div class="k"><b id="tr-k1">0</b><span>已发现的跳数</span></div>
+      <div class="k hot"><b id="tr-k2">—</b><span>到终点的 RTT</span></div>
+     </div>
+     <p class="note"><b>这说明</b><span class="t" data-k="traceroute">traceroute</span> 没有什么特殊权限，只是利用了 <span class="t" data-k="ttl">TTL</span> 和 <span class="t" data-k="icmp">ICMP</span> 的报错规则。看到 <code>* * *</code> 不一定是断了：很多路由器出于安全或性能考虑不回 ICMP，只要后面的跳还有回应，路就是通的。同理，<span class="t" data-k="ping">ping</span> 不通也不等于网络断了，可能只是对方屏蔽了 ICMP，应该接着用 <code>nc -vz 主机 端口</code> 测 TCP。过了“国际出口”延迟突然变大，是信号跨洋传播要花时间，不代表那台路由器有问题。</p>
+     <p class="small">地址和毫秒数为示意。macOS 的 traceroute 默认发 UDP 探测包，终点回“端口不可达”表示到达。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-bgp">
+   <div class="dh"><h3>BGP：几十万张路由宣告拼成全球互联网，也可能被一个错误宣告带偏</h3><div class="tags"><span class="tag">4.4 路由协议</span><span class="tag case">案例 7.5 BGP 与全球互联网互联</span></div></div>
+   <p class="how">源站 AS64500 宣告自己拥有 203.0.113.0/24，你的 ISP 要把用户访问 203.0.113.10 的流量送过去。切换到两种劫持，看有多少 AS 被带偏；再打开 RPKI 校验。点「看宣告怎样传播」可以逐轮回放。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="bg-svg" role="img" aria-label="7 个自治系统的互联拓扑，显示每个 AS 选中的路由和用户流量的去向"></svg></div>
+     <div class="n04-rib" id="bg-rib"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="bg-mode" role="group" aria-label="宣告情形">
+      <button class="b" data-m="ok" aria-pressed="true">正常</button>
+      <button class="b" data-m="same" aria-pressed="false">劫持：同一个 /24</button>
+      <button class="b" data-m="more" aria-pressed="false">劫持：更具体的 /25</button>
+     </div>
+     <div class="row">
+      <button class="b" id="bg-rpki" aria-pressed="false">各 AS 启用 RPKI 校验</button>
+      <button class="b" id="bg-play">看宣告怎样传播</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="bg-path">—</b><span>你的 ISP 选中的 AS_PATH</span></div>
+      <div class="k hot"><b id="bg-bad">0 / 5</b><span>流量被引走的 AS</span></div>
+     </div>
+     <p class="msg" id="bg-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>互联网没有中央路由器。每个<span class="t" data-k="as">自治系统</span>只向邻居宣告“我能到达哪些前缀”，并把自己加进 <span class="t" data-k="aspath">AS_PATH</span> 再转告下去；收到多条路时按策略挑一条，常见的是路径最短的那条。<span class="t" data-k="bgp">BGP</span> 默认相信邻居说的话，所以有人宣告了不属于自己的前缀，附近的 AS 就会把流量送错地方，这就是<span class="t" data-k="hijack">前缀劫持</span>。更具体的 /25 尤其危险：<span class="t" data-k="lpm">最长前缀匹配</span>让它在所有收到它的 AS 那里都胜出，路径再长也一样。<span class="t" data-k="rpki">RPKI</span> 让地址的合法主人签名声明“谁有权宣告”，其他 AS 据此丢弃非法宣告。</p>
+     <p class="small">拓扑与 AS 号为示意（文档专用 AS 号段）。真实的 BGP 选路还要看商业关系、本地优先级等策略，RPKI 也只有部分网络在校验。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>路由器如何决定下一跳？</summary><p>拿到 IP 数据报后，路由器只看目的 IP，在路由表里找所有能“装下”它的前缀，按<a href="#d-lpm">最长前缀匹配</a>挑最具体的一条，照着它把包交给对应的下一跳、从对应接口发出。表里的条目有三种来源：接口所在网段自动生成的直连路由、管理员手写的静态路由，以及 <span class="t" data-k="ospf">OSPF</span>、BGP 等路由协议算出来的动态路由。“算出这张表”是<span class="t" data-k="ctrlplane">控制平面</span>的工作，“照表快速转发每一个包”是数据平面的工作。你的电脑也有一张小路由表，通常只有本网段和一条指向家里路由器的默认路由。</p></details>
+   <details><summary>最长前缀匹配为什么重要？</summary><p>它让路由表可以“先写笼统规则，再写例外”。运营商可以只用一条 /8 汇总一大片地址，也就是路由聚合，全球路由表才不至于大到装不下；需要特殊处理的小网段再单独写一条更长的前缀，自动压过笼统规则。反过来，它也是 /25 劫持格外危险的原因（见<a href="#d-bgp">上面的 BGP 演示</a>）。</p></details>
+   <details><summary>BGP 为什么需要路由策略？</summary><p>BGP 连接的是不同公司、不同国家的网络，选路不只是技术问题，还牵涉钱和信任：给上游运营商的流量要付费，和对等伙伴之间互换流量免费，于是 AS 会偏好“便宜的路”，也不会帮竞争对手白白转运流量。BGP 因此允许每个 AS 按自己的策略决定接受哪些宣告、优先哪条路、向谁转告。代价是全局路由不一定最短，配错一条策略还可能造成<span class="t" data-k="hijack">路由泄漏</span>，把大量流量引到不该去的地方。</p></details>
+   <details><summary>NAT 为什么会改变传统端到端连接模型？</summary><p>IP 最初的设想是每台设备都有全球唯一的地址，任何两台都能直接互相连。<span class="t" data-k="nat">NAT</span> 让一整个内网共用一个公网地址，外面的人只看得到路由器，看不到里面的设备，也就没法主动连进来，除非提前配好端口映射。于是“谁都能直连谁”变成了“只能由内往外发起”，P2P、视频通话要靠打洞、中继等 NAT 穿越技术绕过去。可以在 <a href="#d-nat">N08 的 NAT 演示</a>里亲手试试。</p></details>
+   <details><summary>数据经过路由器时，哪些头部会变化？</summary><p>链路层头部整个换掉：源 MAC 变成路由器出口网卡的 MAC，目的 MAC 变成下一跳的 MAC，因为帧只在一段链路上有效。IP 头里的 TTL 减 1，IPv4 头部校验和随之重算，必要时还会分片（IPv6 路由器不分片）。源 IP、目的 IP 和上面的 TCP、HTTP 内容通常原封不动，路由器也不需要理解它们。例外是做了 NAT 的设备，它会改写 IP 地址和端口。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="n05">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N05</span><div><h2>传输层与端到端通信</h2><p class="q">两台主机上的进程，怎样在不可靠的网络上可靠、高效地交换数据？</p></div></div>
+  <div class="intro">
+   <p class="lead"><span class="t" data-k="ip">IP</span> 只负责把数据报送到<b>某台主机</b>，而且只是<span class="t" data-k="besteffort">尽力而为</span>：可能丢、可能乱序、可能重复。传输层要再往前走两步。第一步，用<span class="t" data-k="port">端口号</span>把数据交给主机上的<b>某个进程</b>。第二步，按应用的需要，决定要不要在不可靠的 IP 之上补出可靠性。<span class="t" data-k="tcp">TCP</span> 补得最全：连接、序号、确认、重传、流量控制、拥塞控制都有。<span class="t" data-k="udp">UDP</span> 几乎什么都不补。<span class="t" data-k="quic">QUIC</span> 则在 UDP 之上重新造了一整套更现代的机制。</p>
+   <p class="hs"><b>通俗地说</b>IP 是只管把货车开到小区门口的物流。传输层是小区里的快递员：TCP 像挂号信，每件都编号、要回执、丢了补寄，还会看对方家里放不放得下、路上堵不堵；UDP 像往信箱里塞传单，塞完就走；QUIC 像一家新快递公司，借用了塞传单的轻便车队，却自己做了挂号信那一整套服务，还自带保险箱（加密）。</p>
+  </div>
+
+  <div class="n05-top">
+   <div>
+    <h3>一条连接，靠五样东西认出来</h3>
+    <div class="pkt n05-tup" aria-label="五元组示例">
+     <span class="lt"><small>协议</small>TCP</span>
+     <span class="ln"><small>源 IP</small>192.168.1.10</span>
+     <span class="lt"><small>源端口</small>52344</span>
+     <span class="ln"><small>目标 IP</small>93.184.216.34</span>
+     <span class="lt"><small>目标端口</small>443</span>
+    </div>
+    <p class="note"><b>这说明</b>IP 地址找到主机，端口号找到主机上的进程，二者再加上协议，就是<span class="t" data-k="tuple5">五元组</span>。程序手里拿的是 <span class="t" data-k="socket">Socket</span>：Java 里 <code>new ServerSocket(443)</code> 让内核把 443 端口设为监听；客户端 <code>new Socket("example.com", 443)</code> 时，内核自动挑一个<span class="t" data-k="ephemeral">临时端口</span>（如 52344）当源端口。一台 Web 服务器上成千上万条连接都用同一个本地端口 443，内核靠<b>对端的 IP 和端口</b>把它们区分开。</p>
+   </div>
+   <div>
+    <h3>TCP、UDP、QUIC 各给应用什么</h3>
+    <div class="scroll"><table class="n05-cmp">
+     <thead><tr><th></th><th>TCP</th><th>UDP</th><th>QUIC</th></tr></thead>
+     <tbody>
+      <tr><th>建立连接</th><td>三次握手</td><td>不需要</td><td>握手，用连接 ID 认人</td></tr>
+      <tr><th>不丢、不乱序</th><td>保证</td><td>不保证</td><td>保证，每条流各自有序</td></tr>
+      <tr><th>消息边界</th><td>没有，是字节流</td><td>有，一个数据报一条</td><td>每条流是字节流</td></tr>
+      <tr><th>拥塞控制</th><td>有</td><td>没有</td><td>有</td></tr>
+      <tr><th>加密</th><td>另加 TLS</td><td>没有</td><td>内置 TLS 1.3</td></tr>
+      <tr><th>头部</th><td>20–60 字节</td><td>8 字节</td><td>跑在 UDP 里</td></tr>
+      <tr><th>典型用途</th><td>HTTP/1.1、HTTP/2、SSH、MySQL、Redis</td><td>DNS、音视频、游戏</td><td>HTTP/3</td></tr>
+     </tbody>
+    </table></div>
+   </div>
+  </div>
+
+  <ul class="subs">
+   <li><b>5.1</b>端口与 Socket<span>端口号、进程与网络端点、Socket API、本地与远端地址、四元组 / 五元组、监听 / 连接 / 接受 / 关闭、阻塞与非阻塞 I/O</span></li>
+   <li><b>5.2</b>UDP<span>UDP 数据报、端口复用与分用、校验和、无连接服务、低开销与局限、应用层可靠性机制</span></li>
+   <li><b>5.3</b>TCP 基础<span>字节流抽象、三次握手、连接关闭与状态机、序列号与确认号、MSS、窗口和选项、半关闭与 TIME_WAIT、RST 与异常关闭</span></li>
+   <li><b>5.4</b>TCP 可靠传输<span>校验和、ACK、累积确认与选择确认、超时重传、快速重传、重复 ACK、乱序处理、接收缓冲与有序交付</span></li>
+   <li><b>5.5</b>流量控制<span>接收窗口、滑动窗口、零窗口、窗口扩大选项、接收方处理能力与发送速率</span></li>
+   <li><b>5.6</b>拥塞控制<span>拥塞窗口 cwnd、慢启动、拥塞避免、快速恢复、丢包与拥塞信号、ECN、不同算法的设计目标</span></li>
+   <li><b>5.7</b>QUIC<span>运行于 UDP 之上、连接 ID、多流复用、集成 TLS 1.3、连接迁移、流量与拥塞控制、HTTP/3 与 QUIC</span></li>
+   <li><b>5.8</b>传输层性能<span>RTT 与握手开销、BDP 与窗口、重传和队头阻塞、连接复用、Keep-Alive、长短连接、连接池、超时与重试</span></li>
+  </ul>
+
+  <!-- d-hs -->
+  <article class="demo" id="d-hs">
+   <div class="dh"><h3>TCP 连接的一生：握手、传数据、挥手</h3><div class="tags"><span class="tag">5.3 TCP 基础</span><span class="tag">5.1 端口与 Socket</span><span class="tag case">9.7 故障排查</span></div></div>
+   <p class="how">点「下一步」逐个发报文，看两端的状态怎么变；切换场景，看「端口没人监听」和「防火墙丢包」时连接是怎样失败的。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="n05-st2"><span>客户端 <b class="pill" id="hs-cs">CLOSED</b></span><span>服务端 <b class="pill" id="hs-ss">LISTEN</b></span></div>
+     <div class="fig"><svg id="hs-svg" role="img" aria-label="TCP 客户端与服务端之间的报文时序图"></svg></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="hs-sc" role="group" aria-label="场景">
+      <button class="b" data-s="ok" aria-pressed="true">正常</button>
+      <button class="b" data-s="rst" aria-pressed="false">端口没人监听</button>
+      <button class="b" data-s="drop" aria-pressed="false">防火墙丢 SYN</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="hs-n"></p><h4 id="hs-h"></h4><p id="hs-d"></p></div>
+     <div class="row">
+      <button class="b" id="hs-prev">上一步</button>
+      <button class="b p" id="hs-next">下一步</button>
+      <button class="b" id="hs-play" aria-pressed="false">自动播放</button>
+     </div>
+     <pre class="codebox" id="hs-ss-out" aria-label="ss -ant 看到的连接状态"></pre>
+     <p class="note"><b>这说明</b>三次握手让双方都确认「我发的你收得到、你发的我也收得到」，并交换各自的<span class="t" data-k="isn">初始序号</span>；之后每个字节都有编号，<span class="t" data-k="ack">确认号</span>的意思是「这个编号之前的数据全收到了」。关闭时两个方向各发一次 <span class="t" data-k="syn">FIN</span>，所以要「四次挥手」，中间那段叫<span class="t" data-k="halfclose">半关闭</span>。排障时记住两种失败的区别：<b>Connection refused</b> 是秒回的 RST，说明包到了主机，只是那个端口没有进程在监听；<b>Connection timed out</b> 是石沉大海，SYN 被防火墙、<span class="t" data-k="firewall">安全组</span>悄悄丢了，或者路由根本不通。</p>
+     <p class="small">序号与端口为示例；Linux 上 TIME_WAIT 约 60 秒，SYN 默认重试 6 次、约 127 秒后放弃。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- d-arq -->
+  <article class="demo" id="d-arq">
+   <div class="dh"><h3>弄丢一个包，看 TCP 怎样补回来</h3><div class="tags"><span class="tag">5.4 TCP 可靠传输</span><span class="tag">5.5 流量控制</span></div></div>
+   <p class="how">播放后，报文段从上往下飞，确认（红色圆角块，数字是确认号）从下往上回；第 4 个报文段默认会在路上丢失。点一下正在飞的报文段所在的那一列，可以再弄丢一个；也可以按「丢掉下一个新报文段」。把窗口拖到 2 再看一遍。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig" id="arq-fig"><svg id="arq-svg" role="img" aria-label="滑动窗口发送、丢包、重复确认和重传的动画"></svg></div>
+     <div class="n05-lg">
+      <span><i class="n05-c-ss"></i>已发出、待确认</span>
+      <span><i class="n05-c-dn"></i>已确认 / 已交给应用</span>
+      <span><i class="n05-c-rs"></i>先到了、在缓冲里等</span>
+      <span><i class="n05-c-win"></i>发送窗口</span>
+     </div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="arq-w">窗口大小</label><input type="range" id="arq-w" min="1" max="8" step="1" value="5"><output for="arq-w">5 个报文段</output></div>
+     <div class="row">
+      <button class="b p" id="arq-play" aria-pressed="false">播放</button>
+      <button class="b" id="arq-step">单步</button>
+      <button class="b" id="arq-drop" aria-pressed="false">丢掉下一个新报文段</button>
+      <button class="b" id="arq-reset">重来</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="arq-k0">0</b><span>已发送（次）</span></div>
+      <div class="k hot"><b id="arq-k1">0</b><span>其中重传</span></div>
+      <div class="k"><b id="arq-k2">0 / 16</b><span>已按顺序交给应用</span></div>
+     </div>
+     <ol class="n05-log" id="arq-log" aria-live="polite"></ol>
+     <p class="note"><b>这说明</b>TCP 用<span class="t" data-k="window">滑动窗口</span>一次放出多个报文段，不必发一个等一个。中间丢了一个，后面先到的数据只能留在接收缓冲里，接收方反复回同一个确认号，这就是<span class="t" data-k="dupack">重复 ACK</span>。发送方攒够 3 个，不等超时立刻补发，叫<span class="t" data-k="retrans">快速重传</span>。窗口调到 3 以下再弄丢一个：后面的报文段不够多，凑不齐 3 个重复 ACK，只能干等 <span class="t" data-k="rto">RTO</span> 超时，恢复就慢得多。窗口不能无限大，它受接收方通告的<span class="t" data-k="rwnd">接收窗口</span>限制（<span class="t" data-k="flowctl">流量控制</span>），对方说「放不下了」（<span class="t" data-k="zerowin">零窗口</span>），发送方就得停。</p>
+     <p class="small">时间按动画放慢；超时重传时间设为约 3 个单程时延，数值为示意。真实 TCP 还有 <span class="t" data-k="sack">SACK</span>，能一次告诉对方缺了哪几块。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- d-cwnd -->
+  <article class="demo" id="d-cwnd">
+   <div class="dh"><h3>拥塞窗口的锯齿：TCP 怎样试探网络的上限</h3><div class="tags"><span class="tag">5.6 拥塞控制</span><span class="tag">5.5 流量控制</span><span class="tag">6.9 性能为什么不能只看带宽</span></div></div>
+   <p class="how">「自动」会一轮一轮往前跑，超过网络瓶颈就丢包。也可以自己注入丢包或超时，或者把接收窗口拖小，看瓶颈从网络换到接收方。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig" id="cw-fig"><svg id="cw-svg" role="img" aria-label="拥塞窗口随往返轮次变化的折线图"></svg></div>
+    </div>
+    <div class="side">
+     <div class="row">
+      <button class="b p" id="cw-auto" aria-pressed="false">自动</button>
+      <button class="b" id="cw-step">下一轮</button>
+      <button class="b" id="cw-dup">注入丢包（3 个重复 ACK）</button>
+      <button class="b" id="cw-to">注入超时</button>
+      <button class="b" id="cw-reset">重置</button>
+     </div>
+     <div class="ctl"><label for="cw-rwnd">接收窗口</label><input type="range" id="cw-rwnd" min="8" max="64" step="1" value="48"><output for="cw-rwnd">48</output></div>
+     <div class="ctl"><label for="cw-cap">网络瓶颈</label><input type="range" id="cw-cap" min="12" max="56" step="1" value="30"><output for="cw-cap">30</output></div>
+     <div class="ro">
+      <div class="k"><b id="cw-ph">—</b><span>当前阶段</span></div>
+      <div class="k hot"><b id="cw-c">—</b><span>cwnd（拥塞窗口）</span></div>
+      <div class="k"><b id="cw-t">—</b><span>ssthresh（阈值）</span></div>
+      <div class="k"><b id="cw-e">—</b><span>实际窗口 = min(cwnd, rwnd)</span></div>
+     </div>
+     <p class="msg" id="cw-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>没人告诉 TCP 网络有多宽，它只能试。新连接从很小的窗口开始，每轮翻倍（<span class="t" data-k="slowstart">慢启动</span>）；到达阈值 <span class="t" data-k="ssthresh">ssthresh</span> 后改成每轮只加 1（<span class="t" data-k="cavoid">拥塞避免</span>）；一看到 3 个重复 ACK，就认为路上堵了，窗口砍半继续跑（<span class="t" data-k="fastrec">快速恢复</span>）；要是连重复 ACK 都没有、直接超时，说明堵得厉害，窗口打回 1 重新开始。于是曲线成了锯齿。<span class="t" data-k="flowctl">流量控制</span>问的是「接收方收得过来吗」，看 rwnd；<span class="t" data-k="congestion">拥塞控制</span>问的是「网络扛得住吗」，看 cwnd。两个都要满足，所以实际窗口取两者的较小值。把接收窗口拖到 20 以下看看：锯齿顶不到红线以上，瓶颈换成了接收方。</p>
+     <p class="small">这是 Reno 式的简化模型，单位是报文段。<span class="t" data-k="ecn">ECN</span> 让路由器打标记代替丢包；Linux 默认的 CUBIC 让窗口按三次曲线回升；<span class="t" data-k="bbr">BBR</span> 干脆不把丢包当信号，而是测带宽和最小 RTT。各算法的设计目标不同。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- d-stream -->
+  <article class="demo" id="d-stream">
+   <div class="dh"><h3>粘包与拆包：字节流里没有「一条消息」</h3><div class="tags"><span class="tag">5.3 TCP 基础</span><span class="tag">6.5 为什么还需要应用层协议</span></div></div>
+   <p class="how">发送方连写三条消息。按「再传一次」，网络会把字节流重新随机切成几段；切换分帧方式，看接收方能不能把消息拼对。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="n05-lb">发送方：write() 三次</p>
+     <div class="n05-msgs" id="st-src"></div>
+     <p class="n05-lb">网络上的字节流，接收方每次 read() 读到一段（红线是切开的位置）</p>
+     <div class="n05-bytes" id="st-bytes"></div>
+     <p class="n05-lb">应用解析出的消息</p>
+     <ol class="n05-out" id="st-out"></ol>
+    </div>
+    <div class="side">
+     <div class="seg" id="st-mode" role="group" aria-label="分帧方式">
+      <button class="b" data-m="none" aria-pressed="true">不分帧</button>
+      <button class="b" data-m="nl" aria-pressed="false">换行分隔</button>
+      <button class="b" data-m="len" aria-pressed="false">长度前缀</button>
+     </div>
+     <div class="row"><button class="b p" id="st-again">再传一次</button></div>
+     <p class="msg" id="st-msg" aria-live="polite"></p>
+     <p class="calc" id="st-how"></p>
+     <p class="note"><b>这说明</b>TCP 交给应用的是<span class="t" data-k="bytestream">字节流</span>：它只保证字节不丢、不乱，不记得你当初是分几次 write 的。所以一次 read 可能读到两条半消息（粘包），也可能只读到半条（拆包）。这不是 TCP 的 bug，而是应用层协议必须自己定义<span class="t" data-k="framing">分帧</span>规则。Redis 的 <span class="t" data-k="resp">RESP</span> 用 \r\n 加长度前缀；HTTP/1.1 用空行分开头部和正文，再用 Content-Length 说明正文多长；Netty 的 LengthFieldBasedFrameDecoder 就是现成的「长度前缀」解码器，读不够就先攒在缓冲区里等下一次。</p>
+     <p class="small">切分位置是随机的示意；真实切分取决于 MSS、发送时机、Nagle 算法和接收方读取的快慢。长度前缀在真实协议里通常是 2 或 4 个字节的二进制数，这里画成一个格子。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- d-hol -->
+  <article class="demo" id="d-hol">
+   <div class="dh"><h3>丢一个包，卡住几条流？HTTP/2 与 HTTP/3 对比</h3><div class="tags"><span class="tag">5.7 QUIC</span><span class="tag">5.8 传输层性能</span><span class="tag">6.8 为什么 HTTP 从 TCP 走到 QUIC</span></div></div>
+   <p class="how">HTML、CSS、图片三个文件的包交错着发。点下面任意一个包，把它设成丢失的那个；关掉丢包对比一下。再拖动 RTT，看握手要花多少时间。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="n05-hs">
+      <div class="seg" id="hol-loss" role="group" aria-label="是否丢包">
+       <button class="b" data-l="1" aria-pressed="true">丢一个包</button>
+       <button class="b" data-l="0" aria-pressed="false">不丢包</button>
+      </div>
+      <button class="b" id="hol-play">播放</button>
+     </div>
+     <p class="n05-lb">发送顺序（点一个包，让它在路上丢失）</p>
+     <div class="n05-pk" id="hol-pk" role="group" aria-label="选择丢失的包"></div>
+     <div class="fig" id="hol-fig"><svg id="hol-svg" role="img" aria-label="HTTP/2 over TCP 与 HTTP/3 over QUIC 三条流完成时间对比"></svg></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k hot"><b id="hol-k0">—</b><span>HTTP/2：最后一个文件完成</span></div>
+      <div class="k"><b id="hol-k1">—</b><span>HTTP/3：HTML 完成</span></div>
+     </div>
+     <p class="note"><b>这说明</b>HTTP/2 在一条 TCP 连接里交错传多个文件，可 TCP 只认一条有序的字节流：中间丢了一个包，后面已经到达的 HTML 和图片数据也必须在内核缓冲区里等它重传，这就是传输层的<span class="t" data-k="hol">队头阻塞</span>。QUIC 让每条流各自保序，丢的是 CSS 的包，就只有 CSS 等。</p>
+     <h4 class="n05-h4">首个请求之前，要先握几次手</h4>
+     <div class="ctl"><label for="hol-rtt">RTT</label><input type="range" id="hol-rtt" min="10" max="300" step="10" value="80"><output for="hol-rtt">80 ms</output></div>
+     <div class="bars" id="hol-bars"></div>
+     <div class="seg" id="hol-mig" role="group" aria-label="网络切换">
+      <button class="b" data-g="0" aria-pressed="true">在 Wi-Fi 上</button>
+      <button class="b" data-g="1" aria-pressed="false">切换到 4G</button>
+     </div>
+     <div class="n05-mig" id="hol-migbox" aria-live="polite"></div>
+     <p class="note"><b>再看握手</b>TCP 先握一次手，TLS 再握一次，请求才能出发。QUIC 把传输握手和 <span class="t" data-k="tls">TLS 1.3</span> 合成一次，回访的服务器还能 <span class="t" data-k="zerortt">0-RTT</span>，第一个包就带上请求。代价是 QUIC 跑在用户态、走 UDP，有些网络会限速或屏蔽 UDP，所以浏览器总是准备着退回 HTTP/2。</p>
+     <p class="small">时间单位为示意，包的单程时延设为 4 个单位，丢失的包约一个 RTT 后重传到达；握手次数按完整握手计算。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>TCP 为什么提供字节流，而不是一条条消息？</summary><p>TCP 诞生时要服务各种各样的应用，它只承诺最通用的东西：字节一个不少、顺序不乱。如果它记住消息边界，就得规定消息多大、怎么拆、怎么拼，反而限制了应用。按字节编号也让分段、重传、合并都很灵活：网络 MTU 多大，就切多大的段。代价是分帧交给了应用层：HTTP、Redis、MySQL、Kafka 都定义了自己的消息格式。可以在<a href="#d-stream">粘包演示</a>里看到不分帧会出什么事。</p></details>
+   <details><summary>可靠传输、流量控制、拥塞控制分别解决什么问题？</summary><p>三个问题，三套手段，不能混为一谈。<b>可靠传输</b>回答「数据丢了、重复了、乱序了怎么办」，靠序列号、ACK、重传和接收缓冲重排（<a href="#d-arq">滑动窗口演示</a>）。<b>流量控制</b>回答「接收方的缓冲区放得下吗」，靠接收方在每个 ACK 里通告的接收窗口 rwnd。<b>拥塞控制</b>回答「中间的网络扛得住吗」，靠发送方自己估计的拥塞窗口 cwnd（<a href="#d-cwnd">锯齿演示</a>）。发送方同时受后两者约束：在途数据不能超过 min(cwnd, rwnd)。</p></details>
+   <details><summary>UDP 什么都不保证，为什么还被广泛使用？</summary><p>因为有些应用宁可丢，也不能等。视频通话里晚到半秒的画面已经没用了，重传它反而拖慢后面的画面；DNS 一问一答只有一个包，丢了重问一次比先握手便宜得多；游戏只关心最新状态。UDP 头部只有 8 个字节，没有连接状态，服务器能轻松应付海量客户端。需要可靠性的话，应用可以在 UDP 之上按自己的需要实现，只补自己需要的部分：QUIC 就是在 UDP 之上「重造了一个更好的 TCP」，因为改 UDP 之上的用户态代码，比改全世界操作系统内核里的 TCP 容易得多。</p></details>
+   <details><summary>QUIC 怎样改变了传输层和安全层的边界？</summary><p>传统做法是分两层、握两次手：TCP 负责可靠传输，TLS 在它上面负责加密，各管各的。QUIC 把两者合成一层：握手时同时协商传输参数和 TLS 1.3 密钥，一个 RTT 就完成；连包头里的大部分字段（比如包序号）都被加密，中间设备看不到、也改不了，协议才能继续演进，不会被各种「自作聪明」的中间设备卡住。它还用连接 ID 而不是四元组识别连接，所以手机换网也不断线（<a href="#d-hol">队头阻塞演示</a>的右侧）。代价是加密让抓包排障更难，而且原来内核做的事挪到了用户态，CPU 开销更高。</p></details>
+   <details><summary>长连接、Keep-Alive 和连接池在省什么？</summary><p>每建一条新连接，要先付出 TCP 握手 1 个 RTT，加上 TLS 再 1 个 RTT，新连接还要从小窗口开始慢启动。短连接「用一次就关」，这些开销每个请求都得付，还会在主动关闭的一方留下大量 TIME_WAIT。长连接（HTTP Keep-Alive）让同一条连接连续处理多个请求。Java 后端常用的 HikariCP、Jedis / Lettuce 连接池、Dubbo 的长连接，本质都是把建好的连接存起来反复借用，同时限制总连接数，防止把数据库或下游压垮。</p></details>
+   <details><summary>超时和重试应该怎么设？</summary><p>先分清是哪一段超时：<b>连接超时</b>（connect timeout，三次握手没完成，常见原因是网络不通、SYN 被丢）和<b>读超时</b>（read timeout，连接建好了，对方迟迟不回数据，常见原因是服务端处理慢）是两回事，Java 里要分别设置。默认值往往太长（Linux 的 SYN 重试约 127 秒）。重试要满足两个条件：操作是<span class="t" data-k="idempotent">幂等</span>的，否则可能重复下单；重试之间要<span class="t" data-k="backoff">指数退避</span>并加随机抖动，否则所有客户端在同一时刻一起重试，会把刚恢复的服务再次压垮。</p></details>
+   <details><summary>服务器上堆了大量 TIME_WAIT 或 CLOSE_WAIT，说明什么？</summary><p>TIME_WAIT 出现在<b>主动关闭</b>的一方，是正常机制，用来确保最后一个 ACK 送到、旧连接的迟到报文不会混进新连接。它大量堆积，通常说明在频繁使用短连接，比如每个请求都新建一条到下游的 HTTP 连接，解决办法是连接复用。CLOSE_WAIT 则出现在<b>被动关闭</b>的一方：对方已经发来 FIN，本方应用却一直没调用 close()。它大量堆积几乎总是程序 bug，比如异常路径上忘了关连接、没有归还到连接池。用 <code>ss -ant state close-wait</code> 能找出来。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band pale" id="n06">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N06</span><div><h2>应用层与网络服务协议</h2><p class="q">应用如何表达通信语义？</p></div></div>
+  <div class="intro">
+   <p class="lead"><span class="t" data-k="tcp">TCP</span> 把字节一个不差地送到了对面，可这些字节是什么意思，是“把 user:1 设成 Tom”，还是“把首页发给我”？传输层不管。应用层协议要回答四件事：消息怎么编码、<b>一条消息在哪里结束</b>、请求和响应怎么对上号、出了错怎么表达。<span class="t" data-k="dns">DNS</span>、<span class="t" data-k="http">HTTP</span>、<span class="t" data-k="ssh">SSH</span>、<span class="t" data-k="mysqlproto">MySQL 协议</span>、<span class="t" data-k="resp">Redis RESP</span>、Kafka，各自为自己的业务定了一套“说话规矩”。</p>
+   <p class="hs"><b>通俗地说</b>TCP 像一条接通的电话线，只保证声音清楚、不断线；应用层协议是通话双方约好的说话格式：先报名字，一次说一件事，说完讲一声“完毕”。同一条电话线可以用来点外卖，也可以用来报警，两边的规矩完全不同。</p>
+  </div>
+  <ul class="subs">
+   <li><b>6.1</b>DNS<span>域名层次、根 / 顶级域 / 权威服务器、递归与迭代查询、A / AAAA / CNAME / MX / NS / TXT、TTL 与缓存、DNS over HTTPS / TLS、故障诊断</span></li>
+   <li><b>6.2</b>Web 与 HTTP<span>请求与响应、方法 / 状态码 / 头部、HTTP/1.1 持久连接、HTTP/2 帧与多路复用、HTTP/3 与 QUIC、Cookie / 缓存 / 内容协商、WebSocket、REST、代理与缓存语义</span></li>
+   <li><b>6.3</b>远程访问<span>Telnet、SSH、RDP、SSH 三层结构、SSH Agent、端口转发、ProxyJump、交互终端与非交互命令</span></li>
+   <li><b>6.4</b>文件传输与共享<span>FTP、FTPS、SFTP、SCP、SMB、NFS、控制连接与数据连接、权限与目录语义</span></li>
+   <li><b>6.5</b>邮件与消息协议<span>SMTP、POP3、IMAP、MIME、投递与读取的分工</span></li>
+   <li><b>6.6</b>数据库通信协议<span>MySQL、PostgreSQL、Redis RESP、握手 / 认证 / 命令 / 响应、Pipeline、连接池、版本兼容</span></li>
+   <li><b>6.7</b>RPC 与服务通信<span>RPC 模型、序列化、请求 ID、gRPC、Protocol Buffers、Dubbo、服务发现、超时 / 重试 / 幂等、流式 RPC</span></li>
+   <li><b>6.8</b>消息系统协议<span>Kafka、AMQP、MQTT、发布订阅、消息确认、消费位点、顺序与重复、传输与业务语义的边界</span></li>
+  </ul>
+
+  <article class="demo" id="d-dns">
+   <div class="dh"><h3>输入网址后，域名是怎样变成 IP 的</h3><div class="tags"><span class="tag">6.1 DNS</span><span class="tag">5.1 地址与标识体系</span></div></div>
+   <p class="how">点「下一步」跟着一次查询走完全程。走完后切到「第二次查询」，看<span class="t" data-k="resolver">递归解析器</span>的缓存怎样把六步缩成两步；「快进 1 分钟」能让缓存的 TTL 过期。下方可以点选几种常见记录。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="dns-svg" role="img" aria-label="DNS 查询从浏览器、操作系统、递归解析器到根、顶级域、权威服务器的路径"></svg></div>
+     <div class="n06-rt">
+      <div class="seg" id="dns-rt" role="group" aria-label="DNS 记录类型">
+       <button class="b" data-r="A" aria-pressed="true">A</button>
+       <button class="b" data-r="AAAA" aria-pressed="false">AAAA</button>
+       <button class="b" data-r="CNAME" aria-pressed="false">CNAME</button>
+       <button class="b" data-r="MX" aria-pressed="false">MX</button>
+       <button class="b" data-r="NS" aria-pressed="false">NS</button>
+       <button class="b" data-r="TXT" aria-pressed="false">TXT</button>
+      </div>
+      <pre class="codebox" id="dns-rec"></pre>
+      <p class="note" id="dns-rd"></p>
+     </div>
+    </div>
+    <div class="side">
+     <div class="seg" id="dns-mode" role="group" aria-label="查询情形">
+      <button class="b" data-m="cold" aria-pressed="true">第一次查询</button>
+      <button class="b" data-m="hot" aria-pressed="false">第二次查询</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="dns-n"></p><h4 id="dns-h"></h4><p id="dns-d"></p></div>
+     <div class="row">
+      <button class="b" id="dns-prev">上一步</button>
+      <button class="b p" id="dns-next">下一步</button>
+      <button class="b" id="dns-play" aria-pressed="false">自动播放</button>
+      <button class="b" id="dns-ff">快进 1 分钟</button>
+     </div>
+     <div class="ro">
+      <div class="k"><b id="dns-q">0</b><span>解析器对外发出的查询</span></div>
+      <div class="k hot"><b id="dns-ms">0 ms</b><span>累计耗时（示意）</span></div>
+      <div class="k"><b id="dns-ttl">—</b><span>解析器缓存剩余 TTL</span></div>
+     </div>
+     <pre class="codebox" id="dns-dig"></pre>
+     <p class="note"><b>这说明</b>DNS 是一套分层、分散管理的“电话簿”：根服务器只知道各个顶级域归谁管，.com 服务器只知道 example.com 归谁管，真正的答案只在权威服务器上。你的电脑只问一次，跑腿的是递归解析器。每一层都会按 <span class="t" data-k="dnsttl">TTL</span> 缓存答案，所以大多数查询在解析器那里就结束了，只要几毫秒。反过来，改了域名的 IP 以后，旧答案要等 TTL 过期才会从各级缓存里消失，这就是“DNS 生效要等一会儿”的原因。排查时用 <code>dig</code> 看 ANSWER 和 Query time，用 <code>dig +trace</code> 能亲眼看到这条从根往下的查询链。</p>
+     <p class="small">数值为示意：IP 203.0.113.10 和 2001:db8::10 属于文档专用地址段；各跳耗时按常见量级估算。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-http">
+   <div class="dh"><h3>HTTP 报文实验台：看清一次请求和响应</h3><div class="tags"><span class="tag">6.2 Web 与 HTTP</span><span class="tag">5.7 连接、会话与消息</span></div></div>
+   <p class="how">选一个场景，看浏览器或 curl 实际发出和收到的原始文本；打开「显示 \r\n」看清每行的结尾和那条关键的空行；再切换 HTTP 版本，看同一个请求在 HTTP/2、HTTP/3 里被拆成了什么。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="n06-msg">
+      <div><p class="n06-cap">请求 <span class="pill" id="http-rq-n"></span></p><pre class="codebox n06-raw" id="http-req"></pre></div>
+      <div><p class="n06-cap">响应 <span class="pill" id="http-rs-n"></span></p><pre class="codebox n06-raw" id="http-res"></pre></div>
+     </div>
+     <div class="n06-ver">
+      <div class="seg" id="http-ver" role="group" aria-label="HTTP 版本">
+       <button class="b" data-v="1" aria-pressed="true">HTTP/1.1 文本</button>
+       <button class="b" data-v="2" aria-pressed="false">HTTP/2 二进制帧</button>
+       <button class="b" data-v="3" aria-pressed="false">HTTP/3 over QUIC</button>
+      </div>
+      <div class="pkt" id="http-frames"></div>
+      <p class="small" id="http-vd"></p>
+     </div>
+    </div>
+    <div class="side">
+     <div class="seg" id="http-sc" role="group" aria-label="场景">
+      <button class="b" data-s="get" aria-pressed="true">GET 200</button>
+      <button class="b" data-s="post" aria-pressed="false">POST 201</button>
+      <button class="b" data-s="nm" aria-pressed="false">304 缓存</button>
+      <button class="b" data-s="redir" aria-pressed="false">301 跳转</button>
+      <button class="b" data-s="nf" aria-pressed="false">404</button>
+      <button class="b" data-s="bad" aria-pressed="false">502 网关</button>
+     </div>
+     <div class="row"><button class="b" id="http-crlf" aria-pressed="false">显示 \r\n</button></div>
+     <div class="ro">
+      <div class="k hot"><b id="http-code">200</b><span id="http-cls">2xx 成功</span></div>
+      <div class="k"><b id="http-len">0</b><span>响应正文字节 = Content-Length</span></div>
+     </div>
+     <p class="n06-why" id="http-why"></p>
+     <p class="note"><b>这说明</b>HTTP/1.1 的报文就是几行文本：起始行说“做什么 / 结果怎样”，<span class="t" data-k="header">头部</span>一行一个“名字: 值”，然后是一条<b>空行</b>，表示头部到此结束，后面才是正文。正文有多长，靠 <code>Content-Length</code> 告诉对方（或者用 chunked 分块编码）。这正是“<span class="t" data-k="bytestream">字节流</span>上怎样划分消息”的答案：没有这个长度，接收方就不知道正文读到哪里为止，下一个响应又从哪里开始。<span class="t" data-k="status">状态码</span>的首位数字先告诉你该怀疑谁：4xx 是请求本身有问题，5xx 是服务端或它背后的链路出了问题。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-resp">
+   <div class="dh"><h3>Redis 在线上到底发了什么：RESP 编码器</h3><div class="tags"><span class="tag">6.6 数据库通信协议</span><span class="tag">7.4 案例：数据库与消息系统</span></div></div>
+   <p class="how">输入一条 Redis 命令，或者点下面的预设，看它被编码成怎样的字节，以及服务器怎样回答（演示里有一个迷你 Redis，会真的记住你 SET 的值）。试试中文值，比如 <code>SET name 汤姆</code>，看长度怎么算。右边拖动滑块，比较逐条发送和 Pipeline 批量发送。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <form class="ip n06-ip" id="resp-f"><input type="text" id="resp-in" value="SET user:1 Tom" aria-label="Redis 命令" autocomplete="off" spellcheck="false"><button class="b p" type="submit">发送</button><button class="b" type="button" id="resp-clr">清空数据</button></form>
+     <div class="row n06-pre" id="resp-pre"></div>
+     <p class="n06-cap">客户端发出 <span class="pill" id="resp-qn"></span></p>
+     <pre class="codebox n06-resp" id="resp-q"></pre>
+     <p class="n06-cap">服务器回答 <span class="pill" id="resp-an"></span></p>
+     <pre class="codebox n06-resp" id="resp-a"></pre>
+     <p class="note" id="resp-ty"></p>
+     <p class="n06-cap">迷你 Redis 里现在的数据</p>
+     <div class="n06-store" id="resp-store"></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="resp-n">命令条数</label><input type="range" id="resp-n" min="1" max="100" step="1" value="3"><output for="resp-n">3 条</output></div>
+     <div class="ctl"><label for="resp-rtt">网络 RTT</label><input type="range" id="resp-rtt" min="1" max="100" step="1" value="30"><output for="resp-rtt">30 ms</output></div>
+     <div class="bars" id="resp-bars"></div>
+     <p class="calc" id="resp-calc"></p>
+     <p class="n06-cap">对比：MySQL 每个包前的 4 字节包头</p>
+     <div class="pkt">
+      <span class="lt">长度 3 字节<small>09 00 00</small></span>
+      <span class="ls">序号 1 字节<small>00</small></span>
+      <span class="la">命令 1 字节<small>03 = COM_QUERY</small></span>
+      <span class="la">SQL 8 字节<small>SELECT 1</small></span>
+     </div>
+     <p class="note"><b>这说明</b>TCP 只给一串连续的字节，<b>应用协议必须自己说清楚每条消息从哪里开始、到哪里结束</b>。RESP 用首字符标类型（<code>*</code> 数组、<code>$</code> 定长字符串、<code>+</code> 简单字符串、<code>:</code> 整数、<code>-</code> 错误），用 <code>$长度</code> 加 <code>\r\n</code> 划出边界；MySQL 在每个包前放 3 字节长度和 1 字节序号；Kafka 在每个请求前放 4 字节长度。注意 $ 后面数的是<b>字节</b>，不是字符：一个汉字在 UTF-8 里占 3 个字节。至于 <span class="t" data-k="pipeline">Pipeline</span>，它省下的是 <span class="t" data-k="rtt">RTT</span>，不是服务器的计算时间。所以跨机房访问 Redis 时，批量命令往往比换一台更快的服务器有用得多。</p>
+     <p class="small">数值为示意：服务器执行一条简单命令约 0.05 ms。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>TCP 提供字节流后，应用如何划分消息？</summary><p>常见的办法有三种。<b>分隔符</b>：用约定的字节标出结尾，比如 HTTP 头部以一条空行结束，RESP 的简单字符串以 \r\n 结束，很多文本协议一行就是一条消息。<b>长度前缀</b>：先告诉对方后面有多少字节，比如 HTTP 的 Content-Length、RESP 的 $3、MySQL 包头里的 3 字节长度、Kafka 请求前的 4 字节长度。<b>固定长度</b>：每条消息都一样长，一些硬件和金融协议这样做。Netty 里的 LineBasedFrameDecoder、LengthFieldBasedFrameDecoder 就是这几种办法的现成实现。可以在<a href="#d-http">HTTP 实验台</a>和 <a href="#d-resp">RESP 编码器</a>里看真实的例子。</p></details>
+   <details><summary>为什么不同服务需要不同的应用层协议？</summary><p>因为各自的语义和性能要求不同。DNS 要快、问答都很小，所以多半一问一答走 UDP。HTTP 追求通用：文本可读、有缓存语义、有庞大的代理和浏览器生态。Redis 命令简单、调用频繁，所以用极简的 RESP，解析快，还天然支持 Pipeline。MySQL 要做握手、认证、返回多行结果集、支持预处理语句，所以用二进制包协议。Kafka 讲究批量吞吐，用带版本号的二进制 API，客户端和服务端可以各自升级。SSH 要在一条加密连接里同时跑终端、文件传输和端口转发，所以设计了“通道”。用一个通用协议去硬套所有场景，要么慢，要么表达不了想要的语义。</p></details>
+   <details><summary>RPC 与普通 HTTP API 有何异同？</summary><p>相同之处：都是“请求 → 响应”，都需要处理超时、重试和错误，而且 RPC 也可以跑在 HTTP 上（<span class="t" data-k="grpc">gRPC</span> 就跑在 HTTP/2 上）。不同之处：<span class="t" data-k="rpc">RPC</span> 想让远程调用“看起来像调用本地方法”。它先用接口定义（.proto 或 Java 接口）约定方法和参数类型，再由框架负责<span class="t" data-k="serialize">序列化</span>（常用 <span class="t" data-k="protobuf">Protobuf</span>、Hessian 这类二进制格式）、给每个请求编一个<span class="t" data-k="reqid">请求 ID</span> 好在一条连接上把响应对上号、通过服务发现找到提供者、做负载均衡和重试。Dubbo、gRPC 都是这个思路。REST 风格的 HTTP API 则以“资源 + 动词”为中心，多用 JSON，通用、好调试，任何语言拿 curl 就能调。不论哪种，重试前都要想清楚这个操作是否<span class="t" data-k="idempotent">幂等</span>：超时不代表对方没执行。</p></details>
+   <details><summary>消息系统的传输成功是否等于业务处理成功？</summary><p>不等于。生产者收到 Broker 的确认（ack），只说明消息写进了 Kafka 或 RabbitMQ；消费者拉到消息，也不代表业务处理完了。中间每一步都可能崩溃。<span class="t" data-k="offset">消费位点</span>什么时候提交，决定了语义：先提交再处理，崩溃时可能丢消息（至多一次）；先处理再提交，崩溃后会重复消费（至少一次）。所以业务上通常选择“至少一次 + 消费端幂等去重”，比如按订单号去重。原文强调的一点也在这里：可靠的网络传输无法直接给出业务层面的 exactly-once 保证，最后一公里要靠业务设计。<span class="t" data-k="mq">发布订阅</span>、消息顺序（Kafka 只保证分区内有序）和重复处理，都是在这条边界上要考虑的问题。</p></details>
+   <details><summary>补充：远程访问、文件传输和邮件各用什么协议？</summary><p><b>远程访问</b>：<span class="t" data-k="telnet">Telnet</span> 全程明文，已不应在不可信网络上使用；SSH 是 Linux 远程管理的标准，还能做端口转发和跳板（见 <a href="#d-ssh">N07 的 SSH 演示</a>）；Windows 桌面常用 <span class="t" data-k="rdp">RDP</span>。<b>文件传输</b>：<span class="t" data-k="ftp">FTP</span> 用一条控制连接传命令、另开数据连接传文件，默认明文；SFTP 和 <span class="t" data-k="scp">SCP</span> 跑在 SSH 里；FTPS 是给 FTP 加上 TLS；<span class="t" data-k="smb">SMB 和 NFS</span> 则是把远程目录“挂载”成本地文件系统，属于文件共享，不只是传文件。<b>邮件</b>：<span class="t" data-k="smtp">SMTP</span> 负责把邮件从发件人一站站投递到收件服务器，IMAP / POP3 负责收件人去自己的邮箱取信，<span class="t" data-k="mime">MIME</span> 负责把附件和中文这类非 ASCII 内容编码进邮件。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="n07">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N07</span><div><h2>网络安全与加密通信</h2><p class="q">如何在不可信网络中建立可信通信？</p></div></div>
+  <div class="intro">
+   <p class="lead">数据要经过别人的 Wi-Fi、路由器和机房，任何一段都可能有人偷看、篡改或者冒名顶替。安全协议要在这样的环境里同时做到三件事：别人看不懂（机密性），改了能发现（完整性），确认对面真是它自称的那个人（身份认证），合称<span class="t" data-k="confid">安全目标</span>。<span class="t" data-k="tls">TLS</span>、<span class="t" data-k="ssh">SSH</span>、<span class="t" data-k="ipsec">IPsec</span> 都在做这件事，只是保护的范围和所在的层次不同。</p>
+   <p class="hs"><b>通俗地说</b>寄一份重要文件，要用不透明的信封（加密），封口盖上火漆印（完整性），还要确认收件人是本人、不是冒充的（认证）。只做第一件不够：冒名顶替的人照样能把信完整地收走，再慢慢拆开看。</p>
+  </div>
+
+  <div class="n07-lv" aria-label="安全机制的层次">
+   <p class="n06-cap">安全机制在不同层次保护不同的范围（原文 5.8）</p>
+   <div><span class="ll">Wi-Fi 链路加密</span><p>只保护你到无线路由器这一段（WPA2 / WPA3）。出了路由器就不管了。</p></div>
+   <div><span class="ln">IPsec</span><p>在 IP 层加密，任何上层协议都受保护，常用于站点到站点 <span class="t" data-k="vpn">VPN</span>。</p></div>
+   <div><span class="lt">TLS</span><p>保护一条应用连接，比如 HTTPS、数据库的 TLS 连接，从客户端进程一直到服务端进程。</p></div>
+   <div><span class="ls">SSH</span><p>保护一条 SSH 会话，以及里面的终端、SFTP 和端口转发。</p></div>
+   <div><span class="la">应用认证</span><p>Token、API Key、用户名密码、权限检查：确认的是“谁在做什么、有没有权限做”。</p></div>
+  </div>
+
+  <ul class="subs">
+   <li><b>7.1</b>安全目标<span>机密性、完整性、身份认证、不可否认性、可用性、重放攻击防护</span></li>
+   <li><b>7.2</b>密码学基础<span>对称加密、非对称加密、哈希、消息认证码 MAC、数字签名、密钥交换、随机数与 nonce</span></li>
+   <li><b>7.3</b>PKI 与证书<span>公钥证书、CA、证书链、有效期、主机名校验、吊销与状态检查、信任根</span></li>
+   <li><b>7.4</b>TLS<span>握手、密码套件、证书认证、密钥派生、对称加密传输、TLS 1.2 与 1.3、会话恢复、ALPN、SNI、常见证书错误</span></li>
+   <li><b>7.5</b>SSH 安全机制<span>主机密钥、用户认证、公钥认证、密钥交换、加密通道、通道复用、known_hosts</span></li>
+   <li><b>7.6</b>网络安全架构<span>防火墙、ACL、VPN、IPsec、零信任、网络隔离、服务身份与双向 TLS、DDoS 防护</span></li>
+  </ul>
+
+  <div class="n07-kit">
+   <div><b>对称加密</b><p>一把钥匙加密也解密，速度快，用来加密大量数据（AES、ChaCha20）。<span class="small">管机密性</span></p></div>
+   <div><b>非对称加密</b><p>公钥公开、私钥自留，用于身份验证和签名（RSA、ECDSA、Ed25519）。<span class="small">管身份</span></p></div>
+   <div><b>哈希</b><p>把任意数据压成固定长度的“指纹”，改一个字节，指纹就全变了（SHA-256）。<span class="small">管完整性</span></p></div>
+   <div><b>消息认证码</b><p>用共享密钥给消息算校验值，没有密钥的人改不出匹配的值（HMAC、AEAD 的 tag）。<span class="small">管完整性 + 来源</span></p></div>
+   <div><b>数字签名</b><p>私钥签名，人人都能用公钥验证，证书和软件包都靠它（<span class="t" data-k="signature">签名</span>）。<span class="small">管身份 + 不可否认</span></p></div>
+   <div><b>密钥交换</b><p>在公开信道上协商出只有双方知道的对称密钥（<span class="t" data-k="dh">Diffie-Hellman</span>）。<span class="small">见下方演示</span></p></div>
+  </div>
+
+  <article class="demo" id="d-dh">
+   <div class="dh"><h3>当着窃听者的面，商量出一把只有两人知道的钥匙</h3><div class="tags"><span class="tag">7.2 密码学基础 · 密钥交换</span><span class="tag">6.6 主线六</span></div></div>
+   <p class="how">拖动 Alice 和 Bob 各自的秘密数，看双方公开交换了什么、各自算出了什么；再点「让 Eve 暴力破解」，看窃听者要试多少次。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="dh-svg" role="img" aria-label="Diffie-Hellman 密钥交换的混颜料示意图"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="dh-p" role="group" aria-label="公开的质数 p">
+      <button class="b" data-p="23" aria-pressed="true">p = 23</button>
+      <button class="b" data-p="47" aria-pressed="false">p = 47</button>
+      <button class="b" data-p="97" aria-pressed="false">p = 97</button>
+     </div>
+     <div class="ctl"><label for="dh-a">Alice 的秘密 a</label><input type="range" id="dh-a" min="2" max="21" step="1" value="6"><output for="dh-a">6</output></div>
+     <div class="ctl"><label for="dh-b">Bob 的秘密 b</label><input type="range" id="dh-b" min="2" max="21" step="1" value="15"><output for="dh-b">15</output></div>
+     <p class="calc" id="dh-calc"></p>
+     <div class="ro">
+      <div class="k"><b id="dh-A">—</b><span>Alice 公开 A</span></div>
+      <div class="k"><b id="dh-B">—</b><span>Bob 公开 B</span></div>
+      <div class="k hot"><b id="dh-s">—</b><span>双方算出的共享密钥</span></div>
+     </div>
+     <div class="row"><button class="b p" id="dh-eve">让 Eve 暴力破解</button></div>
+     <p class="n06-why" id="dh-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>Alice 和 Bob 从头到尾只公开了 p、g、A、B，自己的秘密数 a、b 从没离开过本机，可两人算出的共享密钥却一模一样：(g<sup>b</sup>)<sup>a</sup> = (g<sup>a</sup>)<sup>b</sup>。窃听者 Eve 看到了全部公开信息，想算出密钥就得从 A 反推 a，这个问题叫“离散对数”。小数字几步就试出来了，但真实的 TLS 和 SSH 用 2048 位的质数或椭圆曲线（如 X25519），可能的秘密数多到天文数字，按目前已知的算法用现有计算机算不出来。TLS 1.3 和 SSH 每次连接都临时生成新的 a、b，用完即弃，这叫<span class="t" data-k="pfs">前向保密</span>。但要记住：DH 只保证“没人偷听得懂”，<b>它不知道对面是谁</b>。如果 Eve 不是在旁边偷听，而是站在中间分别和两人各做一次 DH，加密照样成立，只是双方都在和 Eve 说话。所以还需要证书和签名来认证身份，见下一个演示。</p>
+     <p class="small">g = 5 是这三个 p 的原根。数字为教学用的小例子。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-tls">
+   <div class="dh"><h3>TLS 1.3 握手：先验明正身，再全程加密</h3><div class="tags"><span class="tag">7.3 PKI 与证书</span><span class="tag">7.4 TLS</span><span class="tag case">案例 7.3 访问 HTTPS 网站</span></div></div>
+   <p class="how">先选一个场景，再一步步点「下一步」。浅红底、带花括号 { } 的消息已经加密，窃听者看不到内容。验证证书那一步会逐项检查，看看各种“证书错误”分别卡在哪一项。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="tls-svg" role="img" aria-label="TLS 1.3 握手时序图"></svg></div>
+     <div class="n07-chain" id="tls-chain" aria-label="证书链"></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="tls-sc" role="group" aria-label="场景">
+      <button class="b" data-s="ok" aria-pressed="true">正常</button>
+      <button class="b" data-s="mitm" aria-pressed="false">中间人自签名</button>
+      <button class="b" data-s="name" aria-pressed="false">域名不匹配</button>
+      <button class="b" data-s="exp" aria-pressed="false">证书过期</button>
+      <button class="b" data-s="mid" aria-pressed="false">缺中间证书</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="tls-n"></p><h4 id="tls-h"></h4><p id="tls-d"></p></div>
+     <div class="row">
+      <button class="b" id="tls-prev">上一步</button>
+      <button class="b p" id="tls-next">下一步</button>
+      <button class="b" id="tls-end">直接看结果</button>
+     </div>
+     <ul class="n07-chk" id="tls-chk"></ul>
+     <pre class="codebox" id="tls-err" hidden></pre>
+     <p class="note"><b>这说明</b><b>加密不等于身份可信。</b>中间人场景里，加密照样成立，CertificateVerify 的签名也是对的，因为中间人当然有它自己那张证书的私钥。露馅的只有一项：这张证书追溯不到本机信任的根 CA。浏览器靠<span class="t" data-k="chain">证书链</span>确认“这把公钥确实属于 www.example.com”，靠 CertificateVerify 确认“对方手里有这把公钥对应的私钥”，两者合起来才算认证。TLS 1.3 只用 1 个 RTT 就完成握手，ServerHello 之后的消息全部加密；但 ClientHello 里的 <span class="t" data-k="sni">SNI</span> 仍是明文，所以网络上的人能看到你访问的是哪个域名。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-sniff">
+   <div class="dh"><h3>窃听者能看到什么：六种协议登录一次</h3><div class="tags"><span class="tag">7.1 安全目标</span><span class="tag case">案例 7.2 FTP、SFTP 与 Telnet</span></div></div>
+   <p class="how">选一种协议，点「登录」。右侧是路过的窃听者（比如同一个咖啡馆 Wi-Fi 里的人）用抓包工具看到的内容。改一下密码再登录一次，比较加密协议的“乱码”有没有变化。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="seg" id="sn-p" role="group" aria-label="协议">
+      <button class="b" data-p="telnet" aria-pressed="true">Telnet</button>
+      <button class="b" data-p="ftp" aria-pressed="false">FTP</button>
+      <button class="b" data-p="http" aria-pressed="false">HTTP</button>
+      <button class="b" data-p="ssh" aria-pressed="false">SSH</button>
+      <button class="b" data-p="sftp" aria-pressed="false">SFTP</button>
+      <button class="b" data-p="https" aria-pressed="false">HTTPS</button>
+     </div>
+     <form class="n07-login" id="sn-f">
+      <label for="sn-u">用户名</label><input type="text" id="sn-u" value="demo" autocomplete="off" spellcheck="false">
+      <label for="sn-pw">密码</label><input type="text" id="sn-pw" value="hunter2" autocomplete="off" spellcheck="false">
+      <button class="b p" type="submit">登录</button>
+     </form>
+     <p class="small">用户名和密码都是示例值，只在本页里模拟，不会发往任何地方。</p>
+     <p class="n06-cap">窃听者的抓包窗口</p>
+     <div class="n07-cap" id="sn-cap" aria-live="polite"></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k hot"><b id="sn-leak">—</b><span>密码泄露了吗</span></div>
+      <div class="k"><b id="sn-port">—</b><span>目标端口</span></div>
+     </div>
+     <p class="n06-why" id="sn-meta"></p>
+     <div class="scroll"><table class="n07-tb">
+      <thead><tr><th>协议</th><th>用途</th><th>承载</th><th>默认加密</th></tr></thead>
+      <tbody>
+       <tr><td>FTP</td><td>文件传输</td><td>TCP，控制 + 数据两条连接</td><td>否</td></tr>
+       <tr><td>FTPS</td><td>文件传输</td><td>FTP 外面套 TLS</td><td>是</td></tr>
+       <tr><td>SFTP</td><td>文件传输</td><td>SSH 里的一个子系统通道</td><td>是</td></tr>
+       <tr><td>Telnet</td><td>远程终端</td><td>TCP</td><td>否</td></tr>
+       <tr><td>SSH</td><td>安全远程访问</td><td>TCP，内含多个逻辑通道</td><td>是</td></tr>
+      </tbody>
+     </table></div>
+     <p class="note"><b>这说明</b>Telnet、FTP、HTTP 把密码原样放在线上，路过的任何人都能读出来。SSH、SFTP、HTTPS 加密之后只剩乱码，而且同样的密码每次登录的密文都不同（每次连接的密钥都是新协商的）。但加密<b>藏不住元数据</b>：谁在和谁通信（IP）、用的什么服务（端口）、访问哪个网站（SNI）、什么时候、传了多少字节，窃听者照样看得见。另外，名字相似不代表机制相同：SFTP 是 SSH 的文件子系统，不是“加密版 FTP”；FTPS 才是 FTP + TLS。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-ssh">
+   <div class="dh"><h3>SSH：一条加密连接里的多条通道，以及三种端口转发</h3><div class="tags"><span class="tag">7.5 SSH 安全机制</span><span class="tag">10.5 SSH 安全连接体系</span><span class="tag case">案例 7.1 SSH 远程管理 Linux</span></div></div>
+   <p class="how">「建立连接」模式下点「下一步」，看 SSH 怎样一层层搭起来；然后切到三种转发模式，看 Mac 上的程序怎样穿过隧道访问服务器上只监听 127.0.0.1 的 Redis。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="ssh-svg" role="img" aria-label="SSH 连接与端口转发示意图"></svg></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="ssh-m" role="group" aria-label="模式">
+      <button class="b" data-m="conn" aria-pressed="true">建立连接</button>
+      <button class="b" data-m="L" aria-pressed="false">本地转发 -L</button>
+      <button class="b" data-m="R" aria-pressed="false">远程转发 -R</button>
+      <button class="b" data-m="J" aria-pressed="false">跳板机 -J</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="ssh-n"></p><h4 id="ssh-h"></h4><p id="ssh-d"></p></div>
+     <div class="row" id="ssh-nav">
+      <button class="b" id="ssh-prev">上一步</button>
+      <button class="b p" id="ssh-next">下一步</button>
+     </div>
+     <div class="cmds" id="ssh-cmd"></div>
+     <div class="ro">
+      <div class="k"><b id="ssh-ch">0</b><span>这条连接里的通道</span></div>
+      <div class="k hot"><b id="ssh-open">22</b><span>服务器对公网开放的端口</span></div>
+     </div>
+     <p class="note"><b>这说明</b>SSH 分三层：<b>传输层</b>负责协商算法、交换密钥、用<span class="t" data-k="hostkey">主机密钥</span>证明“我还是那台服务器”；<b>用户认证</b>证明“我是谁”，推荐用<span class="t" data-k="pubkeyauth">公钥认证</span>；<b>连接协议</b>在一条加密连接里开出多个通道，终端、SFTP、端口转发互不干扰。所以服务器只要对外开放 22 端口，Redis、MySQL 都可以只监听 127.0.0.1，你照样能从 Mac 上安全地连过去。但 SSH 不是网络层 <span class="t" data-k="vpn">VPN</span>：它只转发你指定的 TCP 端口，不会让两台机器“处在同一个网络里”；它也不能代替 Redis 的密码和 ACL、MySQL 的账号权限。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>加密是否等于身份可信？</summary><p>不等于。加密只保证“路上的人看不懂”，不保证“对面是谁”。<span class="t" data-k="mitm">中间人</span>可以分别和你、和真正的服务器各建一条完美加密的连接，在中间把数据解开、看完、再转发（见 <a href="#d-dh">DH 演示</a>的最后一段）。所以每个安全协议都要配一套身份认证：TLS 靠 CA 签发的证书和证书链，SSH 靠主机密钥和 known_hosts。再往上一层，认证也不等于授权：确认了你是 demo 用户，不代表 demo 有权删库，这要靠应用自己的权限检查。</p></details>
+   <details><summary>TLS 如何证明服务端身份？</summary><p>分两步。第一步，<span class="t" data-k="cert">证书</span>把“域名”和“公钥”绑在一起，由 <span class="t" data-k="ca">CA</span> 签名；客户端沿着证书链一级级验签，直到本机信任库里的根证书，同时检查有效期和域名是否与 SNI 一致。第二步，证书是公开的，谁都能拷一份，所以服务器还要用证书对应的私钥对握手记录签名（CertificateVerify），证明私钥真的在它手里。两步都通过，才说明“和我说话的就是 www.example.com”。可以在 <a href="#d-tls">TLS 演示</a>里看每种失败各卡在哪一步。</p></details>
+   <details><summary>SSH 主机密钥和用户密钥分别承担什么职责？</summary><p>方向相反。<b>主机密钥</b>（服务器上的 /etc/ssh/ssh_host_ed25519_key）用来让服务器向你证明身份：第一次连接时你确认指纹，客户端把它记进 ~/.ssh/known_hosts；之后如果指纹变了，就会弹出 “REMOTE HOST IDENTIFICATION HAS CHANGED” 警告，可能是服务器重装了，也可能是中间人。<b>用户密钥</b>（你本机的 ~/.ssh/id_ed25519）用来让你向服务器证明身份：公钥事先放进服务器的 ~/.ssh/authorized_keys，登录时用私钥签名，私钥从不离开本机。真正加密数据用的会话密钥，是每次连接时通过密钥交换临时生成的，和这两对密钥都不是一回事。</p></details>
+   <details><summary>加密通信对网络监控和故障诊断有什么影响？</summary><p>抓包只看得到元数据：IP、端口、包的大小和时间、TCP 重传，以及 TLS 握手是否失败（alert 消息）。HTTP 状态码和 SQL 语句之类的内容都看不到了（见 <a href="#d-sniff">窃听演示</a>）。所以诊断要往端点上移：看应用日志，用 <code>curl -v</code>、<code>openssl s_client -connect host:443 -servername host</code> 看握手细节，用 <code>ssh -vvv</code> 看 SSH 协商到了哪一步；调试自己的程序时，可以让客户端把会话密钥导出到 SSLKEYLOGFILE，再交给 Wireshark 解密自己的流量。中间设备如果要看内容（七层负载均衡、WAF），就必须在它那里做 <span class="t" data-k="tlsterm">TLS 终止</span>，这也意味着它成了需要重点保护的位置。</p></details>
+   <details><summary>补充：防火墙、VPN、IPsec、零信任和双向 TLS 各管什么？</summary><p><span class="t" data-k="firewall">防火墙 / ACL / 安全组</span>按“来源、目标、端口、协议”决定放行还是丢弃，管的是“能不能连上”。被它丢弃的连接通常表现为超时，而被目标主机拒绝的连接会立刻报 Connection refused。<span class="t" data-k="vpn">VPN</span> 在公网上搭一条加密隧道，让远程设备像在内网里一样；<span class="t" data-k="ipsec">IPsec</span> 在 IP 层实现它，<span class="t" data-k="wireguard">WireGuard</span> 是更简洁的新方案。<span class="t" data-k="zerotrust">零信任</span>不再因为“在内网”就默认可信，每次访问都要验证身份；在微服务之间，常用<span class="t" data-k="mtls">双向 TLS</span> 让服务互相出示证书。<span class="t" data-k="ddos">DDoS 防护</span>守护的是可用性：靠清洗中心、Anycast 分散流量、限流来扛住洪水般的请求。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band pale" id="n08">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N08</span><div><h2>网络架构与连接技术</h2><p class="q">如何构建可扩展的网络服务？</p></div></div>
+  <div class="intro">
+   <p class="lead">有了 IP、TCP 和应用协议，两台机器已经能直接通信。可是真实系统还要解决一串现实问题：家里几十台设备只有一个公网地址，怎么上网？一台服务器扛不住，怎么分摊？内部服务怎么既能被访问，又不直接暴露在公网？用户离机房几千公里，怎么提速？办法都是在通信路径上插入中间层：<span class="t" data-k="nat">NAT</span>、<span class="t" data-k="proxy">代理</span>、<span class="t" data-k="lb">负载均衡</span>、<span class="t" data-k="tunnel">隧道</span>与 <span class="t" data-k="vpn">VPN</span>、<span class="t" data-k="cdn">CDN</span>，以及云上的 <span class="t" data-k="vpc">VPC</span> 和<span class="t" data-k="mesh">服务网格</span>。</p>
+   <p class="hs"><b>通俗地说</b>它们像一栋写字楼里的各种“中间人”：总机前台替所有分机共用一个对外号码（NAT），跑腿代你去外面办事（正向代理），接待处替里面的员工接客（反向代理），叫号机把客户分到不同窗口（负载均衡），地下专用通道直通另一栋楼（VPN），楼下便利店让你不必跑去总仓库（CDN）。中间人多了，能力增强了，但每一个都会记状态、要配置、加一点延迟，也多一个可能出故障的地方。</p>
+  </div>
+  <dl class="n08-mids">
+   <div><dt>NAT</dt><dd>改写网络地址或端口</dd></div>
+   <div><dt>正向代理</dt><dd>代表客户端访问外部服务</dd></div>
+   <div><dt>反向代理</dt><dd>代表后端服务接收请求</dd></div>
+   <div><dt>四层负载均衡</dt><dd>按 IP、端口等传输层信息分发流量</dd></div>
+   <div><dt>七层负载均衡</dt><dd>按 URL、Header 等应用层信息分发请求</dd></div>
+   <div><dt>VPN</dt><dd>在公共网络上构建受保护的逻辑网络</dd></div>
+   <div><dt>隧道</dt><dd>在一种协议里承载另一种协议</dd></div>
+   <div><dt>CDN</dt><dd>把内容放到离用户更近的地方</dd></div>
+  </dl>
+  <ul class="subs">
+   <li><b>8.1</b>NAT 与端口映射<span>家庭路由器 NAT、SNAT / DNAT、端口映射、NAT 会话状态、NAT 穿越、对 P2P 通信的影响</span></li>
+   <li><b>8.2</b>代理<span>正向代理、反向代理、HTTP 代理、SOCKS 代理、透明代理、代理协议与应用协议的区别、代理链与跳板机</span></li>
+   <li><b>8.3</b>负载均衡<span>四层与七层、轮询 / 加权轮询 / 最少连接、一致性哈希、健康检查、会话保持、TLS 终止与透传</span></li>
+   <li><b>8.4</b>隧道与 VPN<span>隧道封装、GRE、IPsec VPN、SSL VPN、WireGuard、站点到站点与远程接入 VPN、路由与访问控制</span></li>
+   <li><b>8.5</b>CDN 与边缘网络<span>内容缓存、边缘节点、DNS 调度、回源、缓存失效、动静态内容分发、Anycast</span></li>
+   <li><b>8.6</b>云网络与服务网络<span>VPC、子网与路由表、安全组与网络 ACL、NAT Gateway、私有连接、服务网格、Sidecar 代理、东西向与南北向流量</span></li>
+  </ul>
+
+  <article class="demo" id="d-nat">
+   <div class="dh"><h3>家用路由器的 NAT：三台设备共用一个公网地址</h3><div class="tags"><span class="tag">8.1 NAT 与端口映射</span><span class="tag">4.6 NAT 与地址转换基础</span></div></div>
+   <p class="how">点「打开网页」，看数据包经过路由器时源地址怎样被改写、回包又怎样按 NAT 表改回来。再让外部用户主动连你家的 NAS，看看会怎样；然后加一条端口映射再试。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="nt-svg" role="img" aria-label="三台内网设备经家用路由器访问外网服务器，路由器改写地址"></svg></div>
+     <div class="scroll n08-tw"><table class="n08-tbl"><caption>路由器的 NAT 表</caption><thead><tr><th>内网地址:端口</th><th>公网地址:端口</th><th>对方</th><th>类型</th></tr></thead><tbody id="nt-tb"></tbody></table></div>
+    </div>
+    <div class="side">
+     <div class="row" id="nt-go">
+      <button class="b" data-h="0">MacBook 打开网页</button>
+      <button class="b" data-h="1">手机 打开网页</button>
+      <button class="b" data-h="2">NAS 检查更新</button>
+     </div>
+     <div class="row">
+      <button class="b p" id="nt-in">外部用户连 NAS 的 8080</button>
+      <button class="b" id="nt-map" aria-pressed="false">添加端口映射 8080 → NAS:80</button>
+      <button class="b" id="nt-clr">清空 NAT 表</button>
+     </div>
+     <pre class="codebox n08-hdr" id="nt-hdr" aria-live="polite"></pre>
+     <div class="ro">
+      <div class="k"><b id="nt-k1">0</b><span>NAT 表条目</span></div>
+      <div class="k"><b>3 → 1</b><span>内网设备 → 公网 IP</span></div>
+      <div class="k hot"><b id="nt-k3">0</b><span>被丢弃的入站连接</span></div>
+     </div>
+     <p class="note"><b>这说明</b>内网主机出去时，路由器把源地址改成自己的公网地址，这叫 <span class="t" data-k="snat">SNAT</span>；为了分清是谁的连接，连端口一起换成一个新的，这叫 <span class="t" data-k="pat">PAT</span>。MacBook 和手机都用了内网端口 51234，换出去以后却是两个不同的公网端口。回包靠 NAT 表“对号入座”，所以 NAT 是<b>有状态</b>的：表项丢了或超时，连接就断。外面主动连进来时表里查不到，路由器不知道交给谁，只能丢弃。想对外提供服务就要手工配端口映射，也就是 DNAT。P2P 和视频通话双方往往都在 NAT 后面，谁也连不上谁，要借助 STUN 打洞或 TURN 中继，这就是 <span class="t" data-k="nattrav">NAT 穿越</span>。</p>
+     <p class="small">地址和端口为示意。很多宽带用户前面还有一层运营商 NAT（CGNAT），那时连端口映射也帮不上忙。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-lb">
+   <div class="dh"><h3>负载均衡：五种分配算法，谁分得更匀</h3><div class="tags"><span class="tag">8.3 负载均衡</span><span class="tag">6.7 为什么需要代理、NAT 和负载均衡</span></div></div>
+   <p class="how">请求不断涌来，有的很快结束，有的是一直不断开的长连接。切换算法，对比「累计分配」和「当前连接」；点 S1–S4 让某台宕机，在两种哈希算法下看有多少用户被换到了别的服务器。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="lb-svg" role="img" aria-label="负载均衡器把请求分发给四台后端服务器"></svg></div>
+     <div class="n08-lbb">
+      <div><h4>累计分配</h4><div class="bars" id="lb-tot"></div></div>
+      <div><h4>当前连接</h4><div class="bars" id="lb-act"></div></div>
+     </div>
+     <div class="n08-mapw" id="lb-mapw"><h4>24 个用户分别被分到哪台（红框 = 换过服务器）</h4><div class="n08-map" id="lb-map"></div></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="lb-alg" role="group" aria-label="分配算法">
+      <button class="b" data-a="rr" aria-pressed="true">轮询</button>
+      <button class="b" data-a="wrr" aria-pressed="false">加权轮询</button>
+      <button class="b" data-a="lc" aria-pressed="false">最少连接</button>
+      <button class="b" data-a="mod" aria-pressed="false">源 IP 哈希</button>
+      <button class="b" data-a="ch" aria-pressed="false">一致性哈希</button>
+     </div>
+     <div class="row" id="lb-dn" role="group" aria-label="让某台服务器宕机">
+      <button class="b" data-s="0" aria-pressed="false">S1 宕机</button>
+      <button class="b" data-s="1" aria-pressed="false">S2 宕机</button>
+      <button class="b" data-s="2" aria-pressed="false">S3 宕机</button>
+      <button class="b" data-s="3" aria-pressed="false">S4 宕机</button>
+     </div>
+     <div class="row"><button class="b" id="lb-run" aria-pressed="false">暂停</button><button class="b" id="lb-zero">统计清零</button></div>
+     <div class="ro">
+      <div class="k"><b id="lb-k1">0</b><span>累计请求</span></div>
+      <div class="k"><b id="lb-k2">—</b><span>当前连接 最多 / 最少</span></div>
+      <div class="k hot"><b id="lb-k3">—</b><span>被换了服务器的用户</span></div>
+     </div>
+     <p class="msg" id="lb-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>轮询让每台分到的请求数一样，可请求有长有短，一台恰好接了几个长连接就会越积越多；<span class="t" data-k="leastconn">最少连接</span>看的是“现在谁最闲”，当前连接就匀得多。加权轮询让配置更强的 S1 多干活。源 IP 哈希让同一个用户总落在同一台，这是一种<span class="t" data-k="sticky">会话保持</span>。但用“哈希值 ÷ 服务器数取余”来分，宕掉一台，除数就变了，大部分用户都会被换走，缓存和会话跟着全部失效；<span class="t" data-k="conhash">一致性哈希</span>只会挪走宕机那台上的用户。<span class="t" data-k="healthcheck">健康检查</span>发现某台宕机，就不再给它分请求。</p>
+     <p class="small">请求到达速度和持续时间为示意：约 70% 是 1.5–3 秒的短请求，30% 是 8–14 秒的长连接。S1 权重 3，其他权重 1。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-proxy">
+   <div class="dh"><h3>正向代理、反向代理、CDN：谁替谁出面，谁看得见谁</h3><div class="tags"><span class="tag">8.2 代理</span><span class="tag">8.5 CDN 与边缘网络</span><span class="tag">8.3 TLS 终止与透传</span></div></div>
+   <p class="how">切换三种模式，看中间那台机器替谁出面、每一方能看到谁的 IP。在 CDN 模式下连续请求几次图片和接口，比较命中、未命中和直连的延迟。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="px-svg" role="img" aria-label="客户端、中间代理和服务器三方的关系图"></svg></div>
+     <ul class="n08-see" id="px-see"></ul>
+     <div class="n08-cdn" id="px-cdnw">
+      <div class="bars" id="px-bars"></div>
+      <ol class="n08-log" id="px-log"></ol>
+     </div>
+    </div>
+    <div class="side">
+     <div class="seg" id="px-mode" role="group" aria-label="中间层类型">
+      <button class="b" data-m="fwd" aria-pressed="true">正向代理</button>
+      <button class="b" data-m="rev" aria-pressed="false">反向代理</button>
+      <button class="b" data-m="cdn" aria-pressed="false">CDN</button>
+     </div>
+     <div class="row" id="px-cdnc">
+      <button class="b p" id="px-img">请求 /logo.png</button>
+      <button class="b" id="px-api">请求 /api/cart</button>
+      <button class="b" id="px-exp">让缓存过期</button>
+     </div>
+     <div class="stp" aria-live="polite"><h4 id="px-h"></h4><p id="px-d"></p></div>
+     <p class="note"><b>这说明</b>正向代理和反向代理用的技术可以一模一样（比如都是 Nginx），区别在于<b>替谁出面</b>：<span class="t" data-k="proxy">正向代理</span>代表客户端，客户端知道它存在，服务器看不到真实客户端；<span class="t" data-k="rproxy">反向代理</span>代表服务端，客户端以为在直接访问网站，看不到后面有几台机器。<span class="t" data-k="cdn">CDN</span> 是遍布各地的一大群反向代理加缓存：DNS 把你调度到最近的<span class="t" data-k="edge">边缘节点</span>，命中缓存就地返回，没命中才<span class="t" data-k="origin">回源</span>。个性化的动态接口通常没法缓存，每次都要回源。</p>
+     <p class="small">延迟按“TCP 握手 + TLS 1.3 握手 + 一次请求，共 3 个 RTT”估算：用户到边缘节点 RTT 8 ms，到源站 45 ms，边缘节点到源站 40 ms 且已有长连接。数值为示意。</p>
+    </div>
+   </div>
+   <div class="n08-l47">
+    <h4>四层和七层负载均衡，分别能“看到”请求里的什么？</h4>
+    <div class="seg" id="px-l" role="group" aria-label="负载均衡类型">
+     <button class="b" data-l="l4" aria-pressed="true">四层：只转发 TCP</button>
+     <button class="b" data-l="pass" aria-pressed="false">七层，但 TLS 透传</button>
+     <button class="b" data-l="term" aria-pressed="false">七层 + TLS 终止</button>
+    </div>
+    <div class="n08-fields" id="px-f"></div>
+    <p class="note" id="px-ln"></p>
+   </div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>为什么现代系统需要代理和负载均衡？</summary><p>因为单台服务器有容量上限，也会坏，而用户希望永远有一个稳定的入口。负载均衡把流量分给一群服务器，坏一台就摘掉一台，容量不够就加机器，入口地址始终不变。反向代理在入口统一做 TLS 终止、鉴权、限流、缓存和日志，后端服务就可以只管业务，也不用直接暴露在公网。正向代理则管住出口：内网机器统一经它访问外部，方便审计和管控。代价是每多一层，就多一份状态、配置和延迟，也多一个可能出故障的地方。</p></details>
+   <details><summary>四层与七层负载均衡分别能看到什么信息？</summary><p>四层负载均衡工作在传输层，只看 IP、端口和 TCP 连接，按连接转发，速度快、开销小，不管里面跑的是 HTTP、MySQL 还是 Redis。七层负载均衡要把 HTTP 请求解析出来，才能按 URL、Host、Header、Cookie 分发，做灰度发布、按路径路由、重写和缓存。前提是它能看懂请求：HTTPS 流量必须先在它这里<span class="t" data-k="tlsterm">终止 TLS</span>（解密），否则它和四层一样只能看到密文。可以在<a href="#d-proxy">上面的演示</a>底部切换试试。</p></details>
+   <details><summary>NAT、VPN 和隧道的目标有什么区别？</summary><p><span class="t" data-k="nat">NAT</span> 的目标是改写地址，好让私有地址能上公网，它不加密，也不保护数据。<span class="t" data-k="tunnel">隧道</span>的目标是“把一种包装进另一种包里运过去”，让数据穿过本来过不去的网络，GRE 隧道本身也不加密。<span class="t" data-k="vpn">VPN</span> 是“隧道 + 加密 + 认证”，在公共网络上搭出一张受保护的私有网络，常见的有站点到站点（两个机房互联）和远程接入（员工在家连公司）两种。一个 VPN 数据包大致长这样：</p>
+    <div class="n08-tun"><div class="pkt"><span class="ln">外层 IP 头<small>家 → 公司 VPN 网关</small></span><span class="lt">UDP 头<small>WireGuard 端口</small></span><span class="ls">隧道头<small>密钥编号、计数器</small></span><span class="ll">加密的内层 IP 包<small>你的电脑 → 10.1.2.37 的 TCP / HTTP</small></span></div><p class="small">网络上的人只看得到外层：两个 VPN 端点在通信，里面去哪、说了什么都看不到。<span class="t" data-k="wireguard">WireGuard</span>、<span class="t" data-k="ipsec">IPsec</span> 的格式细节不同，思路一样。</p></div>
+   </details>
+   <details><summary>中间层如何改变端到端通信和故障边界？</summary><p>没有中间层时，一个连接就是“客户端 ↔ 服务器”一条线；加上 CDN、负载均衡、反向代理、Sidecar 之后，一次请求可能是四五段独立的 TCP 连接首尾相接，每一段都有自己的超时、重试和连接池。于是报错也分段：502 说明代理连不上或读不到后端，504 说明代理等后端超时了；而服务器日志里看到的来源 IP 往往是代理的，真实客户端地址要去 X-Forwarded-For 头里找。排障时要先画出请求真正经过的每一段，再逐段检查。</p></details>
+   <details><summary>云上的 VPC、安全组、服务网格又是什么？</summary><p><span class="t" data-k="vpc">VPC</span> 是云厂商用软件给你隔出的一张私有网络：自己规划网段、划子网、配路由表；<span class="t" data-k="firewall">安全组</span>和网络 ACL 相当于挂在虚拟机和子网上的防火墙；没有公网 IP 的机器要上网，就走 NAT Gateway，原理和家用路由器的 NAT 一样。<span class="t" data-k="mesh">服务网格</span>给每个微服务实例旁边配一个 Sidecar 代理，服务之间的加密（双向 TLS）、重试、限流、监控都由它们代劳。微服务架构里，数据中心内部服务之间的<span class="t" data-k="eastwest">东西向流量</span>往往比用户进出的南北向流量还多，这正是服务网格要管的部分。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="n09">
+ <div class="wrap">
+  <div class="mh"><span class="ml">N09</span><div><h2>网络工程、操作系统与运维</h2><p class="q">网络如何在真实系统中运行？</p></div></div>
+  <div class="intro">
+   <p class="lead">前面讲的协议，最后都要由<span class="t" data-k="nic">网卡</span>、驱动、<span class="t" data-k="kernelstack">内核协议栈</span>和你的程序一起完成。这个模块研究四件事：网卡收到数据后，内核怎样一步步交给 Java 程序；Java NIO 和 <span class="t" data-k="epoll">epoll</span> 是什么关系；高并发服务为什么要用事件驱动；以及出了问题，怎样用 <span class="t" data-k="ss">ss</span>、<span class="t" data-k="tcpdump">tcpdump</span> 这些工具一层层定位。</p>
+   <p class="hs"><b>通俗地说</b>协议是剧本，网卡、内核和应用是演员。剧本写得再好，演员忙不过来也会掉链子：网卡的队列满了会丢包，内核的缓冲区满了会让对方停发，应用的线程池满了请求就会排队。所以排查网络问题，不能只读剧本，还得看每个演员当时在干什么。</p>
+  </div>
+  <ul class="subs">
+   <li><b>9.1</b>网卡与硬件收发<span>NIC、DMA、收发队列、中断、多队列网卡、RSS、网卡卸载</span></li>
+   <li><b>9.2</b>Linux 网络栈<span>驱动、NAPI、内核协议栈、skb、Netfilter、qdisc、Socket 缓冲区、收发路径</span></li>
+   <li><b>9.3</b>Socket 与系统调用<span>socket、bind、listen、accept、connect、send / recv、shutdown / close、阻塞与非阻塞</span></li>
+   <li><b>9.4</b>高并发网络 I/O<span>select、poll、epoll、Java BIO / NIO / AIO、Reactor、Proactor、事件循环、文件描述符限制</span></li>
+   <li><b>9.5</b>网络观测与诊断<span>ping、traceroute、mtr、dig、curl、nc、ss、ip、tcpdump、Wireshark、ethtool、eBPF</span></li>
+   <li><b>9.6</b>网络性能工程<span>RTT 与吞吐测量、丢包与重传、缓冲与队列、软中断、网卡队列、连接复用、MTU、压测</span></li>
+   <li><b>9.7</b>故障排查方法<span>DNS、路由、ARP、TCP 握手、TLS、HTTP 状态码、应用超时、拥塞、资源耗尽</span></li>
+  </ul>
+
+  <article class="demo" id="d-rx">
+   <div class="dh"><h3>一个包从网线到 Java 代码：每一站会在哪里卡住</h3><div class="tags"><span class="tag">9.1 网卡与硬件收发</span><span class="tag">9.2 Linux 网络栈</span><span class="tag">案例 7.6</span><span class="tag">10.6 Linux 网络协议栈</span></div></div>
+   <p class="how">点「下一步」跟着一个包走；切到「发送」看反方向。每一站都写了这里可能出什么问题、用什么命令看。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="rx-svg" role="img" aria-label="数据包在网卡、内核和用户态之间经过的各个环节"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="rx-dir" role="group" aria-label="方向">
+      <button class="b" data-d="rx" aria-pressed="true">接收：网线 → 应用</button>
+      <button class="b" data-d="tx" aria-pressed="false">发送：应用 → 网线</button>
+     </div>
+     <div class="stp" aria-live="polite"><p class="sn" id="rx-n"></p><h4 id="rx-h"></h4><p id="rx-d"></p></div>
+     <p class="rx-bad" id="rx-bad"></p>
+     <p class="rx-cmd"><code id="rx-c"></code></p>
+     <div class="row">
+      <button class="b" id="rx-prev">上一步</button>
+      <button class="b p" id="rx-next">下一步</button>
+      <button class="b" id="rx-play" aria-pressed="false">自动播放</button>
+     </div>
+     <p class="note"><b>这说明</b>程序里一次 read()，背后是硬件、内核、JVM 接力完成的，每一棒都有自己的队列。队列满了，表现各不相同：网卡环满了是悄悄丢包，接收缓冲区满了是 TCP 窗口变 0 让对方停发，accept 队列满了是新连接握手失败，线程池满了是请求排队变慢。所以高并发问题不能只调 TCP 参数，还要看网卡队列、CPU 软中断、线程模型和业务处理能力。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-bio">
+   <div class="dh"><h3>一万个连接：一个连接一个线程，还是一个线程管一万个连接</h3><div class="tags"><span class="tag">9.3 Socket 与系统调用</span><span class="tag">9.4 高并发网络 I/O</span></div></div>
+   <p class="how">拖动连接数和「同一时刻真正有数据的连接比例」，比较阻塞 I/O 和 epoll 事件驱动各要多少线程。图里每个小格代表一部分连接。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="bio-two">
+      <div><h4>阻塞 I/O（BIO）：一个连接一个线程</h4><div class="bio-g" id="bio-a"></div></div>
+      <div><h4>epoll / Java NIO：少数事件循环线程</h4><div class="bio-g" id="bio-b"></div><div class="bio-loops" id="bio-l"></div></div>
+     </div>
+     <p class="bio-lg"><span><i class="bio-w"></i>线程在干等</span><span><i class="bio-r"></i>有数据，正在处理</span><span><i class="bio-c"></i>空闲连接（不占线程）</span><span><i class="bio-e"></i>事件循环线程</span></p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="bio-n">连接数</label><input type="range" id="bio-n" min="0" max="4" step="1" value="2"><output for="bio-n">10,000</output></div>
+     <div class="ctl"><label for="bio-act">活跃比例</label><input type="range" id="bio-act" min="1" max="100" step="1" value="5"><output for="bio-act">5%</output></div>
+     <div class="bars" id="bio-bars"></div>
+     <p class="msg" id="bio-msg" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>大部分连接大部分时间都没有数据（长连接、推送、聊天都是这样）。<span class="t" data-k="bio">阻塞 I/O</span> 给每个连接配一个线程，这些线程绝大多数时间都在干等，却照样占着栈内存，还要让 CPU 来回切换。<span class="t" data-k="iomux">I/O 多路复用</span>反过来：内核盯着所有连接，只把「有数据了」的那些交给少数几个线程，这就是 <span class="t" data-k="reactor">Reactor</span> 模型。Java 的 Selector 在 Linux 上用的就是 epoll，Netty、Redis、Nginx 都这样工作。Java 21 的虚拟线程让「一个连接一个线程」的写法重新变得便宜，它底层用的仍然是这套事件通知机制。</p>
+     <p class="small">数值为示意：按每个平台线程预留约 1 MB 栈、epoll 方案用 8 个事件循环线程（假设 8 核）估算。每个连接还都会占一个<span class="t" data-k="fd">文件描述符</span>和内核 Socket 缓冲区，两种模型都一样。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-diag">
+   <div class="dh"><h3>看报错，定位到层：网络故障分层排查</h3><div class="tags"><span class="tag">9.7 故障排查方法</span><span class="tag">6.10 主线十</span><span class="tag">附录 A</span></div></div>
+   <p class="how">点一条常见报错，右边的依赖链会标出：哪几层已经确认没问题，问题出在哪一层，该用什么命令验证。</p>
+   <div class="diag-errs" id="dg-errs" role="group" aria-label="常见报错"></div>
+   <div class="dg">
+    <div class="stage"><ol class="diag-chain" id="dg-chain"></ol></div>
+    <div class="side">
+     <div class="stp" aria-live="polite"><p class="sn" id="dg-n"></p><h4 id="dg-h"></h4><p id="dg-d"></p></div>
+     <div class="cmds" id="dg-cmds"></div>
+     <p class="note"><b>这说明</b>看到「连不上」，不要直接怪网络。依赖链是一层压一层的：DNS 解析不了，后面的 TCP 根本不会发生；TCP 握手成功了，就说明路由、链路、端口都没问题。所以先读懂报错停在哪一层，再从那一层开始查，能省掉大半时间。尤其要分清 <b>Connection refused</b>（包到了，对方说没人监听）和 <b>Connection timed out</b>（包石沉大海，多半被防火墙丢了）。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-cmds">
+   <div class="dh"><h3>常用命令速查</h3><div class="tags"><span class="tag">9.5 网络观测与诊断</span><span class="tag">附录 B</span></div></div>
+   <p class="how">切换系统，点「复制」带走命令。选项和可用工具会随系统版本变化，用之前以本机的 man 手册为准。</p>
+   <div class="seg" id="cm-os" role="group" aria-label="操作系统">
+    <button class="b" data-o="mac" aria-pressed="true">macOS</button>
+    <button class="b" data-o="linux" aria-pressed="false">Linux</button>
+   </div>
+   <div class="cmds cm-grid" id="cm-list"></div>
+  </article>
+
+  <div class="qa"><h3>这个模块要回答的问题</h3>
+   <details><summary>网卡收到数据后，内核如何把数据交给应用？</summary><p>网卡把帧通过 <span class="t" data-k="dma">DMA</span> 直接写进内存里的<span class="t" data-k="ringq">接收环</span>，再发一个<span class="t" data-k="irq">中断</span>。驱动用 <span class="t" data-k="napi">NAPI</span> 关掉中断、改为批量轮询，在<span class="t" data-k="softirq">软中断</span>里把包交给协议栈：链路层拆帧，IP 层查路由、过防火墙，TCP 层检查序号、发 ACK、按序放进这个连接的 <span class="t" data-k="sockbuf">Socket 接收缓冲区</span>。等着的线程被唤醒，read() 再把数据从内核拷贝到用户空间。可以在<a href="#d-rx">上面的演示</a>里一站站看。</p></details>
+   <details><summary>Java NIO 与 epoll 是什么关系？</summary><p>Java NIO 是 Java 层面的接口（Channel、Buffer、Selector），epoll 是 Linux 内核提供的机制。在 Linux 上，JDK 的 Selector 实现（EPollSelectorImpl）就是调用 epoll_create、epoll_ctl、epoll_wait。macOS 上它换成 kqueue，Windows 上又是另一套。Netty 还提供了直接调用 epoll 的原生传输，能用到一些 JDK 没暴露的特性。</p></details>
+   <details><summary>高并发网络服务为什么需要事件驱动模型？</summary><p>连接数远大于同时有数据的连接数。如果一个连接一个线程，几万个线程大多在干等，却占着栈内存，调度开销也很大。事件驱动让少数线程只处理「已经就绪」的连接，线程数和连接数脱钩，一台机器才能扛住几十万个长连接。代价是代码要写成非阻塞、回调或状态机的形式，并且绝不能在事件循环线程里做慢操作，否则会卡住它管的所有连接。见<a href="#d-bio">上面的对比</a>。</p></details>
+   <details><summary>如何区分网络延迟和服务端业务处理延迟？</summary><p>把一次请求拆开计时。curl 的 -w 参数可以分别打出 DNS、TCP 建连、TLS 握手、首字节时间（time_starttransfer）和总时间：建连和握手的时间主要反映网络 RTT；首字节时间减去握手时间，大致就是「请求过去 + 服务端处理」的时间。服务端再对照访问日志里记录的处理耗时。抓包时看请求包和响应首包之间隔了多久，ss -ti 能看到每个连接的 RTT 和重传次数。网络的 RTT 很稳，但首字节很慢，就去查线程池、数据库和下游依赖。可以在<a href="#d-web">HTTPS 瀑布图</a>里拖动「服务器处理时间」体会一下。</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="band pale" id="cases">
+ <div class="wrap">
+  <h2>经典案例：把知识串起来</h2>
+  <p class="lead" style="margin-top:14px">一个用户看来再简单不过的动作，背后是好几层协议的接力。下面先把「打开一个 HTTPS 网页」拆成一张可以调的瀑布图，再看笔记里的六个案例各自说明了什么。</p>
+
+  <article class="demo" id="d-web">
+   <div class="dh"><h3>打开一个 HTTPS 网页，时间都花在哪</h3><div class="tags"><span class="tag case">案例 7.3 访问一个 HTTPS 网站</span><span class="tag">10.2 从域名到业务响应</span><span class="tag">6.9 主线九</span></div></div>
+   <p class="how">像浏览器开发者工具里的瀑布图一样，看一次请求依次经过哪些阶段。拖动距离和服务器处理时间，打开或关掉缓存、连接复用、CDN，切换传输协议。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="wf" id="wf"></div>
+     <div class="wf-ax" id="wf-ax"></div>
+     <p class="wf-lg"><span><i class="wf-srv"></i>服务器处理</span><span><i class="wf-ori"></i>CDN 回源</span><span><i class="wf-tx"></i>数据真正在线上传输</span><span>其余彩色段：都在等网络往返</span></p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="wf-rtt">到服务器</label><input type="range" id="wf-rtt" min="0" max="4" step="1" value="2"><output for="wf-rtt">跨省 · RTT 40 ms</output></div>
+     <div class="ctl"><label for="wf-srv">服务器处理</label><input type="range" id="wf-srv" min="5" max="800" step="5" value="60"><output for="wf-srv">60 ms</output></div>
+     <div class="seg" id="wf-proto" role="group" aria-label="传输协议">
+      <button class="b" data-p="t12" aria-pressed="false">TCP + TLS 1.2</button>
+      <button class="b" data-p="t13" aria-pressed="true">TCP + TLS 1.3</button>
+      <button class="b" data-p="q" aria-pressed="false">QUIC（HTTP/3）</button>
+     </div>
+     <div class="row wf-tg">
+      <button class="b" id="wf-dns" aria-pressed="false">DNS 已缓存</button>
+      <button class="b" id="wf-ka" aria-pressed="false">复用已有连接</button>
+      <button class="b" id="wf-cdn" aria-pressed="false">走 CDN</button>
+     </div>
+     <div class="seg" id="wf-hit" role="group" aria-label="CDN 缓存" hidden>
+      <button class="b" data-h="1" aria-pressed="true">CDN 命中</button>
+      <button class="b" data-h="0" aria-pressed="false">CDN 未命中，回源</button>
+     </div>
+     <div class="ro">
+      <div class="k hot"><b id="wf-tot">—</b><span>页面拿到为止</span></div>
+      <div class="k"><b id="wf-net">—</b><span>花在等网络往返上</span></div>
+      <div class="k"><b id="wf-rt">—</b><span>往返次数（RTT）</span></div>
+     </div>
+     <p class="note"><b>这说明</b>距离远的时候，大部分时间都在「来回问答」：DNS 一问一答，TCP 握手一个来回，TLS 再一到两个来回，然后才轮到真正的请求。所以优化网页速度，往往不是换更大的带宽，而是减少往返：缓存 DNS、复用连接、用 TLS 1.3 或 QUIC 少握手、用 CDN 把服务器搬到用户身边。可服务器自己处理得慢，这些都救不了，把「服务器处理」拖到 500 ms 看看。</p>
+     <p class="small">数值为示意：页面按 60 KB、带宽 50 Mbps、初始拥塞窗口 10 个报文段计算；DNS 没有缓存时，递归查询按约 60 ms 计；CDN 边缘节点 RTT 按 8 ms 计。真实网页还会并行加载几十个资源。</p>
+    </div>
+   </div>
+  </article>
+
+  <div class="cs">
+   <article>
+    <span class="md">案例 7.1 · N06 N07</span>
+    <h3>SSH 远程管理 Linux</h3>
+    <p>从 Mac 终端连上远程服务器，看日志、维护 Redis 和 MySQL。链路是：IP 网络 → TCP 22 端口 → SSH 传输层（加密、验证服务器） → 用户认证 → 连接协议里复用多个通道（Shell、SFTP、端口转发）。</p>
+    <div class="ideas"><span>认证过的安全通道</span><span>一条连接复用多个通道</span></div>
+    <dl><dt>可迁移经验</dt><dd>用 SSH 隧道访问不该暴露到公网的内部服务；用密钥认证、校验主机密钥、只给最小权限。</dd><dt class="lim">局限</dt><dd>SSH 不是网络层 VPN，也替代不了服务自己的认证和权限控制。</dd></dl>
+    <div class="go"><a href="#d-ssh">SSH 与端口转发</a><a href="#d-sniff">窃听者看到什么</a></div>
+   </article>
+   <article>
+    <span class="md">案例 7.2 · N06 N07</span>
+    <h3>FTP、SFTP 与 Telnet 的差异</h3>
+    <p>FTP 明文、控制和数据分两条连接；SFTP 是 SSH 里的文件传输子系统，不是「加密版 FTP」；FTPS 是给 FTP 套上 TLS；Telnet 连密码都是明文。</p>
+    <div class="ideas"><span>名字相似 ≠ 机制相同</span></div>
+    <dl><dt>可迁移经验</dt><dd>选协议先看它跑在什么之上、默认是否加密、连接结构是什么，而不是看名字。</dd><dt class="lim">局限</dt><dd>Telnet 不适合在不可信网络上做任何敏感操作，现在多用来临时测端口。</dd></dl>
+    <div class="go"><a href="#d-sniff">明文 vs 密文</a></div>
+   </article>
+   <article>
+    <span class="md">案例 7.3 · 全部模块</span>
+    <h3>访问一个 HTTPS 网站</h3>
+    <p>输入域名 → DNS 得到 IP → 选源地址、路由和下一跳 → TCP 或 QUIC 建连 → TLS 协商 → HTTP 请求与响应 → 可能经过 CDN、反向代理、负载均衡 → 后端处理并返回。</p>
+    <div class="ideas"><span>多层协议组合完成一个简单动作</span></div>
+    <dl><dt class="lim">局限</dt><dd>不是每次都走全套：DNS 会缓存，连接会复用，浏览器可能用 HTTP/3，CDN 和代理也会改变路径。</dd></dl>
+    <div class="go"><a href="#d-web">瀑布图</a><a href="#d-dns">DNS</a><a href="#d-tls">TLS</a><a href="#d-proxy">CDN</a></div>
+   </article>
+   <article>
+    <span class="md">案例 7.4 · N05 N06</span>
+    <h3>数据库与消息系统的客户端通信</h3>
+    <p>Redis 用 RESP，MySQL 有自己的客户端 / 服务端协议，Kafka 用基于 TCP 的二进制请求响应协议，Dubbo 依配置用不同的 RPC 协议。TCP 只提供通用传输，消息结构由各自协议定义。</p>
+    <div class="ideas"><span>传输与语义分离</span></div>
+    <dl><dt>可迁移经验</dt><dd>设计 RPC 框架要同时考虑传输、消息编码、调用关联、超时、重试、认证、版本兼容和连接复用。</dd></dl>
+    <div class="go"><a href="#d-resp">RESP 编码</a><a href="#d-stream">粘包与分帧</a></div>
+   </article>
+   <article>
+    <span class="md">案例 7.5 · N04</span>
+    <h3>BGP 与全球互联网互联</h3>
+    <p>运营商、云厂商、大企业各管各的网络（自治系统），靠 BGP 互相宣告「哪些地址经过我可达」，再按各自的商业策略选路，拼成全球互联网。</p>
+    <div class="ideas"><span>没有中央路由器</span><span>协议 + 策略</span></div>
+    <dl><dt class="lim">局限</dt><dd>BGP 说可达，不代表端到端一定通；它天生也不验证宣告是不是真的，所以会有路由泄漏和前缀劫持。</dd></dl>
+    <div class="go"><a href="#d-bgp">BGP 劫持演示</a><a href="#d-lpm">最长前缀匹配</a></div>
+   </article>
+   <article>
+    <span class="md">案例 7.6 · N09</span>
+    <h3>Linux 如何处理高并发网络通信</h3>
+    <p>网卡接收 → DMA 与接收队列 → 中断与 NAPI → 内核协议栈 → Socket 接收缓冲区 → epoll → JVM → Java 线程或事件循环。发送方向大致相反。</p>
+    <div class="ideas"><span>硬件、内核、运行时、应用协同</span></div>
+    <dl><dt>可迁移经验</dt><dd>高并发问题不能只调 TCP 参数，还要看网卡队列、CPU、内核、线程模型、内存和应用处理能力。</dd></dl>
+    <div class="go"><a href="#d-rx">收包路径</a><a href="#d-bio">BIO 与 epoll</a></div>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="road">
+ <div class="wrap">
+  <h2>怎么学：四个阶段，十个必答题</h2>
+  <p class="lead" style="margin-top:14px">先建立模型，再理解机制，随后研究应用协议，最后进入系统实现。不要平均分配时间：前两个阶段是地基。</p>
+  <div class="stages">
+   <div class="sg"><span class="pill on">阶段一</span><h3>建立整体认知</h3><p>N01 · N02 · N03</p><ul><li>OSI 与 TCP/IP 的区别，为什么要分层</li><li>协议、服务和接口</li><li>封装与解封装</li><li>MAC、IP、端口的区别；交换机和路由器的区别</li></ul><p class="out"><b>实践</b>画出一台 Mac 访问局域网 Linux 服务器的通信结构，能讲清数据怎样从应用进入协议栈，经过局域网和网关到达目标主机。</p></div>
+   <div class="sg"><span class="pill on">阶段二</span><h3>掌握互联网核心机制</h3><p>N04 · N05</p><ul><li>IP 为什么尽力而为</li><li>三次握手、丢包识别、滑动窗口</li><li>流量控制和拥塞控制的区别</li><li>UDP、QUIC 为什么存在</li></ul><p class="out"><b>实践</b>用 nc 建 TCP 通信，写 Java Echo Server，用 Wireshark 看握手、挥手、重传和 TIME_WAIT。</p></div>
+   <div class="sg"><span class="pill on">阶段三</span><h3>理解真实协议</h3><p>N06 · N07</p><ul><li>DNS → HTTP → TLS → SSH</li><li>FTP / SFTP、WebSocket</li><li>MySQL 协议、Redis RESP、Kafka 协议</li></ul><p class="out"><b>完成标准</b>不只会用工具，还能说清客户端和服务端实际交换了什么数据。</p></div>
+   <div class="sg"><span class="pill on">阶段四</span><h3>理解生产系统</h3><p>N08 · N09，并与 N05–N07 交叉</p><ul><li>Linux 协议栈、Socket 与 Java NIO</li><li>连接池、长短连接、超时与重试</li><li>代理、负载均衡、NAT、VPN</li><li>网卡多队列与故障定位</li></ul><p class="out"><b>完成标准</b>能把协议行为、操作系统实现、应用运行时和性能指标联系起来分析。</p></div>
+  </div>
+
+  <div class="demo">
+   <div class="dh"><h3>最值得优先掌握的十个问题</h3><div class="tags"><span class="tag">12.5</span></div></div>
+   <p class="how">答得上来就勾掉。勾选只保存在你这台设备的浏览器里。</p>
+   <ol class="q10" id="q10"></ol>
+   <p class="small" id="q10-n" aria-live="polite"></p>
+  </div>
+
+  <div class="pillars">
+   <div class="pl3"><h3>主线 A：计算机网络如何工作？</h3><ol><li>物理层、链路层、IP、TCP、UDP、QUIC</li><li>分组交换、封装、寻址、路由</li><li>可靠传输、流量控制、拥塞控制</li></ol><p>最终能力：能从底层解释网络通信。</p></div>
+   <div class="pl3"><h3>主线 B：计算机之间如何建立各种连接？</h3><ol><li>SSH、SFTP、FTP、Telnet</li><li>HTTP、DNS、TLS、WebSocket</li><li>数据库协议、RPC、消息协议</li><li>VPN、代理、隧道、负载均衡</li></ol><p>最终能力：知道每种连接技术解决什么问题、底层怎么运行。</p></div>
+   <div class="pl3"><h3>主线 C：操作系统和服务器如何处理网络？</h3><ol><li>Linux 网络栈、Socket、Java NIO</li><li>网卡、DMA、中断、内核缓冲</li><li>连接池、事件驱动、性能诊断</li></ol><p>最终能力：能理解和设计真实的网络通信系统。</p></div>
+  </div>
+
+  <div class="demo">
+   <div class="dh"><h3>资料：教材建立整体，RFC 保证准确，抓包和编程建立直觉</h3><div class="tags"><span class="tag">8.1 经典书籍</span><span class="tag">8.3 RFC</span><span class="tag">8.5 课程</span></div></div>
+   <ol class="reads">
+    <li><i>Computer Networking: A Top-Down Approach</i><span>Kurose、Ross 著。先建立完整地图：从应用需求逐层往下。</span></li>
+    <li><i>Computer Networks: A Systems Approach</i><span>Peterson、Davie 著。深入系统设计和架构思想，<a href="https://book.systemsapproach.org/">有在线版</a>。</span></li>
+    <li><i>TCP/IP Illustrated, Vol. 1</i><span>Stevens、Fall 著。对照真实报文理解协议交互。</span></li>
+    <li><i>UNIX Network Programming, Vol. 1</i><span>Stevens 等著。把协议知识落到 Socket API 和系统调用。</span></li>
+    <li><i>Stanford CS144</i><span>动手实现 TCP 收发端和 IP 路由器，<a href="https://cs144.github.io/">课程主页</a>；优先做实验，而不是只读讲义。</span></li>
+   </ol>
+   <div class="rfcs">
+    <a href="https://www.rfc-editor.org/rfc/rfc791"><b>RFC 791</b>IPv4</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc8200"><b>RFC 8200</b>IPv6</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc4271"><b>RFC 4271</b>BGP-4</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc9293"><b>RFC 9293</b>TCP</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc9000"><b>RFC 9000</b>QUIC</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc1034"><b>RFC 1034 / 1035</b>DNS</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc9110"><b>RFC 9110</b>HTTP 语义</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc9114"><b>RFC 9114</b>HTTP/3</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc8446"><b>RFC 8446</b>TLS 1.3</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc4251"><b>RFC 4251</b>SSH 架构</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc959"><b>RFC 959</b>FTP</a>
+    <a href="https://www.rfc-editor.org/rfc/rfc1958"><b>RFC 1958</b>互联网架构原则</a>
+   </div>
+   <p class="small">RFC 会被更新、取代或勘误。正式研究某个协议时，先在 RFC Editor 页面看 Updated by、Obsoletes 和 Errata。</p>
+  </div>
+ </div>
+</section>
+
+
+<section class="band pale" id="glossary">
+ <div class="wrap">
+  <h2>术语速查：每个词都配一句大白话</h2>
+  <p class="lead" style="margin-top:14px">正文里带虚线下划线的词都收在这里。可以搜中文、英文缩写，或比方里的关键词。</p>
+  <div class="gctl">
+   <input type="search" id="g-q" placeholder="搜索，例如 TTL、握手、窗口" aria-label="搜索术语" autocomplete="off">
+   <div class="seg" id="g-mod" role="group" aria-label="按模块筛选">
+    <button class="b" data-m="" aria-pressed="true">全部</button>
+    <button class="b" data-m="N01" aria-pressed="false">N01</button>
+    <button class="b" data-m="N02" aria-pressed="false">N02</button>
+    <button class="b" data-m="N03" aria-pressed="false">N03</button>
+    <button class="b" data-m="N04" aria-pressed="false">N04</button>
+    <button class="b" data-m="N05" aria-pressed="false">N05</button>
+    <button class="b" data-m="N06" aria-pressed="false">N06</button>
+    <button class="b" data-m="N07" aria-pressed="false">N07</button>
+    <button class="b" data-m="N08" aria-pressed="false">N08</button>
+    <button class="b" data-m="N09" aria-pressed="false">N09</button>
+   </div>
+  </div>
+  <p class="small" id="g-n" aria-live="polite"></p>
+  <div id="g-list"></div>
+ </div>
+</section>
+
+</main>
+
+<footer class="band small">
+ <div class="wrap">内容依据知识库笔记 network/internet.md 整理。演示里的地址、端口、延迟、带宽和报文均为教学示例（IP 使用文档专用网段），真实数值因网络和系统而异。</div>
+</footer>
+
+<div id="pop" role="tooltip" hidden></div>
+
+<script src="js/core.js"></script>
+<script src="js/terms.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/n01.js"></script>
+<script src="js/n02.js"></script>
+<script src="js/n03.js"></script>
+<script src="js/n04.js"></script>
+<script src="js/n05.js"></script>
+<script src="js/n06.js"></script>
+<script src="js/n07.js"></script>
+<script src="js/n08.js"></script>
+<script src="js/n09.js"></script>
+<script src="js/cases.js"></script>
+<script src="js/glossary.js"></script>
+</body>
+</html>

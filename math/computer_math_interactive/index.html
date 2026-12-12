@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>计算机数学互动讲解</title>
+<meta name="claude:search" content="面向只学过高中数学的读者的计算机数学互动讲解页，覆盖逻辑与集合、离散数学、算法复杂度、线性代数、微积分、概率统计、信息论、优化与数值计算八个模块。每节都有可以拖动和点击的演示，例如真值表、哈希表、二分查找、B+ 树、最短路径、向量相似度、矩阵变换、高尔顿钉板、贝叶斯、A/B 实验、排队论、哈夫曼编码、汉明码、梯度下降和浮点误差。白底黑字、红色强调的报刊式排版，类似可交互的数学教科书。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>计算机里的数学，从高中数学出发</h1>
+   <p class="lead">《计算机领域主要数学知识》把计算机用到的数学分成 A–H 八个模块。这一页把每个模块讲给只学过高中数学的你：先动手玩演示，再读「这说明」。</p>
+   <p>好消息是，入口你已经有了：集合、函数、数列、对数、向量、导数、概率，高中都学过。计算机数学就是沿着这些概念继续往前走，再加上图、树、复杂度、信息量这几样新工具。</p>
+   <p class="small">右图是八个模块和它们的先后依赖，箭头从「先学」指向「后学」。点一个模块就能跳过去。</p>
+  </div>
+  <figure class="mapbox">
+   <svg id="map" role="img" aria-label="八个数学模块及其依赖关系图"></svg>
+   <figcaption id="map-cap" class="cap">把鼠标移到某个模块上（手机上轻点），看看它回答什么问题、接上高中哪部分。</figcaption>
+  </figure>
+ </div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a href="#thread">主线</a>
+ <a href="#mod-a"><b>A</b>逻辑</a>
+ <a href="#mod-b"><b>B</b>离散</a>
+ <a href="#mod-c"><b>C</b>算法</a>
+ <a href="#mod-d"><b>D</b>线代</a>
+ <a href="#mod-e"><b>E</b>微积分</a>
+ <a href="#mod-f"><b>F</b>概率</a>
+ <a href="#mod-g"><b>G</b>信息论</a>
+ <a href="#mod-h"><b>H</b>优化</a>
+ <a href="#road">路线</a>
+</div></nav>
+
+<main>
+
+<!-- ============ 主线 ============ -->
+<section class="band pale" id="thread">
+ <div class="wrap">
+  <h2>一条主线：现实问题 → 数学 → 程序</h2>
+  <p class="lead" style="margin-top:14px">不管用到哪个模块，套路都一样：先把现实问题里的对象和关系抽象出来，写成数学，再选结构、找算法求解，然后分析代价和误差，最后写成程序去验证。选一个例子，看它怎么走完全程。</p>
+  <div class="seg" id="th-seg" role="group" aria-label="选择例子">
+   <button class="b" data-i="0" aria-pressed="true">好友推荐</button>
+   <button class="b" data-i="1" aria-pressed="false">地图导航</button>
+   <button class="b" data-i="2" aria-pressed="false">服务器扛得住吗</button>
+  </div>
+  <div class="steps" id="th-steps"></div>
+ </div>
+</section>
+
+<!-- ============ A ============ -->
+<section class="band" id="mod-a">
+ <div class="wrap">
+  <div class="mh"><span class="ml">A</span><div><h2>数学语言与逻辑</h2><p class="q">如何把话说得毫无歧义，并判断推理是否成立？</p></div></div>
+  <div class="intro">
+   <p class="lead">程序里的每个 if、每条权限规则、每次数据库查询的筛选条件，本质上都是逻辑表达式和集合运算。计算机没有「差不多」：条件里把「且」写成「或」，结果就完全不同。这个模块练的是把话说准，再用证明确认它对所有情况都成立。</p>
+   <p class="hs"><b>高中衔接</b>集合及其运算；常用逻辑用语（充分必要条件、全称量词与存在量词、四种命题）；数学归纳法。</p>
+  </div>
+
+  <article class="demo" id="d-truth">
+   <div class="dh"><h3>真值表实验室</h3><div class="tags"><span class="tag">命题逻辑 · 四种命题</span></div></div>
+   <p class="how">点 p、q 切换真假，或者直接点表格里的一行。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="props">
+      <button class="sw" id="t-p" aria-pressed="true"><span class="sv">p</span>下雨了<em>真</em></button>
+      <button class="sw" id="t-q" aria-pressed="false"><span class="sv">q</span>带了伞<em>假</em></button>
+     </div>
+     <div class="scroll"><table id="t-tab"></table></div>
+    </div>
+    <div class="side">
+     <div class="tvs" id="t-res"></div>
+     <p class="note"><b>这说明</b>「若 p 则 q」只有在「下雨了却没带伞」时为假：它像一个承诺，只有被违背才算假；没下雨时带不带伞都不算违约。再对比表中「p → q」和「¬q → ¬p」两列，每一行都相同：原命题与逆否命题等价，这正是「逆否证明」的依据；而逆命题「q → p」那一列不同。程序里 p → q 写作 <code>!p || q</code>。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-venn">
+   <div class="dh"><h3>集合与韦恩图：好友、黑名单和动态可见范围</h3><div class="tags"><span class="tag">集合运算 · 容斥原理</span></div></div>
+   <p class="how">选一种运算，看阴影和结果；点任意一个名字，可以把这个人换到另一个区域。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="v-svg" aria-label="韦恩图"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="v-ops" role="group" aria-label="集合运算">
+      <button class="b" data-op="u" aria-pressed="false">F ∪ B</button>
+      <button class="b" data-op="i" aria-pressed="false">F ∩ B</button>
+      <button class="b" data-op="d" aria-pressed="true">F − B</button>
+      <button class="b" data-op="e" aria-pressed="false">B − F</button>
+      <button class="b" data-op="c" aria-pressed="false">∁F</button>
+     </div>
+     <div class="ro">
+      <div class="k hot"><b id="v-count">0</b><span id="v-what">结果</span></div>
+      <div class="k"><b id="v-ie" style="font-size:18px"></b><span>容斥原理</span></div>
+     </div>
+     <p class="calc" id="v-out"></p>
+     <pre class="codebox" id="v-code"></pre>
+     <p class="note"><b>这说明</b>「能看到我动态的人 = 好友 − 黑名单」这类业务规则，写成集合运算就不会有歧义。Java 集合的 <code>addAll</code>、<code>retainAll</code>、<code>removeAll</code> 分别就是并、交、差。|F ∪ B| = |F| + |B| − |F ∩ B| 是容斥原理：两个集合重叠的部分被数了两次，要减掉一次。</p>
+     <p class="small">人名为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-ind">
+   <div class="dh"><h3>数学归纳法：推倒一排多米诺</h3><div class="tags"><span class="tag">数学证明 · 循环不变量</span></div></div>
+   <p class="how">设定两个条件，再点「推倒」。右边的正方形用同样的思路证明一个求和公式。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="i-svg" aria-label="多米诺骨牌"></svg></div>
+     <div class="row" style="padding:0 14px 14px">
+      <button class="b" id="i-base" aria-pressed="true">基础情形：推第 1 块</button>
+      <select id="i-step" aria-label="归纳步" style="width:auto;flex:1 1 200px">
+       <option value="0">归纳步：每块都能推倒下一块</option>
+       <option value="5">归纳步在 k = 5 处失效</option>
+       <option value="9">归纳步在 k = 9 处失效</option>
+      </select>
+      <button class="b p" id="i-go">推倒！</button>
+      <button class="b" id="i-reset">扶起来</button>
+     </div>
+     <p class="msg" id="i-msg" style="padding:0 14px 14px">两个条件都满足时，会发生什么？</p>
+    </div>
+    <div class="side">
+     <div class="fig" style="max-width:260px"><svg id="i-sq" aria-label="奇数和等于平方数"></svg></div>
+     <div class="ctl"><label for="i-n">层数 n</label><input type="range" id="i-n" min="1" max="8" value="4"><output for="i-n">4</output></div>
+     <p class="calc" id="i-sum"></p>
+     <p class="note"><b>这说明</b>归纳法有两步：基础情形（第 1 块会倒）和归纳步（只要第 k 块倒了，第 k+1 块一定倒）。两步都成立，无穷多块都会倒；缺一步，证明就不成立。右图：1 + 3 + … + (2n−1) = n²，因为 n² 的正方形再套一层 2n+1 个格子的 L 形，正好变成 (n+1)²。递归函数和循环的正确性也靠这个思路证明，「循环不变量」就是每一轮都保持成立的那块多米诺。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ B ============ -->
+<section class="band pale" id="mod-b">
+ <div class="wrap">
+  <div class="mh"><span class="ml">B</span><div><h2>离散数学与组合结构</h2><p class="q">如何描述计算机里「一个一个」的对象，以及它们之间的连接？</p></div></div>
+  <div class="intro">
+   <p class="lead">计算机里的东西都是离散的：比特、用户、网页、路由器，都能一个一个数清楚。离散数学研究它们怎么连接（图和树）、一共有多少种可能（组合计数）、整数之间有什么规律（数论）。数据结构、网络和密码学都建立在这里。</p>
+   <p class="hs"><b>高中衔接</b>计数原理与排列组合、二项式定理、进位制、辗转相除法与更相减损术（算法初步）。</p>
+  </div>
+
+  <article class="demo" id="d-bits">
+   <div class="dh"><h3>二进制：八个开关</h3><div class="tags"><span class="tag">布尔代数 · 乘法原理</span></div></div>
+   <p class="how">点开关切换 0 和 1，或者用「+1」看二进制怎么进位。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="bits" id="bit-row"></div>
+     <div class="row" style="margin-top:12px"><button class="b" id="bit-inc">+1</button><button class="b" id="bit-clr">清零</button></div>
+    </div>
+    <div class="side">
+     <div class="ro"><div class="k hot"><b id="bit-dec">0</b><span>十进制</span></div><div class="k"><b>2⁸ = 256</b><span>8 个开关的组合总数</span></div></div>
+     <p class="calc mono" id="bit-expr"></p>
+     <p class="note"><b>这说明</b>每个开关只有两种状态，所以电路天然适合二进制，每一位就是一个布尔变量。8 个开关各有 2 种选择，由乘法原理一共 2⁸ = 256 种组合，这就是 1 字节能表示 0～255 的原因。换个角度：让第 i 位表示「第 i 个元素在不在子集里」，每种开关组合就对应一个子集，所以 n 个元素的集合有 2ⁿ 个子集（幂集）。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-graph">
+   <div class="dh"><h3>图：好友网络与握手定理</h3><div class="tags"><span class="tag">图论 · 度数 · 连通性</span></div></div>
+   <p class="how">依次点两个人，在他们之间加一条线（再点一次就删掉）。选中的人会用红圈标出他能通过好友链联系到的所有人；圆圈里的数字是度数。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="g-svg" aria-label="好友关系图"></svg></div>
+     <div class="row" style="padding:0 14px 14px"><button class="b" id="g-rand">随机连线</button><button class="b" id="g-clear">清空</button></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="g-e">0</b><span>边数 E</span></div>
+      <div class="k hot"><b id="g-sum">0</b><span>度数之和</span></div>
+      <div class="k"><b id="g-odd">0</b><span>奇数度的人数</span></div>
+      <div class="k"><b id="g-comp">0</b><span>连通分量（圈子）数</span></div>
+     </div>
+     <p class="calc" id="g-calc"></p>
+     <p class="msg" id="g-msg"></p>
+     <p class="note"><b>这说明</b>每条边连接两个人，给两端各贡献 1 个度数，所以度数之和永远是边数的 2 倍（握手定理），奇数度的人也必然有偶数个。社交网络、网页链接、微服务调用、编译依赖，在计算机里都被抽象成图；「能不能联系到」就是连通性，用广度优先搜索（BFS）求出。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-hash">
+   <div class="dh"><h3>哈希表：为什么查找几乎一步到位</h3><div class="tags"><span class="tag case">案例 7.1 HashMap</span><span class="tag">模运算 · 鸽巢原理</span></div></div>
+   <p class="how">输入一个键放入或查找，也可以随机放入几个；调整桶的数量，或者换成一个糟糕的哈希函数。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="ip"><input type="text" id="h-key" value="watermelon" aria-label="键" maxlength="24"><button class="b p" id="h-add">放入</button><button class="b" id="h-find">查找</button></div>
+     <p class="calc mono" id="h-calc" style="margin:10px 0"></p>
+     <div class="bks" id="h-buckets"></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="h-m">桶数 m</label><input type="range" id="h-m" min="4" max="16" value="8"><output for="h-m">8</output></div>
+     <div class="row"><button class="b" id="h-rand">随机放入 5 个</button><button class="b" id="h-bad" aria-pressed="false">糟糕的哈希：按长度</button><button class="b" id="h-clear">清空</button></div>
+     <div class="ro">
+      <div class="k"><b id="h-n">0</b><span>键数 n</span></div>
+      <div class="k"><b id="h-a">0</b><span>负载因子 n/m</span></div>
+      <div class="k hot"><b id="h-max">0</b><span>最长的链</span></div>
+     </div>
+     <p class="msg" id="h-msg"></p>
+     <p class="note"><b>这说明</b>哈希函数把任意键变成一个整数，再用模运算（求余数）映射到 m 个桶之一；查找时只翻一个桶，平均比较一两次，与总数据量无关。但键比桶多时，鸽巢原理保证一定有桶装了不止一个键（冲突）；即使键比桶少，冲突也很常见（生日悖论）。所以 Java 的 HashMap 在负载因子超过 0.75 时扩容。换成「按长度哈希」这种糟糕的函数，键挤进少数几个桶，查找就退化成逐个比较。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-bloom">
+   <div class="dh"><h3>布隆过滤器：用一点内存说「一定没有」</h3><div class="tags"><span class="tag case">案例 7.3 Bloom Filter</span><span class="tag">哈希 · 概率</span></div></div>
+   <p class="how">加入或查询一个用户名。每个词经过 k 个哈希函数，落到位数组的 k 个格子上（红框）。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="ip"><input type="text" id="bl-key" value="frank" aria-label="用户名" maxlength="24"><button class="b" id="bl-add">加入</button><button class="b p" id="bl-q">查询</button></div>
+     <p class="msg" id="bl-msg" style="margin:10px 0"></p>
+     <div class="bls" id="bl-bits"></div>
+     <p class="small" style="margin:10px 0 0">已加入：<span id="bl-set"></span></p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="bl-m">格子数 m</label><input type="range" id="bl-m" min="16" max="64" step="4" value="32"><output for="bl-m">32</output></div>
+     <div class="ctl"><label for="bl-k">哈希个数 k</label><input type="range" id="bl-k" min="1" max="6" value="3"><output for="bl-k">3</output></div>
+     <div class="row"><button class="b" id="bl-fp">帮我找一个假阳性</button></div>
+     <div class="ro">
+      <div class="k"><b id="bl-n">0</b><span>已加入 n</span></div>
+      <div class="k"><b id="bl-fill">0</b><span>为 1 的格子</span></div>
+      <div class="k hot"><b id="bl-th">0</b><span>理论误判率</span></div>
+      <div class="k"><b id="bl-emp">0</b><span>实测误判率（2000 次）</span></div>
+     </div>
+     <p class="note"><b>这说明</b>查询时只要有一个格子是 0，这个词就一定没加入过；全是 1 只能说「可能存在」，因为这些 1 可能是别的词凑出来的（假阳性）。概率论算出误判率约为 (1 − e<sup>−kn/m</sup>)<sup>k</sup>：格子越多越准，加入的词越多越不准。数据库和缓存常把它放在查询前面，先挡掉大量「一定不存在」的请求。标准布隆过滤器不支持删除。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-gcd">
+   <div class="dh"><h3>辗转相除法：用正方形铺满长方形</h3><div class="tags"><span class="tag">数论 · 最大公约数 · 模运算</span></div></div>
+   <p class="how">输入两个 1～500 的正整数。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="gc-svg" aria-label="正方形铺满长方形"></svg></div></div>
+    <div class="side">
+     <div class="row"><label for="gc-a">a</label><input type="number" id="gc-a" value="48" min="1" max="500" style="width:7em"><label for="gc-b">b</label><input type="number" id="gc-b" value="18" min="1" max="500" style="width:7em"></div>
+     <ol class="steplist" id="gc-steps"></ol>
+     <p class="note"><b>这说明</b>a 和 b 的最大公约数，就是能把 a × b 长方形无缝铺满的最大正方形的边长。每一步用 a = q·b + r 换成更小的一对数 (b, r)，其中 r = a mod b 就是余数。数字缩小得很快，几百位的大整数也只要几千步以内，所以 RSA 等密码算法可以放心使用它。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ C ============ -->
+<section class="band" id="mod-c">
+ <div class="wrap">
+  <div class="mh"><span class="ml">C</span><div><h2>算法分析与计算复杂性</h2><p class="q">怎么算？数据量变大时，要多花多少时间？</p></div></div>
+  <div class="intro">
+   <p class="lead">同一个问题，不同的算法可能一个用 0.001 秒，另一个用一万年。算法分析不问「在我电脑上跑几秒」，而问「数据量翻倍时，耗时怎么变」。这是函数增长快慢的问题，用大 O 记号描述：只看 n 很大时起主导作用的那一项。</p>
+   <p class="hs"><b>高中衔接</b>等差与等比数列、指数函数与对数函数（换底公式）、算法初步的程序框图。</p>
+  </div>
+
+  <article class="demo" id="d-grow">
+   <div class="dh"><h3>增长速度赛跑</h3><div class="tags"><span class="tag">大 O 记号 · 渐近分析</span></div></div>
+   <p class="how">拖动滑块改变数据量 n。假设电脑每秒做 10 亿次基本操作，看各种复杂度要算多久。</p>
+   <div class="ctl" style="max-width:560px"><label for="gr-n">数据量 n</label><input type="range" id="gr-n" min="0" max="13" value="5"><output for="gr-n">30</output></div>
+   <div id="gr-rows"></div>
+   <div class="scale"><i></i><div id="gr-scale"></div></div>
+   <p class="note" style="max-width:52em;margin-top:8px"><b>这说明</b>n 小的时候谁都快；n 一大，差距就是天壤之别。O(log n) 几乎不随 n 增长，O(2ⁿ) 和 O(n!) 在 n 只有几十时就超过人能等待的时间。所以程序员关心复杂度：优化常数只能快几倍，换一个复杂度更低的算法可能快几百万倍。条形长度按对数刻度画（每一格是 10 倍）。</p>
+  </article>
+
+  <article class="demo" id="d-bs">
+   <div class="dh"><h3>猜数字：二分查找</h3><div class="tags"><span class="tag">对数 · 分治</span></div></div>
+   <p class="how">我想好了一个数。你来猜，我会说「大了」或「小了」；也可以看二分查找怎么猜。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="ip" style="grid-template-columns:minmax(0,1fr) auto auto"><input type="number" id="bs-in" aria-label="你的猜测" placeholder="输入一个数"><button class="b p" id="bs-go">猜</button><button class="b" id="bs-auto">让二分查找来猜</button></div>
+     <div class="fig" style="margin:14px 0 6px"><svg id="bs-bar" aria-label="剩余范围"></svg></div>
+     <p class="msg" id="bs-msg"></p>
+     <div class="hist2" id="bs-log"></div>
+    </div>
+    <div class="side">
+     <div class="row"><label for="bs-N">范围 1 到</label><select id="bs-N" style="width:auto"><option value="100">100</option><option value="1000" selected>1000</option><option value="1000000">100 万</option></select><button class="b" id="bs-new">换一个数</button></div>
+     <div class="ro">
+      <div class="k"><b id="bs-cnt">0</b><span>已经猜了</span></div>
+      <div class="k"><b id="bs-left">0</b><span>还剩几种可能</span></div>
+      <div class="k hot"><b id="bs-max">0</b><span>二分查找最多要猜</span></div>
+     </div>
+     <p class="note"><b>这说明</b>每次猜中间，就能排除一半的可能。猜 k 次后最多剩 N ÷ 2<sup>k</sup> 个数，所以最多只要 ⌈log₂(N+1)⌉ 次：1000 个数 10 次，100 万个数 20 次，10 亿个数也只要 30 次。这就是在有序数组和数据库索引里查找快的原因。前提是数据有序。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-btree">
+   <div class="dh"><h3>B+ 树：十亿条数据为什么只查三四层</h3><div class="tags"><span class="tag case">案例 7.2 B+ 树</span><span class="tag">树 · 对数 · 换底公式</span></div></div>
+   <p class="how">调整数据量 N 和每个节点的分支数 b。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="bt-svg" aria-label="树的层数"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="bt-N">数据量 N</label><input type="range" id="bt-N" min="3" max="10" value="9"><output for="bt-N">10 亿</output></div>
+     <div class="seg" id="bt-b" role="group" aria-label="分支数"><button class="b" data-b="2" aria-pressed="false">b = 2</button><button class="b" data-b="16" aria-pressed="false">16</button><button class="b" data-b="100" aria-pressed="false">100</button><button class="b" data-b="1000" aria-pressed="true">1000</button></div>
+     <div class="ro">
+      <div class="k hot"><b id="bt-h">0</b><span>树高 = 读盘次数</span></div>
+      <div class="k"><b id="bt-h2">0</b><span>换成二叉树要读</span></div>
+      <div class="k"><b id="bt-ms">0</b><span>B+ 树查一次的读盘时间（机械硬盘每次约 10 毫秒）</span></div>
+     </div>
+     <p class="calc" id="bt-f"></p>
+     <p class="note"><b>这说明</b>每个节点有 b 个分支时，h 层的树能容纳约 b<sup>h</sup> 条记录，所以树高 h = ⌈log<sub>b</sub> N⌉ = ⌈lg N ÷ lg b⌉，就是高中的换底公式。数据库每往下走一层就要读一次磁盘，二叉树分支太少、树太高；B+ 树让一个节点占满一整页磁盘（可放数百到上千个分支），树就变得又矮又胖，叶子节点还串成链表，方便范围查询。图中每层只画出前几个节点。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-dij">
+   <div class="dh"><h3>最短路径：数据包怎么走</h3><div class="tags"><span class="tag case">案例 7.4 网络路由</span><span class="tag">图算法 · Dijkstra · 贪心</span></div></div>
+   <p class="how">选一个起点，一步步执行 Dijkstra 算法；全部确定后，点任意城市查看到它的最短路线。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="dj-svg" aria-label="城市网络"></svg></div>
+     <div class="row" style="padding:0 14px 14px">
+      <label for="dj-src">起点</label><select id="dj-src" style="width:auto"></select>
+      <button class="b p" id="dj-step">下一步</button><button class="b" id="dj-auto">自动执行</button><button class="b" id="dj-reset">重来</button>
+     </div>
+    </div>
+    <div class="side">
+     <p class="msg" id="dj-log"></p>
+     <div class="scroll"><table id="dj-tab"></table></div>
+     <p class="note"><b>这说明</b>Dijkstra 算法每一步都确定一个「离起点最近、尚未确定」的点：因为延迟不会是负数，绕道别处只会更远，所以它的距离不会再变短；再用它去更新邻居。链路状态路由协议（如 OSPF）和地图导航都基于这类最短路算法。真实网络还要考虑故障、拥塞和策略，路径需要不断重算。</p>
+     <p class="small">城市之间的延迟数字为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-np">
+   <div class="dh"><h3>验证容易，求解难：P 与 NP</h3><div class="tags"><span class="tag">计算复杂性 · 子集和问题</span></div></div>
+   <p class="how">从下面的数里挑出几个，让它们的和恰好等于 100。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="nums" id="np-nums"></div>
+     <p class="msg" id="np-msg" style="margin-top:14px"></p>
+     <div class="row"><button class="b" id="np-brute">让电脑暴力枚举</button><button class="b" id="np-clr">清空选择</button></div>
+     <p class="calc" id="np-res" style="margin-top:10px"></p>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="np-n">数字个数 n</label><input type="range" id="np-n" min="10" max="100" step="10" value="40"><output for="np-n">40</output></div>
+     <div class="ro">
+      <div class="k"><b id="np-c">0</b><span>要检查的子集数 2ⁿ</span></div>
+      <div class="k hot"><b id="np-t">0</b><span>每秒检查 10 亿个也要</span></div>
+     </div>
+     <p class="note"><b>这说明</b>检查一个答案对不对很快（加一加就行），但找答案可能只能一个个试：n 个数有 2ⁿ 个子集。能在多项式时间内求解的问题叫 P 类，能在多项式时间内验证答案的叫 NP 类。P 是否等于 NP 至今无人能证明，是七个「千禧年大奖难题」之一。现代密码学恰恰依赖于「有些问题求解很难」。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ D ============ -->
+<section class="band pale" id="mod-d">
+ <div class="wrap">
+  <div class="mh"><span class="ml">D</span><div><h2>线性代数与几何</h2><p class="q">如何表示、变换和比较多维数据？</p></div></div>
+  <div class="intro">
+   <p class="lead">一个用户、一首歌、一张图片，都可以写成一串数字，也就是向量。高中的向量只有 2、3 维，AI 里的向量常有成百上千维，但长度、夹角、数量积的公式一模一样。矩阵则是「对向量做变换」的机器：旋转、缩放、投影，神经网络的每一层也是一次矩阵乘法。</p>
+   <p class="hs"><b>高中衔接</b>平面向量与空间向量：坐标表示、数量积 a·b = |a||b|cos θ、夹角与投影。</p>
+  </div>
+
+  <article class="demo" id="d-vec">
+   <div class="dh"><h3>向量相似度：给你推荐一部电影</h3><div class="tags"><span class="tag case">案例 7.7 向量检索</span><span class="tag">数量积 · 余弦相似度 · 距离</span></div></div>
+   <p class="how">拖动红色箭头（你的口味），或在图上点一下。切换两种「相似」的算法，看推荐结果有什么不同。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="vc-svg" aria-label="口味向量图"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="vc-mode" role="group" aria-label="相似度算法"><button class="b" data-m="cos" aria-pressed="true">余弦相似度</button><button class="b" data-m="dist" aria-pressed="false">欧氏距离</button></div>
+     <div class="cmpb" id="vc-rank"></div>
+     <p class="calc" id="vc-calc"></p>
+     <p class="note"><b>这说明</b>余弦相似度 cos θ = a·b ÷ (|a||b|) 只看方向（口味的比例），不看长短（喜欢的强烈程度）；欧氏距离两者都看。把箭头指向右上 45° 试试：《家常小事》和《特工与玫瑰》方向相同，余弦认为它们一样像，距离却差很多。搜索引擎、推荐系统、大模型的知识检索都在几百维空间里做这件事，只是数据量太大，要用近似最近邻算法才算得过来。</p>
+     <p class="small">电影名称和打分为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-mat">
+   <div class="dh"><h3>矩阵就是一种变换</h3><div class="tags"><span class="tag">矩阵 · 行列式 · 特征向量</span></div></div>
+   <p class="how">拖滑块修改矩阵的四个数，或点一个预设；点「播放」看平面怎样一点点变形。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="mt-svg" aria-label="线性变换"></svg></div></div>
+    <div class="side">
+     <div class="row" id="mt-pre">
+      <button class="b" data-m="1,0,0,1">单位矩阵</button><button class="b" data-m="0.87,-0.5,0.5,0.87">旋转 30°</button><button class="b" data-m="1,1,0,1">剪切</button><button class="b" data-m="2,1,1,2">拉伸</button><button class="b" data-m="1,0,0,0">投影到 x 轴</button><button class="b" data-m="-1,0,0,1">镜像</button>
+     </div>
+     <div class="ctl"><label for="mt-a">a（左上）</label><input type="range" id="mt-a" min="-2" max="2" step="0.01" value="1.5"><output for="mt-a">1.5</output></div>
+     <div class="ctl"><label for="mt-b">b（右上）</label><input type="range" id="mt-b" min="-2" max="2" step="0.01" value="0.5"><output for="mt-b">0.5</output></div>
+     <div class="ctl"><label for="mt-c">c（左下）</label><input type="range" id="mt-c" min="-2" max="2" step="0.01" value="0.5"><output for="mt-c">0.5</output></div>
+     <div class="ctl"><label for="mt-d">d（右下）</label><input type="range" id="mt-d" min="-2" max="2" step="0.01" value="1"><output for="mt-d">1</output></div>
+     <div class="ctl"><label for="mt-t">变换进度</label><input type="range" id="mt-t" min="0" max="1" step="0.01" value="1"><output for="mt-t">100%</output></div>
+     <div class="row"><button class="b p" id="mt-play">播放</button></div>
+     <div class="ro"><div class="k hot"><b id="mt-det">0</b><span>行列式 ad − bc（面积倍数）</span></div><div class="k"><b id="mt-eig" style="font-size:18px">—</b><span>特征值 λ</span></div></div>
+     <p class="note"><b>这说明</b>矩阵的两列就是两个基本箭头 î、ĵ 变换后的位置，知道它们就知道整个平面怎么变。行列式是面积的缩放倍数，等于 0 时平面被压成一条线，信息丢失、无法还原（没有逆矩阵）。黑色虚线是特征向量：变换后方向不变，只被拉长 λ 倍。主成分分析（PCA）降维和网页排名 PageRank 都是在找特征向量。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ E ============ -->
+<section class="band" id="mod-e">
+ <div class="wrap">
+  <div class="mh"><span class="ml">E</span><div><h2>微积分与连续数学</h2><p class="q">如何描述「变化有多快」和「一路累积了多少」？</p></div></div>
+  <div class="intro">
+   <p class="lead">导数回答「此刻变化有多快」，积分回答「一路累积了多少」。在计算机里，导数指引 AI 调整参数（见 H 模块的梯度下降），积分用来求总量和概率，傅里叶分析把声音和图像拆成频率，这是压缩和信号处理的基础。</p>
+   <p class="hs"><b>高中衔接</b>导数的概念与几何意义、用导数研究单调性和极值、三角函数；部分教材中的定积分。</p>
+  </div>
+
+  <article class="demo" id="d-der">
+   <div class="dh"><h3>导数：割线慢慢变成切线</h3><div class="tags"><span class="tag">极限 · 导数</span></div></div>
+   <p class="how">移动点 P，再把 h 拖向 0，看割线（红）如何贴近切线（黑色虚线）。曲线是 f(x) = 0.2x³ − x。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="dv-svg" aria-label="割线与切线"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="dv-x">P 的位置 x₀</label><input type="range" id="dv-x" min="-2.5" max="2.5" step="0.05" value="1.2"><output for="dv-x">1.2</output></div>
+     <div class="ctl"><label for="dv-h">步长 h</label><input type="range" id="dv-h" min="0" max="100" value="10"><output for="dv-h">1</output></div>
+     <div class="ro"><div class="k"><b id="dv-sec">0</b><span>割线斜率 [f(x₀+h) − f(x₀)] ÷ h</span></div><div class="k hot"><b id="dv-tan">0</b><span>切线斜率 f′(x₀) = 0.6x₀² − 1</span></div></div>
+     <table id="dv-tab"></table>
+     <p class="note"><b>这说明</b>导数就是割线斜率在 h → 0 时的极限。程序求导数有三种办法：数值微分（就是取很小的 h 直接算这个比值，但 h 太小会被浮点误差吞没，见 H 模块）、符号求导，以及深度学习框架使用的自动微分，它靠链式法则把复杂函数的导数一层层拆开计算。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-int">
+   <div class="dh"><h3>积分：无数个小矩形</h3><div class="tags"><span class="tag">定积分 · 数值积分</span></div></div>
+   <p class="how">增加矩形数量 n，换一种取高度的方式。浅红色是曲线下的真实面积。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="in-svg" aria-label="黎曼和"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="in-n">矩形数 n</label><input type="range" id="in-n" min="1" max="60" value="6"><output for="in-n">6</output></div>
+     <div class="seg" id="in-mode" role="group" aria-label="取高度的位置"><button class="b" data-m="l" aria-pressed="true">左端点</button><button class="b" data-m="m" aria-pressed="false">中点</button><button class="b" data-m="r" aria-pressed="false">右端点</button></div>
+     <div class="ro"><div class="k"><b id="in-ap">0</b><span>矩形面积之和</span></div><div class="k"><b>9.3333</b><span>精确值 28/3</span></div><div class="k hot"><b id="in-err">0</b><span>误差</span></div></div>
+     <p class="note"><b>这说明</b>曲线下的面积约等于小矩形面积之和，矩形越多越准，极限就是定积分。如果 v(t) 是速度，面积就是路程；如果是服务器每秒请求数，面积就是这段时间的总请求数。微积分基本定理给出精确值：原函数 F(t) = t + t³/12，F(4) − F(0) = 28/3。大多数实际问题找不到原函数，计算机就用这种求和（数值积分）来算，中点法通常比端点法准得多。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-fou">
+   <div class="dh"><h3>傅里叶：用正弦波拼出任何形状</h3><div class="tags"><span class="tag">三角级数 · 频域</span></div></div>
+   <p class="how">增加正弦波的个数 N，换一种目标波形。浅蓝细线是前三个正弦分量，红线是它们的和。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="fo-svg" aria-label="傅里叶级数"></svg></div></div>
+    <div class="side">
+     <div class="seg" id="fo-wave" role="group" aria-label="目标波形"><button class="b" data-w="sq" aria-pressed="true">方波</button><button class="b" data-w="saw" aria-pressed="false">锯齿波</button></div>
+     <div class="ctl"><label for="fo-n">正弦波个数 N</label><input type="range" id="fo-n" min="1" max="40" value="3"><output for="fo-n">3</output></div>
+     <p class="calc" id="fo-f"></p>
+     <div class="ro"><div class="k hot"><b id="fo-os">0</b><span>跳变处的过冲</span></div></div>
+     <p class="note"><b>这说明</b>周期信号可以拆成一组不同频率正弦波的叠加，频率越高的分量负责越细的细节。傅里叶变换把「随时间变化的信号」换成「每个频率有多少」。MP3 和 JPEG 就是先换到频率，再丢掉人耳、人眼不敏感的细节来压缩（JPEG 用的是傅里叶家族的离散余弦变换）。方波跳变处那个始终不消失的小尖角叫吉布斯现象，约为跳变高度的 9%。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ F ============ -->
+<section class="band pale" id="mod-f">
+ <div class="wrap">
+  <div class="mh"><span class="ml">F</span><div><h2>概率统计与随机过程</h2><p class="q">如何描述不确定性，并从有限的数据里推断规律？</p></div></div>
+  <div class="intro">
+   <p class="lead">请求什么时候到、用户会不会点击、硬盘哪天坏，计算机系统处处是随机的。概率论给随机现象建模，统计学反过来用数据推断规律。系统性能、A/B 实验、风控和机器学习都离不开它。</p>
+   <p class="hs"><b>高中衔接</b>古典概型、条件概率与全概率公式、二项分布、正态分布、用样本估计总体、独立性检验。</p>
+  </div>
+
+  <article class="demo" id="d-coin">
+   <div class="dh"><h3>大数定律：抛硬币</h3><div class="tags"><span class="tag">频率与概率 · 抽样误差</span></div></div>
+   <p class="how">多抛几次，看正面的频率（红线）怎样向真实概率 p（虚线）收拢。浅红色漏斗是大约 95% 的情况下频率会落在的范围。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="cn-svg" aria-label="频率随抛掷次数变化"></svg></div>
+     <div class="row" style="padding:0 14px 14px"><button class="b" data-n="1">抛 1 次</button><button class="b" data-n="10">抛 10 次</button><button class="b" data-n="100">抛 100 次</button><button class="b p" data-n="1000">抛 1000 次</button><button class="b" id="cn-r">重来</button></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="cn-p">正面概率 p</label><input type="range" id="cn-p" min="0.1" max="0.9" step="0.05" value="0.5"><output for="cn-p">0.5</output></div>
+     <div class="ro">
+      <div class="k"><b id="cn-n">0</b><span>抛掷次数</span></div>
+      <div class="k"><b id="cn-k">0</b><span>正面次数</span></div>
+      <div class="k hot"><b id="cn-f">—</b><span>正面频率</span></div>
+     </div>
+     <div class="coins" id="cn-last" aria-label="最近的结果"></div>
+     <p class="note"><b>这说明</b>抛得越多，频率越接近概率，这就是大数定律；而且误差大约按 1/√n 缩小：想把误差缩小到十分之一，样本要多 100 倍。估算缓存命中率、统计 P99 延迟时，样本太少就会被运气左右。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-galton">
+   <div class="dh"><h3>高尔顿钉板：钟形曲线从哪来</h3><div class="tags"><span class="tag">二项分布 · 中心极限定理</span></div></div>
+   <p class="how">放小球进去。每碰到一颗钉子，小球以一半的概率向左或向右。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><canvas id="gt-cv" aria-label="高尔顿钉板"></canvas></div>
+     <div class="row" style="padding:0 14px 14px"><button class="b" id="gt-1">放 1 个</button><button class="b p" id="gt-50">放 100 个</button><button class="b" id="gt-run" aria-pressed="false">连续放</button><button class="b" id="gt-clr">清空</button></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="gt-r">钉子层数 R</label><input type="range" id="gt-r" min="4" max="14" value="10"><output for="gt-r">10</output></div>
+     <div class="ro">
+      <div class="k"><b id="gt-n">0</b><span>落下的小球</span></div>
+      <div class="k"><b id="gt-mean">—</b><span id="gt-mean-l">平均落点（理论 5）</span></div>
+      <div class="k hot"><b id="gt-sd">—</b><span id="gt-sd-l">标准差（理论 1.58）</span></div>
+     </div>
+     <p class="note"><b>这说明</b>每个小球的落点是 R 次独立「左 / 右」的总和，服从二项分布 B(R, 0.5)；层数越多，形状越接近正态分布的钟形曲线（黑线）。中心极限定理说：许多独立的小随机量加起来，总和近似服从正态分布。这就是测量误差、样本平均值常呈正态分布的原因，也是置信区间和 A/B 实验的理论基础。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-bayes">
+   <div class="dh"><h3>贝叶斯：风控报警了，真的是坏人吗？</h3><div class="tags"><span class="tag">条件概率 · 贝叶斯定理 · 基础率</span></div></div>
+   <p class="how">1000 个格子代表 1000 个账号。调整作弊账号的比例和检测器的准确度。</p>
+   <div class="dg">
+    <div class="stage"><div class="bg" id="by-grid" aria-label="1000 个账号"></div></div>
+    <div class="side">
+     <div class="ctl"><label for="by-base">作弊账号比例</label><input type="range" id="by-base" min="1" max="200" value="10"><output for="by-base">1%</output></div>
+     <div class="ctl"><label for="by-sens">检出率</label><input type="range" id="by-sens" min="50" max="100" value="90"><output for="by-sens">90%</output></div>
+     <div class="ctl"><label for="by-fpr">误报率</label><input type="range" id="by-fpr" min="0" max="200" step="5" value="50"><output for="by-fpr">5%</output></div>
+     <div class="ro"><div class="k hot"><b id="by-post">0</b><span>报警的账号里，真作弊的比例</span></div></div>
+     <ul class="keys" id="by-keys"></ul>
+     <p class="note"><b>这说明</b>P(作弊 | 报警) = P(报警 | 作弊) · P(作弊) ÷ P(报警)。当坏人本身很少（基础率低），哪怕检测器看起来很准，报警里也大多是被误伤的正常用户。贝叶斯定理就是「用新证据更新判断」的公式：垃圾邮件过滤、风控、医学检测都要用它，忽视基础率是最常见的推理错误之一。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-ab">
+   <div class="dh"><h3>A/B 实验：改版真的有效吗？</h3><div class="tags"><span class="tag case">案例 7.6 A/B 实验</span><span class="tag">假设检验 · p 值 · 置信区间</span></div></div>
+   <p class="how">设定两个版本「真实」的转化率和每组人数，然后反复做实验。每次结果都会因为随机而不同，横线是 95% 置信区间。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="ab-svg" aria-label="两组转化率与置信区间"></svg></div>
+     <div class="row" style="padding:0 14px 6px"><button class="b p" id="ab-1">做一次实验</button><button class="b" id="ab-100">连做 100 次</button><button class="b" id="ab-clr">清空记录</button></div>
+     <div style="padding:6px 14px 14px"><p class="small" style="margin:0 0 4px">最近的实验，红色 = 结论「显著」</p><div class="hist" id="ab-hist"></div></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="ab-a">A 旧版真实转化率</label><input type="range" id="ab-a" min="10" max="300" step="5" value="100"><output for="ab-a">10%</output></div>
+     <div class="ctl"><label for="ab-b">B 新版真实转化率</label><input type="range" id="ab-b" min="10" max="300" step="5" value="110"><output for="ab-b">11%</output></div>
+     <div class="ctl"><label for="ab-n">每组人数</label><input type="range" id="ab-n" min="0" max="9" value="3"><output for="ab-n">1000</output></div>
+     <div class="ro">
+      <div class="k"><b id="ab-p">—</b><span>本次 p 值</span></div>
+      <div class="k"><b id="ab-v" style="font-size:20px">—</b><span>本次结论</span></div>
+      <div class="k hot"><b id="ab-rate">—</b><span>得出「显著」的实验比例</span></div>
+     </div>
+     <p class="note"><b>这说明</b>p 值的意思是：如果两个版本其实一样，纯靠运气也能看到这么大（或更大）差距的概率；p &lt; 0.05 时才说差异「显著」。把 A、B 设成相同再连做 100 次，仍会有约 5% 的实验「显著」，这是误报。10% 对 11%、每组只有 1000 人时，大多数实验看不出差别：样本太少，真实差异被噪声淹没。所以实验前要先算好需要多少样本。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-queue">
+   <div class="dh"><h3>排队论：服务器快满时为什么突然变慢</h3><div class="tags"><span class="tag case">案例 7.5 高并发服务</span><span class="tag">随机过程 · M/M/1 · Little 定律</span></div></div>
+   <p class="how">这台服务器平均每秒能处理 μ = 10 个请求，请求随机到达。拖动到达率 λ，看排队长度和平均耗时怎么变。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><canvas id="qu-cv" aria-label="排队模拟"></canvas></div>
+     <div class="fig" style="border-top:1px solid var(--rule)"><svg id="qu-chart" aria-label="平均耗时与利用率的关系"></svg></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="qu-l">到达率 λ（个/秒）</label><input type="range" id="qu-l" min="10" max="98" value="70"><output for="qu-l">7.0</output></div>
+     <div class="row"><button class="b" id="qu-reset">清空队列重新统计</button></div>
+     <div class="ro">
+      <div class="k"><b id="qu-rho">0</b><span>利用率 ρ = λ/μ</span></div>
+      <div class="k hot"><b id="qu-w">0</b><span>理论平均耗时 W = 1/(μ−λ)</span></div>
+      <div class="k"><b id="qu-L">0</b><span>理论平均请求数 L = λW</span></div>
+      <div class="k"><b id="qu-mw">—</b><span id="qu-mw-l">模拟实测平均耗时</span></div>
+     </div>
+     <p class="note"><b>这说明</b>在最简单的 M/M/1 排队模型里，平均耗时 W = 1 ÷ (μ − λ)。利用率从 50% 升到 90%，流量只多了 80%，平均耗时却变成 5 倍；到 99% 时是 50 倍。因为请求随机到达，一阵突发就会排起队，而快满的服务器没有余力把队消化掉。Little 定律 L = λW（系统里的平均请求数 = 到达率 × 平均耗时）几乎对任何稳定系统都成立。真实系统不完全符合这个模型，但趋势一样，所以线上服务很少让机器长期跑在 80%～90% 以上。模拟需要跑一会儿才稳定，利用率越高越慢。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ G ============ -->
+<section class="band" id="mod-g">
+ <div class="wrap">
+  <div class="mh"><span class="ml">G</span><div><h2>信息论与编码理论</h2><p class="q">信息能不能度量？怎样压得更小、在噪声里传得更可靠？</p></div></div>
+  <div class="intro">
+   <p class="lead">「明天太阳从东边升起」没有信息量，「明天下暴雨」才有。香农用概率和对数把「信息」变成了能计算的量，单位是比特。他给出了压缩的极限（平均码长不能低于熵）和通信的极限（信道容量），也指出了逼近极限的办法：编码。</p>
+   <p class="hs"><b>高中衔接</b>对数函数与 log₂、概率。</p>
+  </div>
+
+  <article class="demo" id="d-ent">
+   <div class="dh"><h3>熵：不确定性有多大</h3><div class="tags"><span class="tag">信息量 · 熵</span></div></div>
+   <p class="how">拖动一枚硬币正面朝上的概率 p。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="en-svg" aria-label="二元熵曲线"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="en-p">正面概率 p</label><input type="range" id="en-p" min="0" max="1" step="0.01" value="0.9"><output for="en-p">0.9</output></div>
+     <div class="ro">
+      <div class="k hot"><b id="en-H">0</b><span>熵 H（比特）</span></div>
+      <div class="k"><b id="en-ih">0</b><span>出现正面带来的信息 −log₂p</span></div>
+      <div class="k"><b id="en-it">0</b><span>出现反面带来的信息</span></div>
+     </div>
+     <div class="ctl"><label for="en-N">N 个等可能结果</label><input type="range" id="en-N" min="0" max="9" value="7"><output for="en-N">1000</output></div>
+     <p class="calc" id="en-bits"></p>
+     <p class="note"><b>这说明</b>一个结果的信息量是 −log₂ p：越罕见、越出乎意料，信息越多。熵 H 是平均信息量，也就是平均最少要问多少个「是 / 否」问题才能知道结果。公平硬币 H = 1 比特；p = 0.99 时结果几乎能预测，H 只有约 0.08 比特，这样的数据可以压缩得很小。N 个等可能结果的熵是 log₂ N，正好对应 C 模块猜数字需要的次数。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-huff">
+   <div class="dh"><h3>哈夫曼编码：常见的字用短码</h3><div class="tags"><span class="tag">数据压缩 · 前缀码</span></div></div>
+   <p class="how">改动下面的文字，或点一个预设。树上向左走记 0，向右走记 1。</p>
+   <div class="row" style="margin-bottom:10px"><button class="b" data-t="吃葡萄不吐葡萄皮不吃葡萄倒吐葡萄皮">绕口令</button><button class="b" data-t="aaaaaaaaaaaaaaabbbcd">很偏的分布</button><button class="b" data-t="abcdefgh">完全均匀</button></div>
+   <textarea id="hf-text" aria-label="要编码的文字" maxlength="400">吃葡萄不吐葡萄皮不吃葡萄倒吐葡萄皮</textarea>
+   <div class="dg" style="margin-top:14px">
+    <div class="stage"><div class="scroll"><div class="fig" id="hf-wrap"><svg id="hf-tree" aria-label="哈夫曼树"></svg></div></div></div>
+    <div class="side">
+     <div class="cmpb" id="hf-bars"></div>
+     <p class="calc" id="hf-avg"></p>
+     <div class="scroll"><table id="hf-tab"></table></div>
+    </div>
+   </div>
+   <p class="small" style="margin:12px 0 4px">编码结果（颜色交替标出每个字的码）：</p>
+   <p class="enc" id="hf-bits"></p>
+   <p class="note" style="margin-top:12px;max-width:56em"><b>这说明</b>哈夫曼编码每次把出现次数最少的两个合并，于是常见字得到短码、罕见字得到长码。因为没有哪个码是另一个码的开头（前缀码），一串 0/1 可以无歧义地切开还原。平均码长不可能低于熵 H，这是香农证明的压缩极限，哈夫曼编码离它不到 1 比特。zip、PNG、JPEG 内部都用到了这类熵编码。「完全均匀」时没有可压缩的冗余，哈夫曼码就和定长码一样长。</p>
+  </article>
+
+  <article class="demo" id="d-ham">
+   <div class="dh"><h3>汉明码：自动纠正错误的一位</h3><div class="tags"><span class="tag">纠错码 · 汉明距离 · 奇偶校验</span></div></div>
+   <p class="how">先设定 4 位数据，再点 7 位码字里的任意一位「制造噪声」把它翻转，看接收方如何找出错误。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><svg id="hm-svg" aria-label="三个校验组的韦恩图"></svg></div>
+    </div>
+    <div class="side">
+     <p class="small" style="margin:0">要发送的 4 位数据</p>
+     <div class="dbits" id="hm-data"></div>
+     <p class="small" style="margin:0">传输中的 7 位码字（p 是校验位，d 是数据位；点击翻转）</p>
+     <div class="hc" id="hm-cells"></div>
+     <p class="msg" id="hm-msg"></p>
+     <div class="row"><button class="b p" id="hm-fix">按校验结果纠正</button><button class="b" id="hm-reset">清除噪声</button></div>
+     <p class="note"><b>这说明</b>3 个校验位各管一个圆，规则是「每个圆里 1 的个数为偶数」。错一位，恰好让包含它的那几个圆出错（变红），出错的圆的组合就唯一指出了错误的位置。代价是 7 位里只有 4 位是数据。任意两个合法码字至少有 3 位不同（汉明距离 ≥ 3），所以能纠正 1 位错；同时错两位就会「纠」到错误的位置。服务器 ECC 内存使用这类纠错码，二维码、光盘、卫星通信用的是更强的码。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ H ============ -->
+<section class="band pale" id="mod-h">
+ <div class="wrap">
+  <div class="mh"><span class="ml">H</span><div><h2>优化理论与数值计算</h2><p class="q">如何在限制条件下找到更好的方案，并确保算出来的结果可信？</p></div></div>
+  <div class="intro">
+   <p class="lead">训练 AI 是找让误差最小的参数，调度是在资源限制下让收益最大，这些都是优化问题。而所有计算都跑在有限精度的浮点数上：在计算机里，0.1 + 0.2 并不等于 0.3。</p>
+   <p class="hs"><b>高中衔接</b>函数的最值、用导数求极值、简单线性规划（部分教材）、二进制。</p>
+  </div>
+
+  <article class="demo" id="d-gd">
+   <div class="dh"><h3>梯度下降：蒙着眼睛下山</h3><div class="tags"><span class="tag case">案例 7.8 梯度下降</span><span class="tag">偏导数 · 梯度 · 学习率</span></div></div>
+   <p class="how">这是一张「等高线地图」，一圈圈线是等高线，越靠近标着「最低点」的地方越低。点地图设定起点，再一步步下山；起点旁的短箭头是下一步要走的方向。</p>
+   <div class="dg">
+    <div class="stage">
+     <div class="fig"><canvas id="gd-cv" aria-label="损失函数地形图"></canvas></div>
+     <div class="row" style="padding:12px 14px 14px"><button class="b p" id="gd-step">走一步</button><button class="b" id="gd-run" aria-pressed="false">自动下山</button><button class="b" id="gd-reset">回到起点</button></div>
+    </div>
+    <div class="side">
+     <div class="seg" id="gd-f" role="group" aria-label="地形"><button class="b" data-f="bowl" aria-pressed="true">碗形（凸函数）</button><button class="b" data-f="two" aria-pressed="false">双谷（非凸）</button></div>
+     <div class="ctl"><label for="gd-lr">学习率 η</label><input type="range" id="gd-lr" min="0.01" max="0.6" step="0.01" value="0.1"><output for="gd-lr">0.1</output></div>
+     <div class="ro">
+      <div class="k"><b id="gd-it">0</b><span>已走步数</span></div>
+      <div class="k hot"><b id="gd-val">0</b><span>当前高度 f(x, y)</span></div>
+      <div class="k"><b id="gd-g">0</b><span>梯度长度 |∇f|</span></div>
+     </div>
+     <p class="msg" id="gd-msg"></p>
+     <p class="note"><b>这说明</b>梯度 ∇f 由各个偏导数组成，指向最陡的上坡方向；每一步沿反方向走一小段：新位置 = 旧位置 − η × 梯度，η 叫学习率。η 太小走得慢，太大会来回震荡甚至冲出山谷（在碗形地图上把 η 调到 0.5 以上试试）。在「双谷」地图上从右侧出发，会停在较高的那个谷底：局部最优不一定是全局最优。训练神经网络就是在上亿维的地图上做这件事，梯度由链式法则（反向传播）算出。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-lp">
+   <div class="dh"><h3>线性规划：资源有限，怎么分配最划算</h3><div class="tags"><span class="tag">优化建模 · 约束 · 可行域</span></div></div>
+   <p class="how">一台服务器同时跑两类任务：转码任务每个占 2 份 CPU、1 份内存；网页任务每个占 1 份 CPU、3 份内存；一共 20 份 CPU、30 份内存。拖动「目标收益」平移红色虚线，找它还能碰到可行域的最远位置。</p>
+   <div class="dg">
+    <div class="stage"><div class="fig"><svg id="lp-svg" aria-label="线性规划可行域"></svg></div></div>
+    <div class="side">
+     <div class="ctl"><label for="lp-a">每个转码任务收益</label><input type="range" id="lp-a" min="1" max="10" value="3"><output for="lp-a">3</output></div>
+     <div class="ctl"><label for="lp-b">每个网页任务收益</label><input type="range" id="lp-b" min="1" max="10" value="4"><output for="lp-b">4</output></div>
+     <div class="ctl"><label for="lp-z">目标收益 z</label><input type="range" id="lp-z" min="0" max="100" value="24"><output for="lp-z">24</output></div>
+     <div class="row"><button class="b p" id="lp-best">推到最远</button></div>
+     <p class="msg" id="lp-msg"></p>
+     <table id="lp-tab"></table>
+     <p class="note"><b>这说明</b>这就是高中学过的线性规划：约束围成可行域，目标函数是一族平行直线，最优解总在可行域的某个顶点上。计算机求解大规模线性规划的单纯形法，就是沿着顶点一路走到最优。可行域是凸的，不会像梯度下降那样掉进局部最优，这是凸优化的好处。如果任务个数必须是整数（灰点），问题就成了整数规划，一般情况下难得多（NP 难）。</p>
+     <p class="small">资源和收益数字为示例数据。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-fp">
+   <div class="dh"><h3>浮点数：0.1 + 0.2 ≠ 0.3</h3><div class="tags"><span class="tag">数值表示 · 舍入误差 · IEEE 754</span></div></div>
+   <p class="how">输入一个数，看它在 64 位浮点数（Java 和 JavaScript 的 double）里实际存成了什么。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="ip" style="grid-template-columns:minmax(0,1fr)"><input type="text" id="fp-in" value="0.1" aria-label="输入一个数" inputmode="decimal"></div>
+     <div class="row" id="fp-pre" style="margin:10px 0 14px"><button class="b">0.1</button><button class="b">0.5</button><button class="b">0.3</button><button class="b">123.456</button><button class="b">9007199254740993</button></div>
+     <div class="fb" id="fp-bits"></div>
+     <div class="fbl" style="margin:6px 0 14px"><span><i style="background:var(--red)"></i>符号 1 位</span><span><i style="background:var(--slate)"></i>指数 11 位</span><span><i style="background:var(--pale);box-shadow:inset 0 0 0 1px var(--rule)"></i>尾数 52 位</span><span id="fp-parts"></span></div>
+     <p class="small" style="margin:0">实际存储的值（精确的十进制展开）</p>
+     <p class="ex" id="fp-exact"></p>
+     <div class="ro" style="margin-top:12px"><div class="k hot"><b id="fp-err">0</b><span>存储值 − 你输入的值</span></div></div>
+    </div>
+    <div class="side">
+     <ul class="exl" id="fp-ex"></ul>
+     <div class="ctl"><label for="fp-n">把 0.1 累加</label><input type="range" id="fp-n" min="1" max="6" value="3"><output for="fp-n">1000 次</output></div>
+     <p class="calc mono" id="fp-acc"></p>
+     <p class="note"><b>这说明</b>0.1 写成二进制是无限循环小数 0.000110011001100…，就像 1/3 = 0.333… 在十进制里写不完，只能截断在 52 位，存进去的是最接近 0.1 的那个二进制小数（看尾数里重复的 1001）。于是加法不再满足结合律，大数会吞掉小数，误差还会累积。工程对策：金额用 BigDecimal 或以「分」为单位的整数；比较浮点数用 |a − b| &lt; ε 而不是 ==；数值算法要选误差不会被放大的稳定算法。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 路线 ============ -->
+<section class="band" id="road">
+ <div class="wrap">
+  <h2>学习路线：先离散，再连续，边学边写代码</h2>
+  <p class="lead" style="margin-top:14px">原文建议按「先离散、再算法、再连续与概率、最后交叉应用」的顺序推进，并且不要等学完所有数学才开始编程：数学推导解释「为什么」，程序实验验证「怎样运行」。</p>
+  <div class="stages">
+   <div class="sg"><span class="chip">A</span><span class="chip">B</span><h3>阶段一：数学语言与离散思维</h3><p>逻辑、集合、函数、证明，图、树、排列组合、模运算。</p><p class="small">能力标准：看到问题，先识别其中的对象、变量、关系和约束，而不是马上写代码。</p></div>
+   <div class="sg"><span class="chip">B</span><span class="chip">C</span><span class="chip">F</span><h3>阶段二：算法数学思维</h3><p>复杂度、求和与递推、图算法、树与搜索、分治 / 贪心 / 动态规划、概率分析、P 与 NP。</p><p class="small">能力标准：能解释算法为什么有效、为什么是这个复杂度、什么时候不适用。</p></div>
+   <div class="sg"><span class="chip">D</span><span class="chip">E</span><span class="chip">F</span><span class="chip">G</span><span class="chip">H</span><h3>阶段三：数据与连续数学</h3><p>向量矩阵、导数与偏导、概率分布、假设检验与回归、熵、梯度下降、浮点误差。</p><p class="small">能力标准：能把数据问题转成向量、函数、概率分布或优化问题，并编程验证。</p></div>
+   <div class="sg"><span class="chip">A–H</span><h3>阶段四：数学与工程融合</h3><p>数据库索引、网络路由、高并发性能、搜索推荐、A/B 实验、压缩与传输、数值稳定性。</p><p class="small">能力标准：面对新技术，能认出它背后的数学对象、理论和算法。</p></div>
+  </div>
+  <div class="pri">
+   <div><b>P0</b>必须建立：数学逻辑、离散数学、算法分析</div>
+   <div><b>P1</b>重要扩展：概率统计、线性代数、微积分</div>
+   <div><b>P2</b>专项深入：信息论、优化理论、数值分析、高等数论</div>
+  </div>
+  <h3 style="margin-top:40px">原文八个经典案例，在本页的位置</h3>
+  <div class="cases">
+   <a href="#d-hash"><b>7.1</b>HashMap 为什么快<span>函数映射、模运算、鸽巢原理、概率 → B 模块</span></a>
+   <a href="#d-btree"><b>7.2</b>B+ 树与数据库索引<span>树高、分支因子、对数 → C 模块</span></a>
+   <a href="#d-bloom"><b>7.3</b>Bloom Filter<span>多个哈希、假阳性概率 → B 模块</span></a>
+   <a href="#d-dij"><b>7.4</b>网络路由<span>加权图、最短路径 → C 模块</span></a>
+   <a href="#d-queue"><b>7.5</b>高并发服务延迟<span>到达率、服务率、Little 定律 → F 模块</span></a>
+   <a href="#d-ab"><b>7.6</b>A/B 实验<span>随机分组、假设检验、样本量 → F 模块</span></a>
+   <a href="#d-vec"><b>7.7</b>向量检索<span>内积、余弦相似度、高维空间 → D 模块</span></a>
+   <a href="#d-gd"><b>7.8</b>梯度下降<span>导数、梯度、学习率、局部最优 → H 模块</span></a>
+  </div>
+ </div>
+</section>
+
+</main>
+
+<footer class="band small">
+ <div class="wrap">内容依据知识库笔记 math/computer_math.md 整理，演示中的人名、城市延迟、电影、收益等均为示例数据。</div>
+</footer>
+
+<script src="js/core.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/a.js"></script>
+<script src="js/b.js"></script>
+<script src="js/c.js"></script>
+<script src="js/d.js"></script>
+<script src="js/e.js"></script>
+<script src="js/f.js"></script>
+<script src="js/g.js"></script>
+<script src="js/h.js"></script>
+</body>
+</html>
