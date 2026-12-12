@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPU 计算原理交互式模拟器</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(34, 211, 238, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.06) 0%, transparent 40%),
+        linear-gradient(rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* 组件高亮发光效果 */
+    .glow-cyan {
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.35), inset 0 0 10px rgba(34, 211, 238, 0.12);
+      border-color: #22d3ee !important;
+    }
+    .glow-amber {
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.35), inset 0 0 10px rgba(251, 191, 36, 0.12);
+      border-color: #fbbf24 !important;
+    }
+    .glow-emerald {
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.35), inset 0 0 10px rgba(16, 185, 129, 0.12);
+      border-color: #10b981 !important;
+    }
+
+    /* 总线流动虚线动画 */
+    .bus-flow {
+      stroke-dasharray: 8 6;
+      animation: busDash 0.8s linear infinite;
+    }
+    @keyframes busDash {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    /* 自定义 Tooltip */
+    .tooltip-trigger {
+      position: relative;
+      cursor: help;
+    }
+    .tooltip-trigger .tooltip-content {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      z-index: 50;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      width: 220px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      transition: all 0.18s ease;
+      pointer-events: none;
+      text-align: left;
+      font-weight: 400;
+    }
+    .tooltip-trigger:hover .tooltip-content {
+      visibility: visible;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 1. 顶部控制栏 ==================== -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- 标题与模式选择 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center shadow-md shadow-cyan-500/20">
+            <svg class="w-5 h-5 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">CPU 计算原理交互式模拟器</h1>
+            <p class="text-[11px] text-slate-400">宏观指令周期 · 总线数据流 · 微观 ALU 二进制逻辑门</p>
+          </div>
+        </div>
+
+        <!-- 预设程序选择器 -->
+        <div class="flex items-center bg-slate-800/80 p-1 rounded-lg border border-slate-700/80 text-xs">
+          <button id="btn-mode-add" onclick="selectPreset('add')" class="px-2.5 py-1.5 rounded-md font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+            基础加法 (5+3)
+          </button>
+          <button id="btn-mode-loop" onclick="selectPreset('loop')" class="px-2.5 py-1.5 rounded-md font-medium transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+            循环累加 (3×4)
+          </button>
+          <button id="btn-mode-custom" onclick="selectPreset('custom')" class="px-2.5 py-1.5 rounded-md font-medium transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+            自定义计算
+          </button>
+        </div>
+      </div>
+
+      <!-- 运行控制按钮与时钟速度 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-step-micro" onclick="stepMicro()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm shadow-cyan-500/20">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+          单步执行 (微步骤)
+        </button>
+        <button id="btn-step-inst" onclick="stepInstruction()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
+          执行一条指令
+        </button>
+        <button id="btn-auto" onclick="toggleAutoRun()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-semibold transition flex items-center gap-1.5 min-w-[92px] justify-center">
+          <span id="auto-icon">▶</span>
+          <span id="auto-text">自动运行</span>
+        </button>
+        <button onclick="resetSimulation()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition">
+          重置
+        </button>
+
+        <!-- 时钟速度滑块 -->
+        <div class="flex items-center gap-2 bg-slate-800/70 px-2.5 py-1 rounded-lg border border-slate-700/70 ml-1">
+          <span class="text-[11px] text-slate-400 whitespace-nowrap">时钟速度</span>
+          <input id="speed-slider" type="range" min="1" max="5" value="2" class="w-16 accent-cyan-400 cursor-pointer" oninput="updateSpeedLabel()" />
+          <span id="speed-label" class="text-[11px] font-mono-code text-cyan-300 w-7 text-right">1.0s</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自定义计算编译器面板 (仅在自定义模式下显示) -->
+    <div id="custom-panel" class="hidden max-w-7xl mx-auto mt-3 pt-3 border-t border-slate-800">
+      <div class="flex flex-wrap items-center gap-3 bg-slate-800/60 border border-slate-700/80 rounded-xl px-4 py-2.5">
+        <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          自定义程序编译器
+        </span>
+        <div class="flex items-center gap-2 text-xs">
+          <label class="text-slate-400">数字 A (0~15):</label>
+          <input id="custom-a" type="number" min="0" max="15" value="9" class="w-16 bg-slate-900 border border-slate-600 rounded-md px-2 py-1 text-center font-mono-code text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label class="text-slate-400">运算:</label>
+          <select id="custom-op" class="bg-slate-900 border border-slate-600 rounded-md px-2.5 py-1 font-mono-code text-cyan-300 focus:outline-none focus:border-cyan-400">
+            <option value="ADD">加 (ADD)</option>
+            <option value="SUB">减 (SUB)</option>
+            <option value="AND">按位与 (AND)</option>
+            <option value="OR">按位或 (OR)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label class="text-slate-400">数字 B (0~15):</label>
+          <input id="custom-b" type="number" min="0" max="15" value="6" class="w-16 bg-slate-900 border border-slate-600 rounded-md px-2 py-1 text-center font-mono-code text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+        <button onclick="compileCustomProgram()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow-sm shadow-amber-500/20">
+          ⚡ 一键编译并载入内存
+        </button>
+        <span id="custom-msg" class="text-xs text-emerald-400 hidden">已编译并载入 RAM！</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2. 周期状态指示器与实时解说 ==================== -->
+  <section class="max-w-7xl w-full mx-auto px-4 pt-4">
+    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 shadow-lg">
+      <!-- 4 阶段进度条 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+        <div id="stage-0" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+          <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center stage-num">1</span>
+          <div>
+            <div class="text-xs font-bold text-slate-300">取指 (Fetch)</div>
+            <div class="text-[10px] text-slate-500">从内存读取指令</div>
+          </div>
+        </div>
+        <div id="stage-1" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+          <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center stage-num">2</span>
+          <div>
+            <div class="text-xs font-bold text-slate-300">译码 (Decode)</div>
+            <div class="text-[10px] text-slate-500">解析操作码与操作数</div>
+          </div>
+        </div>
+        <div id="stage-2" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+          <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center stage-num">3</span>
+          <div>
+            <div class="text-xs font-bold text-slate-300">执行 (Execute)</div>
+            <div class="text-[10px] text-slate-500">ALU 运算或访存</div>
+          </div>
+        </div>
+        <div id="stage-3" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+          <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center stage-num">4</span>
+          <div>
+            <div class="text-xs font-bold text-slate-300">写回 (Writeback)</div>
+            <div class="text-[10px] text-slate-500">保存结果或更新 PC</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时通俗解说框 -->
+      <div class="flex items-start gap-3 bg-slate-950/80 border border-slate-800/90 rounded-xl px-4 py-2.5">
+        <div class="mt-0.5 w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">实时解说</span>
+            <span id="cycle-counter" class="text-[11px] font-mono-code text-slate-400">时钟周期: 0 | 状态: 就绪</span>
+          </div>
+          <p id="narration-text" class="text-sm text-slate-200 leading-relaxed">
+            点击右上角「单步执行 (微步骤)」或「自动运行」，开始观察 CPU 如何一步步完成计算任务。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. 核心可视化交互区 ==================== -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-4 flex-1">
+    <!-- 图例 -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs text-slate-400 px-1">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded-full bg-cyan-400 inline-block"></span> 地址总线 (Address Bus)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded-full bg-amber-400 inline-block"></span> 数据总线 (Data Bus)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded-full bg-emerald-400 inline-block"></span> 控制信号 / 激活状态</span>
+      </div>
+      <span class="text-[11px] text-slate-500">💡 提示：将鼠标悬停在带 <span class="underline decoration-dotted text-slate-300">虚线</span> 的组件名称上可查看科普说明</span>
+    </div>
+
+    <!-- 架构主容器 (相对定位用于承载 SVG 动态总线层) -->
+    <div id="architecture-stage" class="relative grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 动态 SVG 总线覆盖层 (仅在大屏显示连线，小屏自动隐藏避免遮挡) -->
+      <svg id="bus-svg" class="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible"></svg>
+
+      <!-- 左侧 8 列：CPU 芯片内部封装 -->
+      <div class="lg:col-span-8 bg-slate-900/60 border-2 border-slate-700/80 rounded-2xl p-4 relative shadow-2xl">
+        <div class="absolute -top-3 left-5 bg-slate-900 px-2.5 py-0.5 rounded-full border border-slate-700 text-[11px] font-bold tracking-wider text-slate-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          中央处理器 (CPU) 芯片内部
+        </div>
+
+        <!-- CPU 上半部分：控制单元 (CU) + 寄存器组 (Registers) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+          <!-- 控制单元 (CU) -->
+          <div id="box-cu" class="bg-slate-950/85 border border-slate-700/90 rounded-xl p-3.5 transition-all duration-300 relative z-20">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-cyan-300 flex items-center gap-1.5 tooltip-trigger">
+                <span class="underline decoration-dotted">控制单元 (CU)</span>
+                <span class="tooltip-content">CPU 的“总指挥官”。负责从内存取出指令、翻译指令含义，并向寄存器、ALU 和内存发送控制信号。</span>
+              </h2>
+              <span id="cu-status-badge" class="text-[10px] font-mono-code px-2 py-0.5 rounded bg-slate-800 text-slate-400">IDLE</span>
+            </div>
+
+            <div class="space-y-2.5">
+              <!-- PC -->
+              <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+                <div class="tooltip-trigger">
+                  <div class="text-xs font-semibold text-slate-300 underline decoration-dotted">程序计数器 (PC)</div>
+                  <div class="text-[10px] text-slate-500">指向下一条指令地址</div>
+                  <span class="tooltip-content">Program Counter：专门存放下一条要执行的指令在内存中的地址。每取完一条指令会自动加 1（跳转指令除外）。</span>
+                </div>
+                <div class="text-right">
+                  <div id="val-pc-hex" class="font-mono-code text-base font-bold text-cyan-400">0x00</div>
+                  <div id="val-pc-bin" class="font-mono-code text-[10px] text-slate-500">0000</div>
+                </div>
+              </div>
+
+              <!-- IR -->
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-semibold text-slate-300 tooltip-trigger underline decoration-dotted">
+                    指令寄存器 (IR)
+                    <span class="tooltip-content">Instruction Register：临时存放刚刚从内存中读取出来的当前指令（二进制机器码）。</span>
+                  </span>
+                  <span id="val-ir-asm" class="font-mono-code text-xs font-bold text-amber-300">--</span>
+                </div>
+                <div id="val-ir-bin" class="font-mono-code text-[11px] text-slate-400 tracking-wider bg-slate-950 px-2 py-1 rounded border border-slate-800/80 text-center">
+                  0000 0000 00000000
+                </div>
+              </div>
+
+              <!-- 译码结果 -->
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <div class="text-[10px] text-slate-500">译码：操作码 (Opcode)</div>
+                  <div id="val-decode-op" class="font-mono-code text-xs font-bold text-emerald-400 mt-0.5">--</div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <div class="text-[10px] text-slate-500">译码：操作数 (Operands)</div>
+                  <div id="val-decode-args" class="font-mono-code text-xs font-bold text-slate-200 mt-0.5">--</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 寄存器组 (Registers) -->
+          <div id="box-regs" class="bg-slate-950/85 border border-slate-700/90 rounded-xl p-3.5 transition-all duration-300 relative z-20">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-amber-300 flex items-center gap-1.5 tooltip-trigger">
+                <span class="underline decoration-dotted">寄存器组 (Registers)</span>
+                <span class="tooltip-content">CPU 内部速度最快的微型存储单元，用来暂存正在参与运算的数据和中间结果。</span>
+              </h2>
+              <!-- 状态标志位 -->
+              <div class="flex items-center gap-1.5">
+                <div id="flag-z" class="tooltip-trigger px-2 py-0.5 rounded text-[10px] font-mono-code font-bold border border-slate-700 bg-slate-900 text-slate-400 transition-all">
+                  Z: 0
+                  <span class="tooltip-content">零标志位 (Zero Flag)：当 ALU 运算结果为 0 时变为 1，常用于判断循环是否结束。</span>
+                </div>
+                <div id="flag-c" class="tooltip-trigger px-2 py-0.5 rounded text-[10px] font-mono-code font-bold border border-slate-700 bg-slate-900 text-slate-400 transition-all">
+                  C: 0
+                  <span class="tooltip-content">进位标志位 (Carry Flag)：当 8 位加法产生溢出进位或减法借位时变为 1。</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5" id="registers-grid">
+              <!-- R0 ~ R3 由 JS 渲染 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- CPU 下半部分：算术逻辑单元 (ALU) + 二进制运算显微镜 -->
+        <div id="box-alu" class="mt-5 bg-slate-950/90 border border-slate-700/90 rounded-xl p-4 transition-all duration-300 relative z-20">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5 tooltip-trigger">
+              <span class="underline decoration-dotted">算术逻辑单元 (ALU) & 二进制运算显微镜</span>
+              <span class="tooltip-content">Arithmetic Logic Unit：CPU 的“计算核心”。内部由大量逻辑门（XOR、AND、OR）构成，负责执行加减和位运算。</span>
+            </h2>
+            <span class="text-[11px] text-slate-400">点击下方任意二进制位 (Bit 7~0) 查看该位的逻辑门电路状态</span>
+          </div>
+
+          <!-- 宏观 ALU 输入输出概览 -->
+          <div class="grid grid-cols-7 items-center gap-2 mb-4 bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 text-center">
+            <div class="col-span-2 bg-slate-950 rounded-lg p-2 border border-slate-800">
+              <div class="text-[10px] text-slate-400">输入 A</div>
+              <div id="alu-in-a" class="font-mono-code text-base font-bold text-amber-300">0</div>
+              <div id="alu-in-a-bin" class="font-mono-code text-[10px] text-slate-500">00000000</div>
+            </div>
+            <div class="col-span-1 flex flex-col items-center justify-center">
+              <div id="alu-op-badge" class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono-code text-xs font-bold text-emerald-400">
+                --
+              </div>
+            </div>
+            <div class="col-span-2 bg-slate-950 rounded-lg p-2 border border-slate-800">
+              <div class="text-[10px] text-slate-400">输入 B</div>
+              <div id="alu-in-b" class="font-mono-code text-base font-bold text-amber-300">0</div>
+              <div id="alu-in-b-bin" class="font-mono-code text-[10px] text-slate-500">00000000</div>
+            </div>
+            <div class="col-span-2 bg-emerald-950/30 rounded-lg p-2 border border-emerald-500/30">
+              <div class="text-[10px] text-emerald-400">输出 Result</div>
+              <div id="alu-out" class="font-mono-code text-base font-bold text-emerald-300">0</div>
+              <div id="alu-out-bin" class="font-mono-code text-[10px] text-emerald-500/80">00000000</div>
+            </div>
+          </div>
+
+          <!-- 微观：8位二进制逐位运算显微镜 -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+            <!-- 8位矩阵 -->
+            <div class="xl:col-span-7 bg-slate-900/70 border border-slate-800 rounded-xl p-3 overflow-x-auto">
+              <div class="text-[11px] font-semibold text-slate-300 mb-2 flex justify-between">
+                <span>8 位二进制逐位运算过程</span>
+                <span class="text-[10px] text-slate-500">从右(Bit 0)向左(Bit 7)逐位计算与进位</span>
+              </div>
+              <table class="w-full text-center font-mono-code text-xs border-collapse">
+                <thead>
+                  <tr class="text-[10px] text-slate-500">
+                    <th class="text-left pr-2 font-sans font-normal">位序</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(7)">B7</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(6)">B6</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(5)">B5</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(4)">B4</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(3)">B3</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(2)">B2</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(1)">B1</th>
+                    <th class="py-1 cursor-pointer hover:text-cyan-300" onclick="selectBit(0)">B0</th>
+                  </tr>
+                </thead>
+                <tbody id="alu-bit-table">
+                  <!-- 由 JS 动态渲染 -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- 单比特逻辑门放大镜 -->
+            <div class="xl:col-span-5 bg-slate-900/70 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-semibold text-cyan-300">逻辑门透视：<span id="inspector-bit-label">Bit 0</span></span>
+                <span id="inspector-mode-label" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">全加器</span>
+              </div>
+              <div id="gate-visualizer" class="flex-1 flex flex-col justify-center gap-2 text-xs font-mono-code">
+                <!-- 由 JS 动态渲染逻辑门激活状态 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧 4 列：内存 (RAM) -->
+      <div id="box-ram" class="lg:col-span-4 bg-slate-900/80 border-2 border-slate-700/80 rounded-2xl p-4 relative z-20 transition-all duration-300 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-100 flex items-center gap-2 tooltip-trigger">
+            <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block"></span>
+            <span class="underline decoration-dotted">随机存取存储器 (RAM)</span>
+            <span class="tooltip-content">主内存：用于存放程序指令和运算数据。每个存储单元都有唯一的十六进制地址（0x00 ~ 0x0F）。</span>
+          </h2>
+          <span class="text-[10px] font-mono-code text-slate-400">16 单元 (0x00~0x0F)</span>
+        </div>
+
+        <!-- 指令区 -->
+        <div class="mb-3">
+          <div class="text-[11px] font-semibold text-cyan-400 mb-1.5 flex items-center justify-between px-1">
+            <span>指令区 (0x00 ~ 0x09)</span>
+            <span class="text-[10px] text-slate-500">汇编 / 机器码</span>
+          </div>
+          <div id="ram-inst-list" class="space-y-1">
+            <!-- 由 JS 渲染 -->
+          </div>
+        </div>
+
+        <!-- 数据区 -->
+        <div>
+          <div class="text-[11px] font-semibold text-amber-400 mb-1.5 flex items-center justify-between px-1">
+            <span>数据区 (0x0A ~ 0x0F)</span>
+            <span class="text-[10px] text-slate-500">十进制 / 8位二进制</span>
+          </div>
+          <div id="ram-data-list" class="space-y-1">
+            <!-- 由 JS 渲染 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 核心状态与指令集定义
+    // =========================================================================
+    const OPCODE_BIN = {
+      LOAD:  '0001',
+      STORE: '0010',
+      MOVI:  '0011',
+      ADD:   '0100',
+      SUB:   '0101',
+      AND:   '0110',
+      OR:    '0111',
+      DEC:   '1000',
+      JNZ:   '1001',
+      HALT:  '1111'
+    };
+
+    const REG_NAMES = ['R0', 'R1', 'R2', 'R3'];
+
+    // 全局模拟器状态
+    const state = {
+      preset: 'add',
+      pc: 0,
+      ir: null,          // 当前指令对象
+      decoded: null,     // 译码信息
+      regs: [0, 0, 0, 0],
+      flags: { Z: 0, C: 0 },
+      ram: [],           // 长度 16：0x00~0x09 存指令，0x0A~0x0F 存数据
+      phase: 0,          // 0: Fetch, 1: Decode, 2: Execute, 3: Writeback
+      cycle: 0,
+      halted: false,
+      autoTimer: null,
+      speedMs: 1000,
+      // 临时执行上下文
+      execTemp: {
+        result: 0,
+        targetReg: null,
+        targetAddr: null,
+        jumpAddr: null
+      },
+      // ALU 显微镜状态
+      alu: {
+        a: 0,
+        b: 0,
+        op: 'ADD',
+        result: 0,
+        carriesIn: [0,0,0,0,0,0,0,0],
+        carriesOut: [0,0,0,0,0,0,0,0],
+        selectedBit: 0
+      },
+      // 当前高亮状态
+      highlight: {
+        cu: false,
+        regs: false,
+        alu: false,
+        ram: false,
+        activeReg: -1,
+        activeRamAddr: -1,
+        ramAccessType: '', // 'read' | 'write'
+        buses: []          // [{ from, to, type: 'addr'|'data'|'ctrl' }]
+      }
+    };
+
+    // 辅助函数：格式化十六进制与二进制
+    const toHex = (n) => '0x' + (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+    const toBin = (n, bits = 8) => ((n >>> 0) & ((1 << bits) - 1)).toString(2).padStart(bits, '0');
+
+    // 生成指令对象与 16 位二进制机器码
+    function makeInst(op, arg1 = null, arg2 = null) {
+      const opBin = OPCODE_BIN[op] || '0000';
+      let r1Bin = '0000';
+      let arg2Bin = '00000000';
+      let asm = op;
+
+      if (op === 'LOAD' || op === 'STORE') {
+        r1Bin = toBin(arg1, 4);
+        arg2Bin = toBin(arg2, 8);
+        asm = `${op} R${arg1}, [${toHex(arg2)}]`;
+      } else if (op === 'MOVI') {
+        r1Bin = toBin(arg1, 4);
+        arg2Bin = toBin(arg2, 8);
+        asm = `${op} R${arg1}, ${arg2}`;
+      } else if (op === 'ADD' || op === 'SUB' || op === 'AND' || op === 'OR') {
+        r1Bin = toBin(arg1, 4);
+        arg2Bin = toBin(arg2, 8);
+        asm = `${op} R${arg1}, R${arg2}`;
+      } else if (op === 'DEC') {
+        r1Bin = toBin(arg1, 4);
+        asm = `${op} R${arg1}`;
+      } else if (op === 'JNZ') {
+        arg2Bin = toBin(arg1, 8);
+        asm = `${op} ${toHex(arg1)}`;
+      } else if (op === 'HALT') {
+        asm = 'HALT';
+      }
+
+      return {
+        type: 'inst',
+        op,
+        arg1,
+        arg2,
+        asm,
+        bin: `${opBin} ${r1Bin} ${arg2Bin}`
+      };
+    }
+
+    // =========================================================================
+    // 2. 预设程序与自定义编译
+    // =========================================================================
+    function buildEmptyRam() {
+      const ram = [];
+      for (let i = 0; i < 10; i++) {
+        ram.push({ type: 'inst', op: 'NOP', asm: '---', bin: '0000 0000 00000000' });
+      }
+      for (let i = 10; i < 16; i++) {
+        ram.push({ type: 'data', value: 0, label: '' });
+      }
+      return ram;
+    }
+
+    function loadPreset(mode) {
+      stopAutoRun();
+      state.preset = mode;
+      state.pc = 0;
+      state.ir = null;
+      state.decoded = null;
+      state.regs = [0, 0, 0, 0];
+      state.flags = { Z: 0, C: 0 };
+      state.phase = 0;
+      state.cycle = 0;
+      state.halted = false;
+      state.execTemp = { result: 0, targetReg: null, targetAddr: null, jumpAddr: null };
+      state.alu = { a: 0, b: 0, op: 'ADD', result: 0, carriesIn: Array(8).fill(0), carriesOut: Array(8).fill(0), selectedBit: 0 };
+      clearHighlights();
+
+      const ram = buildEmptyRam();
+
+      if (mode === 'add') {
+        ram[0] = makeInst('LOAD', 0, 0x0A);
+        ram[1] = makeInst('LOAD', 1, 0x0B);
+        ram[2] = makeInst('ADD', 0, 1);
+        ram[3] = makeInst('STORE', 0, 0x0C);
+        ram[4] = makeInst('HALT');
+        ram[0x0A] = { type: 'data', value: 5, label: '加数 A' };
+        ram[0x0B] = { type: 'data', value: 3, label: '加数 B' };
+        ram[0x0C] = { type: 'data', value: 0, label: '计算结果' };
+        setNarration('已载入【基础加法 (5 + 3)】程序：将依次从内存 0x0A、0x0B 读取数据，在 ALU 中相加，最后把结果写回 0x0C。');
+      } else if (mode === 'loop') {
+        ram[0] = makeInst('LOAD', 0, 0x0A);
+        ram[1] = makeInst('LOAD', 1, 0x0B);
+        ram[2] = makeInst('MOVI', 2, 0);
+        ram[3] = makeInst('ADD', 2, 0);
+        ram[4] = makeInst('DEC', 1);
+        ram[5] = makeInst('JNZ', 0x03);
+        ram[6] = makeInst('STORE', 2, 0x0C);
+        ram[7] = makeInst('HALT');
+        ram[0x0A] = { type: 'data', value: 3, label: '被乘数' };
+        ram[0x0B] = { type: 'data', value: 4, label: '循环次数' };
+        ram[0x0C] = { type: 'data', value: 0, label: '乘积结果' };
+        setNarration('已载入【循环累加 (3 × 4)】程序：通过不断将 3 累加到 R2，并用 DEC 递减计数器 R1 配合 JNZ 条件跳转，演示 CPU 如何实现循环。');
+      } else if (mode === 'custom') {
+        const a = clampInt(document.getElementById('custom-a').value, 0, 15);
+        const b = clampInt(document.getElementById('custom-b').value, 0, 15);
+        const op = document.getElementById('custom-op').value;
+        ram[0] = makeInst('LOAD', 0, 0x0A);
+        ram[1] = makeInst('LOAD', 1, 0x0B);
+        ram[2] = makeInst(op, 0, 1);
+        ram[3] = makeInst('STORE', 0, 0x0C);
+        ram[4] = makeInst('HALT');
+        ram[0x0A] = { type: 'data', value: a, label: '输入 A' };
+        ram[0x0B] = { type: 'data', value: b, label: '输入 B' };
+        ram[0x0C] = { type: 'data', value: 0, label: '运算结果' };
+        setNarration(`已编译并载入自定义程序：计算 ${a} ${op} ${b}，汇编指令与二进制机器码已写入内存 0x00~0x04。`);
+      }
+
+      state.ram = ram;
+      updateUI();
+    }
+
+    function clampInt(val, min, max) {
+      let n = parseInt(val, 10);
+      if (isNaN(n)) n = 0;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function selectPreset(mode) {
+      ['add', 'loop', 'custom'].forEach(m => {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        if (m === mode) {
+          btn.className = 'px-2.5 py-1.5 rounded-md font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-md font-medium transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+        }
+      });
+      document.getElementById('custom-panel').classList.toggle('hidden', mode !== 'custom');
+      loadPreset(mode);
+    }
+
+    function compileCustomProgram() {
+      loadPreset('custom');
+      const msg = document.getElementById('custom-msg');
+      msg.classList.remove('hidden');
+      setTimeout(() => msg.classList.add('hidden'), 2000);
+    }
+
+    function resetSimulation() {
+      loadPreset(state.preset);
+    }
+
+    // =========================================================================
+    // 3. CPU 4 阶段微步骤执行引擎
+    // =========================================================================
+    function clearHighlights() {
+      state.highlight = {
+        cu: false, regs: false, alu: false, ram: false,
+        activeReg: -1, activeRamAddr: -1, ramAccessType: '', buses: []
+      };
+    }
+
+    function computeALU(a, b, op) {
+      a = a & 0xFF;
+      b = b & 0xFF;
+      let result = 0;
+      let carryOutFinal = 0;
+      const carriesIn = Array(8).fill(0);
+      const carriesOut = Array(8).fill(0);
+
+      if (op === 'ADD') {
+        let c = 0;
+        for (let i = 0; i < 8; i++) {
+          carriesIn[i] = c;
+          const ba = (a >> i) & 1;
+          const bb = (b >> i) & 1;
+          const sum = ba ^ bb ^ c;
+          c = (ba & bb) | (c & (ba ^ bb));
+          carriesOut[i] = c;
+          result |= (sum << i);
+        }
+        carryOutFinal = c;
+      } else if (op === 'SUB' || op === 'DEC') {
+        // 补码减法：A + (~B) + 1
+        const invB = (~b) & 0xFF;
+        let c = 1;
+        for (let i = 0; i < 8; i++) {
+          carriesIn[i] = c;
+          const ba = (a >> i) & 1;
+          const bb = (invB >> i) & 1;
+          const sum = ba ^ bb ^ c;
+          c = (ba & bb) | (c & (ba ^ bb));
+          carriesOut[i] = c;
+          result |= (sum << i);
+        }
+        carryOutFinal = a < b ? 1 : 0; // 借位标志
+      } else if (op === 'AND') {
+        result = a & b;
+      } else if (op === 'OR') {
+        result = a | b;
+      }
+
+      state.alu = {
+        a, b, op, result: result & 0xFF,
+        carriesIn, carriesOut,
+        selectedBit: state.alu.selectedBit
+      };
+      state.flags.Z = (result & 0xFF) === 0 ? 1 : 0;
+      state.flags.C = carryOutFinal;
+      return result & 0xFF;
+    }
+
+    function stepMicro() {
+      if (state.halted) {
+        setNarration('程序已执行完毕（HALT 停机状态）。点击「重置」可重新运行。');
+        stopAutoRun();
+        return;
+      }
+
+      clearHighlights();
+
+      // ---------------- 阶段 0：取指 (Fetch) ----------------
+      if (state.phase === 0) {
+        const inst = state.ram[state.pc];
+        state.ir = inst;
+        state.decoded = null;
+        state.cycle++;
+
+        state.highlight.cu = true;
+        state.highlight.ram = true;
+        state.highlight.activeRamAddr = state.pc;
+        state.highlight.ramAccessType = 'read';
+        state.highlight.buses = [
+          { from: 'cu', to: 'ram', type: 'addr' },
+          { from: 'ram', to: 'cu', type: 'data' }
+        ];
+
+        setNarration(`【1. 取指】控制单元将 PC 中的地址 ${toHex(state.pc)} 通过地址总线发给内存，读取指令「${inst.asm}」到指令寄存器 IR，随后 PC 自动加 1 指向 ${toHex(state.pc + 1)}。`);
+        state.pc = (state.pc + 1) & 0x0F;
+        state.phase = 1;
+      }
+      // ---------------- 阶段 1：译码 (Decode) ----------------
+      else if (state.phase === 1) {
+        const inst = state.ir;
+        let argsDesc = '无';
+        if (inst.op === 'LOAD' || inst.op === 'STORE') argsDesc = `R${inst.arg1}, 内存[${toHex(inst.arg2)}]`;
+        else if (inst.op === 'MOVI') argsDesc = `R${inst.arg1}, 立即数 ${inst.arg2}`;
+        else if (['ADD', 'SUB', 'AND', 'OR'].includes(inst.op)) argsDesc = `R${inst.arg1}, R${inst.arg2}`;
+        else if (inst.op === 'DEC') argsDesc = `R${inst.arg1}`;
+        else if (inst.op === 'JNZ') argsDesc = `目标地址 ${toHex(inst.arg1)}`;
+
+        state.decoded = { op: inst.op, args: argsDesc };
+        state.highlight.cu = true;
+
+        if (['ADD', 'SUB', 'AND', 'OR', 'DEC'].includes(inst.op)) {
+          state.highlight.buses = [
+            { from: 'cu', to: 'regs', type: 'ctrl' },
+            { from: 'cu', to: 'alu', type: 'ctrl' }
+          ];
+          setNarration(`【2. 译码】控制单元解析出操作码「${inst.op}」与操作数（${argsDesc}），向寄存器组和 ALU 发送控制信号，准备运算。`);
+        } else if (inst.op === 'LOAD' || inst.op === 'STORE') {
+          state.highlight.buses = [
+            { from: 'cu', to: 'ram', type: 'ctrl' },
+            { from: 'cu', to: 'regs', type: 'ctrl' }
+          ];
+          setNarration(`【2. 译码】控制单元解析出访存指令「${inst.op}」（${argsDesc}），准备在内存与寄存器之间传输数据。`);
+        } else if (inst.op === 'JNZ') {
+          state.highlight.buses = [{ from: 'cu', to: 'regs', type: 'ctrl' }];
+          setNarration(`【2. 译码】控制单元解析出条件跳转指令「JNZ ${toHex(inst.arg1)}」，准备检查零标志位 Z 是否为 0。`);
+        } else if (inst.op === 'HALT') {
+          setNarration(`【2. 译码】控制单元解析出停机指令「HALT」，准备终止程序运行。`);
+        } else {
+          setNarration(`【2. 译码】控制单元解析出指令「${inst.asm}」，准备执行。`);
+        }
+        state.phase = 2;
+      }
+      // ---------------- 阶段 2：执行 (Execute) ----------------
+      else if (state.phase === 2) {
+        const inst = state.ir;
+        state.execTemp = { result: 0, targetReg: null, targetAddr: null, jumpAddr: null };
+
+        if (inst.op === 'LOAD') {
+          const val = state.ram[inst.arg2].value;
+          state.execTemp.result = val;
+          state.execTemp.targetReg = inst.arg1;
+          state.highlight.ram = true;
+          state.highlight.activeRamAddr = inst.arg2;
+          state.highlight.ramAccessType = 'read';
+          state.highlight.buses = [
+            { from: 'cu', to: 'ram', type: 'addr' },
+            { from: 'ram', to: 'regs', type: 'data' }
+          ];
+          setNarration(`【3. 执行】地址总线定位内存 ${toHex(inst.arg2)}，读取到数据 ${val}（二进制 ${toBin(val)}），正通过数据总线送往寄存器 R${inst.arg1}。`);
+        } else if (inst.op === 'STORE') {
+          const val = state.regs[inst.arg1];
+          state.execTemp.result = val;
+          state.execTemp.targetAddr = inst.arg2;
+          state.highlight.regs = true;
+          state.highlight.activeReg = inst.arg1;
+          state.highlight.ram = true;
+          state.highlight.activeRamAddr = inst.arg2;
+          state.highlight.ramAccessType = 'write';
+          state.highlight.buses = [
+            { from: 'cu', to: 'ram', type: 'addr' },
+            { from: 'regs', to: 'ram', type: 'data' }
+          ];
+          setNarration(`【3. 执行】从寄存器 R${inst.arg1} 取出数据 ${val}，经由数据总线发送至内存地址 ${toHex(inst.arg2)} 准备写入。`);
+        } else if (inst.op === 'MOVI') {
+          state.execTemp.result = inst.arg2;
+          state.execTemp.targetReg = inst.arg1;
+          state.highlight.cu = true;
+          state.highlight.buses = [{ from: 'cu', to: 'regs', type: 'data' }];
+          setNarration(`【3. 执行】控制单元将立即数 ${inst.arg2} 直接送上数据总线，准备写入寄存器 R${inst.arg1}。`);
+        } else if (['ADD', 'SUB', 'AND', 'OR'].includes(inst.op)) {
+          const a = state.regs[inst.arg1];
+          const b = state.regs[inst.arg2];
+          const res = computeALU(a, b, inst.op);
+          state.execTemp.result = res;
+          state.execTemp.targetReg = inst.arg1;
+          state.highlight.regs = true;
+          state.highlight.alu = true;
+          state.highlight.buses = [{ from: 'regs', to: 'alu', type: 'data' }];
+          setNarration(`【3. 执行】寄存器将 R${inst.arg1}(${a}) 与 R${inst.arg2}(${b}) 送入 ALU，经过内部逻辑门逐位运算得到结果 ${res}（二进制 ${toBin(res)}），同时更新标志位 Z=${state.flags.Z}, C=${state.flags.C}。`);
+        } else if (inst.op === 'DEC') {
+          const a = state.regs[inst.arg1];
+          const res = computeALU(a, 1, 'DEC');
+          state.execTemp.result = res;
+          state.execTemp.targetReg = inst.arg1;
+          state.highlight.regs = true;
+          state.highlight.alu = true;
+          state.highlight.buses = [{ from: 'regs', to: 'alu', type: 'data' }];
+          setNarration(`【3. 执行】ALU 将寄存器 R${inst.arg1}(${a}) 减 1，得到 ${res}，更新零标志位 Z=${state.flags.Z}。`);
+        } else if (inst.op === 'JNZ') {
+          state.highlight.cu = true;
+          state.highlight.regs = true;
+          if (state.flags.Z === 0) {
+            state.execTemp.jumpAddr = inst.arg1;
+            setNarration(`【3. 执行】检测到零标志位 Z = 0（上次运算结果不为 0），跳转条件成立！准备将 PC 修改为 ${toHex(inst.arg1)}。`);
+          } else {
+            setNarration(`【3. 执行】检测到零标志位 Z = 1（计数器已归零），跳转条件不成立，循环结束，继续顺序执行下一条指令。`);
+          }
+        } else if (inst.op === 'HALT') {
+          state.halted = true;
+          state.highlight.cu = true;
+          stopAutoRun();
+          setNarration(`【3. 执行】执行 HALT 指令，CPU 停止时钟周期。最终计算结果已保存在内存 0x0C 中（值为 ${state.ram[0x0C].value}）。`);
+          updateUI();
+          return;
+        }
+        state.phase = 3;
+      }
+      // ---------------- 阶段 3：写回 (Writeback) ----------------
+      else if (state.phase === 3) {
+        const inst = state.ir;
+        if (state.execTemp.targetReg !== null) {
+          const r = state.execTemp.targetReg;
+          state.regs[r] = state.execTemp.result;
+          state.highlight.regs = true;
+          state.highlight.activeReg = r;
+          if (['ADD', 'SUB', 'AND', 'OR', 'DEC'].includes(inst.op)) {
+            state.highlight.alu = true;
+            state.highlight.buses = [{ from: 'alu', to: 'regs', type: 'data' }];
+          }
+          setNarration(`【4. 写回】运算/读取结果 ${state.execTemp.result} 已成功写回寄存器 R${r}。本条指令周期完成！`);
+        } else if (state.execTemp.targetAddr !== null) {
+          const addr = state.execTemp.targetAddr;
+          state.ram[addr].value = state.execTemp.result;
+          state.highlight.ram = true;
+          state.highlight.activeRamAddr = addr;
+          state.highlight.ramAccessType = 'write';
+          setNarration(`【4. 写回】数据 ${state.execTemp.result} 已正式写入内存地址 ${toHex(addr)}。本条指令周期完成！`);
+        } else if (state.execTemp.jumpAddr !== null) {
+          state.pc = state.execTemp.jumpAddr;
+          state.highlight.cu = true;
+          setNarration(`【4. 写回】程序计数器 PC 已更新为跳转目标地址 ${toHex(state.pc)}，下一周期将从此处继续取指！`);
+        } else {
+          setNarration(`【4. 写回】无需写回数据，准备进入下一条指令的取指阶段。`);
+        }
+        state.phase = 0;
+      }
+
+      updateUI();
+    }
+
+    // 执行完整一条指令（直到回到 phase 0 或停机）
+    function stepInstruction() {
+      if (state.halted) return;
+      do {
+        stepMicro();
+      } while (state.phase !== 0 && !state.halted);
+    }
+
+    function toggleAutoRun() {
+      if (state.autoTimer) {
+        stopAutoRun();
+      } else {
+        if (state.halted) resetSimulation();
+        document.getElementById('auto-icon').textContent = '⏸';
+        document.getElementById('auto-text').textContent = '暂停';
+        document.getElementById('btn-auto').classList.replace('bg-emerald-600', 'bg-amber-600');
+        document.getElementById('btn-auto').classList.replace('hover:bg-emerald-500', 'hover:bg-amber-500');
+        stepMicro();
+        state.autoTimer = setInterval(() => {
+          if (state.halted) {
+            stopAutoRun();
+          } else {
+            stepMicro();
+          }
+        }, state.speedMs);
+      }
+    }
+
+    function stopAutoRun() {
+      if (state.autoTimer) {
+        clearInterval(state.autoTimer);
+        state.autoTimer = null;
+      }
+      document.getElementById('auto-icon').textContent = '▶';
+      document.getElementById('auto-text').textContent = '自动运行';
+      document.getElementById('btn-auto').classList.replace('bg-amber-600', 'bg-emerald-600');
+      document.getElementById('btn-auto').classList.replace('hover:bg-amber-500', 'hover:bg-emerald-500');
+    }
+
+    function updateSpeedLabel() {
+      const val = parseInt(document.getElementById('speed-slider').value, 10);
+      const map = { 1: 1600, 2: 1000, 3: 600, 4: 350, 5: 180 };
+      state.speedMs = map[val];
+      document.getElementById('speed-label').textContent = (state.speedMs / 1000).toFixed(2).replace(/0$/, '') + 's';
+      if (state.autoTimer) {
+        stopAutoRun();
+        toggleAutoRun();
+      }
+    }
+
+    function setNarration(text) {
+      document.getElementById('narration-text').textContent = text;
+    }
+
+    // =========================================================================
+    // 4. UI 渲染与二进制 ALU 显微镜
+    // =========================================================================
+    function selectBit(bitIndex) {
+      state.alu.selectedBit = bitIndex;
+      renderALUMicroscope();
+    }
+
+    function updateUI() {
+      // 1. 周期阶段进度条
+      const activeStage = state.halted ? -1 : (state.cycle === 0 ? -1 : (state.phase === 0 ? 3 : state.phase - 1));
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`stage-${i}`);
+        const num = el.querySelector('.stage-num');
+        if (i === activeStage) {
+          el.className = 'stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-cyan-400 bg-cyan-950/50 shadow-md shadow-cyan-500/15 transition-all';
+          num.className = 'w-5 h-5 rounded-full bg-cyan-400 text-slate-950 text-xs font-bold flex items-center justify-center stage-num';
+        } else {
+          el.className = 'stage-pill flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/60 transition-all opacity-75';
+          num.className = 'w-5 h-5 rounded-full bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center stage-num';
+        }
+      }
+
+      document.getElementById('cycle-counter').textContent =
+        `时钟周期: ${state.cycle} | 状态: ${state.halted ? '已停机 (HALT)' : (state.cycle === 0 ? '就绪' : '运行中')}`;
+
+      // 2. 控制单元 (CU)
+      document.getElementById('val-pc-hex').textContent = toHex(state.pc);
+      document.getElementById('val-pc-bin').textContent = toBin(state.pc, 4);
+      document.getElementById('val-ir-asm').textContent = state.ir ? state.ir.asm : '--';
+      document.getElementById('val-ir-bin').textContent = state.ir ? state.ir.bin : '0000 0000 00000000';
+      document.getElementById('val-decode-op').textContent = state.decoded ? state.decoded.op : '--';
+      document.getElementById('val-decode-args').textContent = state.decoded ? state.decoded.args : '--';
+
+      const cuBadge = document.getElementById('cu-status-badge');
+      const stageNames = ['FETCH', 'DECODE', 'EXECUTE', 'WRITEBACK'];
+      cuBadge.textContent = state.halted ? 'HALT' : (activeStage >= 0 ? stageNames[activeStage] : 'READY');
+      cuBadge.className = activeStage >= 0
+        ? 'text-[10px] font-mono-code px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+        : 'text-[10px] font-mono-code px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+
+      // 3. 寄存器组
+      const regsGrid = document.getElementById('registers-grid');
+      regsGrid.innerHTML = state.regs.map((val, idx) => {
+        const isAct = state.highlight.activeReg === idx;
+        return `
+          <div class="rounded-lg px-3 py-2 border transition-all ${isAct ? 'bg-amber-950/40 border-amber-400 shadow-md shadow-amber-500/20' : 'bg-slate-900/90 border-slate-800'}">
+            <div class="flex items-center justify-between">
+              <span class="font-mono-code text-xs font-bold ${isAct ? 'text-amber-300' : 'text-slate-300'}">${REG_NAMES[idx]}</span>
+              <span class="font-mono-code text-sm font-bold text-white">${val}</span>
+            </div>
+            <div class="font-mono-code text-[10px] text-slate-400 mt-1 tracking-wider">${toBin(val, 8)}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 标志位
+      const fz = document.getElementById('flag-z');
+      const fc = document.getElementById('flag-c');
+      fz.childNodes[0].nodeValue = `Z: ${state.flags.Z}`;
+      fc.childNodes[0].nodeValue = `C: ${state.flags.C}`;
+      fz.className = `tooltip-trigger px-2 py-0.5 rounded text-[10px] font-mono-code font-bold border transition-all ${state.flags.Z ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-400'}`;
+      fc.className = `tooltip-trigger px-2 py-0.5 rounded text-[10px] font-mono-code font-bold border transition-all ${state.flags.C ? 'border-amber-400 bg-amber-500/20 text-amber-300' : 'border-slate-700 bg-slate-900 text-slate-400'}`;
+
+      // 4. ALU 与显微镜
+      renderALUMicroscope();
+
+      // 5. 内存 (RAM)
+      renderRAM();
+
+      // 6. 组件发光边框
+      document.getElementById('box-cu').classList.toggle('glow-cyan', state.highlight.cu);
+      document.getElementById('box-regs').classList.toggle('glow-amber', state.highlight.regs);
+      document.getElementById('box-alu').classList.toggle('glow-emerald', state.highlight.alu);
+      document.getElementById('box-ram').classList.toggle('glow-cyan', state.highlight.ram);
+
+      // 7. 重绘 SVG 动态总线
+      drawBuses();
+    }
+
+    function renderALUMicroscope() {
+      const { a, b, op, result, carriesIn, carriesOut, selectedBit } = state.alu;
+      document.getElementById('alu-in-a').textContent = a;
+      document.getElementById('alu-in-a-bin').textContent = toBin(a, 8);
+      document.getElementById('alu-in-b').textContent = b;
+      document.getElementById('alu-in-b-bin').textContent = toBin(b, 8);
+      document.getElementById('alu-op-badge').textContent = op;
+      document.getElementById('alu-out').textContent = result;
+      document.getElementById('alu-out-bin').textContent = toBin(result, 8);
+
+      const isArith = (op === 'ADD' || op === 'SUB' || op === 'DEC');
+      const bShown = (op === 'SUB' || op === 'DEC') ? ((~b) & 0xFF) : b;
+
+      const buildRow = (label, getBit, colorClass) => {
+        let html = `<tr class="border-t border-slate-800/80"><td class="text-left pr-2 py-1.5 text-[11px] font-sans text-slate-400 whitespace-nowrap">${label}</td>`;
+        for (let i = 7; i >= 0; i--) {
+          const bit = getBit(i);
+          const isSel = i === selectedBit;
+          html += `
+            <td onclick="selectBit(${i})" class="py-1.5 cursor-pointer transition-all rounded ${isSel ? 'bg-cyan-500/20 ring-1 ring-cyan-400' : 'hover:bg-slate-800/70'}">
+              <span class="inline-block w-5 h-5 leading-5 rounded text-center font-bold ${bit ? colorClass : 'text-slate-600'}">${bit}</span>
+            </td>
+          `;
+        }
+        return html + '</tr>';
+      };
+
+      const tbody = document.getElementById('alu-bit-table');
+      tbody.innerHTML =
+        (isArith ? buildRow('进位 Cin', (i) => carriesIn[i], 'bg-cyan-500/20 text-cyan-300') : '') +
+        buildRow('输入 A', (i) => (a >> i) & 1, 'bg-amber-500/20 text-amber-300') +
+        buildRow((op === 'SUB' || op === 'DEC') ? '反码 ~B' : '输入 B', (i) => (bShown >> i) & 1, 'bg-amber-500/20 text-amber-300') +
+        buildRow('结果 Out', (i) => (result >> i) & 1, 'bg-emerald-500/25 text-emerald-300');
+
+      // 渲染右侧逻辑门透视
+      const bi = selectedBit;
+      const ba = (a >> bi) & 1;
+      const bb = (bShown >> bi) & 1;
+      const cin = carriesIn[bi];
+      const cout = carriesOut[bi];
+      const outBit = (result >> bi) & 1;
+
+      document.getElementById('inspector-bit-label').textContent = `Bit ${bi}`;
+      const modeLabel = document.getElementById('inspector-mode-label');
+      const gateBox = document.getElementById('gate-visualizer');
+
+      if (isArith) {
+        modeLabel.textContent = '1位全加器 (XOR + AND)';
+        const xor1 = ba ^ bb;
+        const and1 = ba & bb;
+        const and2 = cin & xor1;
+        gateBox.innerHTML = `
+          <div class="flex items-center justify-between bg-slate-950/90 px-2.5 py-1.5 rounded-lg border ${xor1 ? 'border-emerald-500/60 text-emerald-300' : 'border-slate-800 text-slate-400'}">
+            <span>XOR 门 (A ⊕ B)</span>
+            <span class="font-bold">${ba} ⊕ ${bb} = ${xor1}</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-950/90 px-2.5 py-1.5 rounded-lg border ${outBit ? 'border-emerald-500/60 text-emerald-300' : 'border-slate-800 text-slate-400'}">
+            <span>XOR 门 (本位和 Sum)</span>
+            <span class="font-bold">${xor1} ⊕ Cin(${cin}) = ${outBit}</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-950/90 px-2.5 py-1.5 rounded-lg border ${cout ? 'border-cyan-500/60 text-cyan-300' : 'border-slate-800 text-slate-400'}">
+            <span>AND/OR (进位 Cout)</span>
+            <span class="font-bold">(${and1} | ${and2}) = ${cout}</span>
+          </div>
+        `;
+      } else if (op === 'AND') {
+        modeLabel.textContent = '与门 (AND Gate)';
+        gateBox.innerHTML = `
+          <div class="bg-slate-950/90 p-3 rounded-lg border ${outBit ? 'border-emerald-500/60 text-emerald-300' : 'border-slate-800 text-slate-400'} text-center">
+            <div class="text-[11px] text-slate-400 mb-1">仅当两位都为 1 时输出 1</div>
+            <div class="text-sm font-bold">A(${ba}) &amp; B(${bb}) = ${outBit}</div>
+          </div>
+        `;
+      } else if (op === 'OR') {
+        modeLabel.textContent = '或门 (OR Gate)';
+        gateBox.innerHTML = `
+          <div class="bg-slate-950/90 p-3 rounded-lg border ${outBit ? 'border-emerald-500/60 text-emerald-300' : 'border-slate-800 text-slate-400'} text-center">
+            <div class="text-[11px] text-slate-400 mb-1">任意一位为 1 即输出 1</div>
+            <div class="text-sm font-bold">A(${ba}) | B(${bb}) = ${outBit}</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderRAM() {
+      const instContainer = document.getElementById('ram-inst-list');
+      const dataContainer = document.getElementById('ram-data-list');
+
+      let instHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const cell = state.ram[i];
+        const isPC = state.pc === i && !state.halted;
+        const isActive = state.highlight.activeRamAddr === i;
+        const rowClass = isActive
+          ? 'bg-cyan-950/60 border-cyan-400 shadow-sm shadow-cyan-500/20'
+          : (isPC ? 'bg-slate-800/90 border-cyan-500/50' : 'bg-slate-950/70 border-slate-800/80');
+
+        instHTML += `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs font-mono-code transition-all ${rowClass}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] ${isPC ? 'text-cyan-300 font-bold' : 'text-slate-500'}">${toHex(i)}</span>
+              ${isPC ? '<span class="text-[9px] px-1 rounded bg-cyan-500/20 text-cyan-300 font-sans">PC</span>' : ''}
+              <span class="truncate font-semibold ${cell.op === 'NOP' ? 'text-slate-600' : 'text-slate-200'}">${cell.asm}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 hidden sm:inline shrink-0 ml-2">${cell.bin}</span>
+          </div>
+        `;
+      }
+      instContainer.innerHTML = instHTML;
+
+      let dataHTML = '';
+      for (let i = 10; i < 16; i++) {
+        const cell = state.ram[i];
+        const isActive = state.highlight.activeRamAddr === i;
+        const isWrite = isActive && state.highlight.ramAccessType === 'write';
+        const rowClass = isWrite
+          ? 'bg-emerald-950/50 border-emerald-400 shadow-sm shadow-emerald-500/20'
+          : (isActive ? 'bg-amber-950/50 border-amber-400 shadow-sm shadow-amber-500/20' : 'bg-slate-950/70 border-slate-800/80');
+
+        dataHTML += `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs font-mono-code transition-all ${rowClass}">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">${toHex(i)}</span>
+              ${cell.label ? `<span class="text-[10px] font-sans px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${cell.label}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-amber-300">${cell.value}</span>
+              <span class="text-[10px] text-slate-500">${toBin(cell.value, 8)}</span>
+            </div>
+          </div>
+        `;
+      }
+      dataContainer.innerHTML = dataHTML;
+    }
+
+    // =========================================================================
+    // 5. 动态 SVG 总线绘制（带发光数据包动画）
+    // =========================================================================
+    function drawBuses() {
+      const svg = document.getElementById('bus-svg');
+      const stage = document.getElementById('architecture-stage');
+      if (!svg || !stage || window.innerWidth < 1024) return;
+
+      const stageRect = stage.getBoundingClientRect();
+      const getAnchor = (id, side) => {
+        const rect = document.getElementById(id).getBoundingClientRect();
+        const x = rect.left - stageRect.left;
+        const y = rect.top - stageRect.top;
+        if (side === 'right') return { x: x + rect.width, y: y + rect.height / 2 };
+        if (side === 'left') return { x: x, y: y + rect.height / 2 };
+        if (side === 'bottom') return { x: x + rect.width / 2, y: y + rect.height };
+        if (side === 'top') return { x: x + rect.width / 2, y: y };
+        return { x: x + rect.width / 2, y: y + rect.height / 2 };
+      };
+
+      const cu = { r: getAnchor('box-cu', 'right'), b: getAnchor('box-cu', 'bottom') };
+      const regs = { l: getAnchor('box-regs', 'left'), r: getAnchor('box-regs', 'right'), b: getAnchor('box-regs', 'bottom') };
+      const alu = { t: getAnchor('box-alu', 'top') };
+      const ram = { l: getAnchor('box-ram', 'left') };
+
+      // 定义基础静态总线路径
+      const paths = [
+        { key: 'cu-regs', d: `M ${cu.r.x} ${cu.r.y} L ${regs.l.x} ${regs.l.y}` },
+        { key: 'cu-alu',  d: `M ${cu.b.x} ${cu.b.y} L ${cu.b.x} ${alu.t.y}` },
+        { key: 'regs-alu', d: `M ${regs.b.x} ${regs.b.y} L ${regs.b.x} ${alu.t.y}` },
+        { key: 'regs-ram', d: `M ${regs.r.x} ${regs.r.y} L ${ram.l.x} ${regs.r.y}` },
+        { key: 'cu-ram', d: `M ${cu.r.x} ${cu.r.y - 26} L ${ram.l.x - 18} ${cu.r.y - 26} L ${ram.l.x - 18} ${ram.l.y - 40} L ${ram.l.x} ${ram.l.y - 40}` }
+      ];
+
+      let svgContent = `
+        <defs>
+          <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+      `;
+
+      // 绘制底色静态线
+      paths.forEach(p => {
+        svgContent += `<path d="${p.d}" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />`;
+      });
+
+      // 绘制当前激活的动态总线与发光数据包
+      const colorMap = { addr: '#22d3ee', data: '#fbbf24', ctrl: '#10b981' };
+      state.highlight.buses.forEach((bus, idx) => {
+        const color = colorMap[bus.type] || '#22d3ee';
+        let d = '';
+        if (bus.from === 'cu' && bus.to === 'ram') {
+          d = `M ${cu.r.x} ${cu.r.y - 26} L ${ram.l.x - 18} ${cu.r.y - 26} L ${ram.l.x - 18} ${ram.l.y - 40} L ${ram.l.x} ${ram.l.y - 40}`;
+        } else if (bus.from === 'ram' && bus.to === 'cu') {
+          d = `M ${ram.l.x} ${ram.l.y - 20} L ${ram.l.x - 12} ${ram.l.y - 20} L ${ram.l.x - 12} ${cu.r.y - 12} L ${cu.r.x} ${cu.r.y - 12}`;
+        } else if (bus.from === 'cu' && bus.to === 'regs') {
+          d = `M ${cu.r.x} ${cu.r.y} L ${regs.l.x} ${regs.l.y}`;
+        } else if (bus.from === 'cu' && bus.to === 'alu') {
+          d = `M ${cu.b.x} ${cu.b.y} L ${cu.b.x} ${alu.t.y}`;
+        } else if (bus.from === 'regs' && bus.to === 'alu') {
+          d = `M ${regs.b.x} ${regs.b.y} L ${regs.b.x} ${alu.t.y}`;
+        } else if (bus.from === 'alu' && bus.to === 'regs') {
+          d = `M ${regs.b.x} ${alu.t.y} L ${regs.b.x} ${regs.b.y}`;
+        } else if (bus.from === 'regs' && bus.to === 'ram') {
+          d = `M ${regs.r.x} ${regs.r.y} L ${ram.l.x} ${regs.r.y}`;
+        } else if (bus.from === 'ram' && bus.to === 'regs') {
+          d = `M ${ram.l.x} ${regs.r.y} L ${regs.r.x} ${regs.r.y}`;
+        }
+
+        if (d) {
+          const pathId = `active-bus-${idx}`;
+          svgContent += `
+            <path id="${pathId}" d="${d}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" class="bus-flow" opacity="0.9" />
+            <circle r="5" fill="${color}" filter="url(#glow-dot)">
+              <animateMotion dur="0.9s" repeatCount="indefinite">
+                <mpath href="#${pathId}" />
+              </animateMotion>
+            </circle>
+          `;
+        }
+      });
+
+      svg.innerHTML = svgContent;
+    }
+
+    // 窗口缩放时重新对齐总线
+    window.addEventListener('resize', drawBuses);
+    window.onload = () => {
+      loadPreset('add');
+      setTimeout(drawBuses, 100);
+    };
+  </script>
+</body>
+</html>

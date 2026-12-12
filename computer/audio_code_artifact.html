@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音频原理交互实验室 | Audio Principles Interactive Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans SC"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        lab: {
+                            bg: '#090d16',
+                            panel: 'rgba(17, 24, 39, 0.72)',
+                            border: 'rgba(56, 189, 248, 0.18)',
+                            cyan: '#06b6d4',
+                            amber: '#f59e0b',
+                            violet: '#8b5cf6',
+                            emerald: '#10b981'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.08) 0%, transparent 40%);
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* 玻璃拟态卡片 */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-card-inner {
+            background: rgba(9, 13, 22, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        /* 自定义滑块样式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.8);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #22d3ee;
+            margin-top: -6px;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+            border: 2px solid #ffffff;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+        input[type="range"]:hover::-webkit-slider-thumb {
+            transform: scale(1.15);
+        }
+        input[type="range"].slider-amber::-webkit-slider-thumb {
+            background: #fbbf24;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+        }
+        input[type="range"].slider-violet::-webkit-slider-thumb {
+            background: #a78bfa;
+            box-shadow: 0 0 12px rgba(167, 139, 250, 0.7);
+        }
+
+        /* 示波器网格背景 */
+        .oscilloscope-bg {
+            background-color: #060911;
+            background-image: 
+                linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        /* 呼吸灯效 */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+            50% { box-shadow: 0 0 22px rgba(16, 185, 129, 0.8); }
+        }
+        .audio-active-glow {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- 顶部导航栏与全局声音控制器 -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <!-- Logo 标题 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-violet-600/20 border border-cyan-400/30 flex items-center justify-center shadow-inner">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-violet-300 bg-clip-text text-transparent">
+                                音频原理交互实验室
+                            </h1>
+                            <p class="text-xs text-slate-400 hidden sm:block">Web Audio 实时合成 · 声学物理可视化</p>
+                        </div>
+                    </div>
+
+                    <!-- 移动端全局声音开关 -->
+                    <button id="globalAudioBtnMobile" onclick="toggleGlobalAudio()" class="md:hidden flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-sm transition-all border border-slate-700 bg-slate-800/90 text-slate-300">
+                        <span class="audio-dot w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                        <span class="audio-label">开启声音</span>
+                    </button>
+                </div>
+
+                <!-- 模块导航标签 -->
+                <nav class="flex overflow-x-auto pb-1 md:pb-0 gap-1.5 sm:gap-2 no-scrollbar" aria-label="实验模块切换">
+                    <button onclick="switchTab(0)" id="tab-0" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-sm">
+                        1. 声波三要素与音色
+                    </button>
+                    <button onclick="switchTab(1)" id="tab-1" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+                        2. 空气分子纵波
+                    </button>
+                    <button onclick="switchTab(2)" id="tab-2" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+                        3. 叠加与主动降噪
+                    </button>
+                    <button onclick="switchTab(3)" id="tab-3" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+                        4. 模数转换 (ADC)
+                    </button>
+                </nav>
+
+                <!-- 桌面端全局声音开关 -->
+                <div class="hidden md:flex items-center gap-3">
+                    <div class="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-800">
+                        <span class="text-xs text-slate-400">主音量</span>
+                        <input type="range" id="masterVolSlider" min="0" max="100" value="35" class="w-20" oninput="updateMasterVolume(this.value)">
+                    </div>
+                    <button id="globalAudioBtnDesktop" onclick="toggleGlobalAudio()" class="flex items-center gap-2.5 px-4 py-2 rounded-xl font-semibold text-sm transition-all border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-cyan-500/50">
+                        <span class="audio-dot w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+                        <span class="audio-label">开启声音</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 提示条：首次引导开启声音 -->
+    <div id="audioHintBanner" class="bg-gradient-to-r from-cyan-950/90 via-slate-900/90 to-violet-950/90 border-b border-cyan-500/20 px-4 py-2 text-center text-xs sm:text-sm text-cyan-200 flex items-center justify-center gap-2">
+        <span>🔊 点击右上角 <strong class="text-white underline cursor-pointer" onclick="toggleGlobalAudio()">“开启声音”</strong> 按钮，即可边拖动滑块边实时聆听声学变化（已内置防爆音平滑包络保护）。</span>
+    </div>
+
+    <!-- 主内容区域 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- =====================================================================
+             模块 1：声波三要素与音色（波形实验室）
+        ===================================================================== -->
+        <section id="module-0" class="module-section space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧/上方：主示波器与频谱分析双视窗 -->
+                <div class="lg:col-span-8 space-y-4">
+                    <!-- 实时示波器 -->
+                    <div class="glass-panel rounded-2xl p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                                <h2 class="text-base font-semibold text-white">时域示波器 (Oscilloscope)</h2>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+                                <span class="px-2 py-1 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300" id="m1-period-badge">周期 T = 2.27 ms</span>
+                                <span class="px-2 py-1 rounded bg-amber-950/60 border border-amber-500/30 text-amber-300" id="m1-wavelength-badge">波长 λ = 0.78 m</span>
+                                <span class="px-2 py-1 rounded bg-violet-950/60 border border-violet-500/30 text-violet-300" id="m1-db-badge">相对声压 = -6.0 dB</span>
+                            </div>
+                        </div>
+                        <div class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden oscilloscope-bg border border-slate-800">
+                            <canvas id="canvas-m1-wave" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- 频谱 / 谐波（泛音）分析柱状图 -->
+                    <div class="glass-panel rounded-2xl p-4 sm:p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                                <h3 class="text-base font-semibold text-white">频域谐波分布 (Harmonics / 泛音结构)</h3>
+                            </div>
+                            <span class="text-xs text-slate-400">基频 (f₀) + 整数倍泛音 = 独特音色</span>
+                        </div>
+                        <div class="relative w-full h-44 rounded-xl overflow-hidden oscilloscope-bg border border-slate-800">
+                            <canvas id="canvas-m1-spectrum" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：交互控制面板 -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="glass-panel rounded-2xl p-5 space-y-6">
+                        <h3 class="text-base font-semibold text-white border-b border-slate-800 pb-3">声波参数控制台</h3>
+
+                        <!-- 1. 频率控制（音调） -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-medium text-cyan-300">频率 Frequency (音调高低)</label>
+                                <span id="m1-freq-val" class="font-mono text-sm font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700">440 Hz (A4)</span>
+                            </div>
+                            <input type="range" id="m1-freq" min="50" max="1500" value="440" class="w-full" oninput="updateM1Params()">
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>50 Hz (低沉浑厚)</span>
+                                <span>440 Hz (标准音)</span>
+                                <span>1500 Hz (尖锐明亮)</span>
+                            </div>
+                            <!-- 快捷音符按钮 -->
+                            <div class="grid grid-cols-4 gap-1.5 pt-1">
+                                <button onclick="setM1Freq(110)" class="py-1 text-xs rounded-lg bg-slate-800/90 hover:bg-cyan-900/50 border border-slate-700 text-slate-300 transition">110Hz (A2)</button>
+                                <button onclick="setM1Freq(261.6)" class="py-1 text-xs rounded-lg bg-slate-800/90 hover:bg-cyan-900/50 border border-slate-700 text-slate-300 transition">262Hz (C4)</button>
+                                <button onclick="setM1Freq(440)" class="py-1 text-xs rounded-lg bg-slate-800/90 hover:bg-cyan-900/50 border border-slate-700 text-slate-300 transition">440Hz (A4)</button>
+                                <button onclick="setM1Freq(880)" class="py-1 text-xs rounded-lg bg-slate-800/90 hover:bg-cyan-900/50 border border-slate-700 text-slate-300 transition">880Hz (A5)</button>
+                            </div>
+                        </div>
+
+                        <!-- 2. 振幅控制（响度） -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-medium text-amber-300">振幅 Amplitude (响度大小)</label>
+                                <span id="m1-amp-val" class="font-mono text-sm font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700">50% (-6.0 dB)</span>
+                            </div>
+                            <input type="range" id="m1-amp" min="0" max="100" value="50" class="w-full slider-amber" oninput="updateM1Params()">
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>0% (静音)</span>
+                                <span>50% (适中)</span>
+                                <span>100% (最大声压)</span>
+                            </div>
+                        </div>
+
+                        <!-- 3. 波形切换（音色） -->
+                        <div class="space-y-2.5">
+                            <label class="text-sm font-medium text-violet-300 block">波形选择 Waveform (决定音色)</label>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button onclick="setM1Wave('sine')" id="wave-btn-sine" class="wave-type-btn p-3 rounded-xl border border-violet-400/60 bg-violet-500/20 text-left transition">
+                                    <div class="font-semibold text-sm text-white">正弦波 Sine</div>
+                                    <div class="text-[11px] text-slate-300 mt-0.5">纯净无泛音 · 类似音叉/长笛</div>
+                                </button>
+                                <button onclick="setM1Wave('triangle')" id="wave-btn-triangle" class="wave-type-btn p-3 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 text-left transition">
+                                    <div class="font-semibold text-sm text-white">三角波 Triangle</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">含弱奇次泛音 · 柔和圆润</div>
+                                </button>
+                                <button onclick="setM1Wave('square')" id="wave-btn-square" class="wave-type-btn p-3 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 text-left transition">
+                                    <div class="font-semibold text-sm text-white">方波 Square</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">强奇次泛音 · 类似单簧管/游戏机</div>
+                                </button>
+                                <button onclick="setM1Wave('sawtooth')" id="wave-btn-sawtooth" class="wave-type-btn p-3 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 text-left transition">
+                                    <div class="font-semibold text-sm text-white">锯齿波 Sawtooth</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">全套奇偶泛音 · 弦乐/铜管质感</div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部核心原理解析卡片 -->
+            <div class="glass-panel rounded-2xl p-5 border-l-4 border-l-cyan-400">
+                <h4 class="text-sm font-bold text-cyan-300 uppercase tracking-wider mb-2">💡 核心原理解析：为什么钢琴和小提琴演奏同一个音符，听起来完全不同？</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-cyan-300 block mb-1">1. 频率 (Frequency) → 音调</strong>
+                        每秒钟声波完整振动的次数，单位赫兹 (Hz)。频率越高，周期 <span class="font-mono text-cyan-200">T=1/f</span> 越短，波长 <span class="font-mono text-amber-200">λ=c/f</span> 越密，听起来声音越尖锐。
+                    </div>
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-amber-300 block mb-1">2. 振幅 (Amplitude) → 响度</strong>
+                        空气分子偏离平衡位置的最大距离。振幅越大，声波携带的能量越强，人耳感受到的音量（分贝 dB）就越大。
+                    </div>
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-violet-300 block mb-1">3. 波形 (Waveform) → 音色</strong>
+                        自然界几乎没有纯正弦波。乐器发声时，除了基频 <span class="font-mono">f₀</span> 外，还会伴随 <span class="font-mono">2f₀, 3f₀...</span> 等<strong>谐波（泛音）</strong>。不同泛音的强弱比例叠加出独特的波形形状，这就是音色。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             模块 2：声音的物理本质（空气分子纵波模拟）
+        ===================================================================== -->
+        <section id="module-1" class="module-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧：纵波粒子动画 + 同步气压曲线 -->
+                <div class="lg:col-span-8 glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <h2 class="text-base font-semibold text-white">空气分子纵波传播与气压分布同步模拟</h2>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="flex items-center gap-1.5 text-amber-300"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 密部 (高压压缩区)</span>
+                            <span class="flex items-center gap-1.5 text-cyan-400"><span class="w-2.5 h-2.5 rounded-full bg-cyan-900 border border-cyan-400 inline-block"></span> 疏部 (低压稀疏区)</span>
+                        </div>
+                    </div>
+
+                    <!-- 粒子纵波画布 -->
+                    <div class="relative w-full h-56 sm:h-64 rounded-xl overflow-hidden bg-[#060911] border border-slate-800">
+                        <canvas id="canvas-m2-particles" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2.5 left-3 text-[11px] font-mono text-slate-400 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
+                            扬声器振膜 → 推动空气分子左右往复运动（粒子本身不随波远走！）
+                        </div>
+                    </div>
+
+                    <!-- 底部对齐的气压变化波形图 -->
+                    <div class="relative w-full h-44 rounded-xl overflow-hidden oscilloscope-bg border border-slate-800">
+                        <canvas id="canvas-m2-pressure" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2.5 left-3 text-[11px] font-mono text-cyan-300 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
+                            瞬时局部气压曲线 ΔP(x,t) —— 波形波峰对应分子最密集处，波谷对应最稀疏处
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：控制面板 -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="glass-panel rounded-2xl p-5 space-y-6">
+                        <h3 class="text-base font-semibold text-white border-b border-slate-800 pb-3">声学物理场参数</h3>
+
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-medium text-cyan-300">振膜振动频率 (慢动作观测)</label>
+                                <span id="m2-freq-val" class="font-mono text-sm font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg">1.5 Hz (演示)</span>
+                            </div>
+                            <input type="range" id="m2-freq" min="0.5" max="4.0" step="0.1" value="1.5" class="w-full" oninput="updateM2Params()">
+                            <p class="text-[11px] text-slate-400">真实人耳听觉为 20Hz~20kHz，此处放慢约 150 倍以便肉眼观察分子疏密传递。</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-medium text-amber-300">扬声器推力振幅</label>
+                                <span id="m2-amp-val" class="font-mono text-sm font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg">70%</span>
+                            </div>
+                            <input type="range" id="m2-amp" min="10" max="100" value="70" class="w-full slider-amber" oninput="updateM2Params()">
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-medium text-violet-300">介质声速 (Propagation Speed)</label>
+                                <span id="m2-speed-val" class="font-mono text-sm font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg">标准空气 (343 m/s)</span>
+                            </div>
+                            <input type="range" id="m2-speed" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full slider-violet" oninput="updateM2Params()">
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>低温/重气体 (慢)</span>
+                                <span>常温空气</span>
+                                <span>高温/氦气 (快)</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button id="m2-highlight-btn" onclick="toggleM2Tracer()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-sm font-medium transition flex items-center justify-center gap-2">
+                                <span>🎯 高亮追踪单个空气分子运动轨迹</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部核心原理解析卡片 -->
+            <div class="glass-panel rounded-2xl p-5 border-l-4 border-l-amber-400">
+                <h4 class="text-sm font-bold text-amber-300 uppercase tracking-wider mb-2">💡 核心原理解析：声波是“纵波”，为什么我们在软件里看到的却是上下起伏的“横波曲线”？</h4>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    空气中的声音是<strong>纵波（Longitudinal Wave）</strong>：空气分子的振动方向与声音传播方向<strong>平行</strong>（都在水平方向左右挤压与回弹）。点击上方“高亮追踪单个分子”可以看到，每个分子只在自己的平衡位置附近小幅来回摆动，真正向前传播的是<strong>“压缩（高压密部）”与“膨胀（低压疏部）”的能量状态</strong>。为了方便人类直观阅读，声学仪器将水平方向的“空气压强高低”映射为垂直方向的“Y轴高度”，从而画出了我们熟悉的正弦波形图！
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             模块 3：声波叠加与主动降噪（干涉与拍频）
+        ===================================================================== -->
+        <section id="module-2" class="module-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧：三层叠加波形 Canvas -->
+                <div class="lg:col-span-8 glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            <h2 class="text-base font-semibold text-white">双声源波的叠加原理 (Wave Superposition)</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+                            <span class="text-cyan-400">━ 波 A (环境噪音)</span>
+                            <span class="text-amber-400">━ 波 B (降噪反相波)</span>
+                            <span class="text-emerald-400 font-bold">━ 合成波 (A + B)</span>
+                        </div>
+                    </div>
+
+                    <!-- 分离波形显示：波 A 与 波 B -->
+                    <div class="relative w-full h-44 rounded-xl overflow-hidden oscilloscope-bg border border-slate-800">
+                        <canvas id="canvas-m3-sources" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2 left-3 text-[11px] font-mono text-slate-400 bg-slate-950/80 px-2 py-0.5 rounded">
+                            原始双声源对比视窗 (Wave A & Wave B)
+                        </div>
+                    </div>
+
+                    <!-- 合成后最终结果波形 -->
+                    <div class="relative w-full h-52 rounded-xl overflow-hidden oscilloscope-bg border border-emerald-500/30">
+                        <canvas id="canvas-m3-sum" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2 left-3 text-[11px] font-mono text-emerald-300 bg-slate-950/80 px-2 py-0.5 rounded border border-emerald-500/30" id="m3-status-label">
+                            叠加结果：同相增强 (相长干涉 +6dB)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：双波控制器与一键场景预设 -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="glass-panel rounded-2xl p-5 space-y-5">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h3 class="text-base font-semibold text-white">双声源干涉控制台</h3>
+                            <span id="m3-beat-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-emerald-300">拍频: 0 Hz</span>
+                        </div>
+
+                        <!-- 波 A 参数 -->
+                        <div class="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-500/20 space-y-2">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-cyan-300">声波 A 频率</span>
+                                <span id="m3-freqA-val" class="font-mono text-white">220 Hz</span>
+                            </div>
+                            <input type="range" id="m3-freqA" min="150" max="400" value="220" class="w-full" oninput="updateM3Params()">
+                        </div>
+
+                        <!-- 波 B 参数 -->
+                        <div class="p-3.5 rounded-xl bg-amber-950/20 border border-amber-500/20 space-y-3">
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between text-xs font-semibold">
+                                    <span class="text-amber-300">声波 B 频率</span>
+                                    <span id="m3-freqB-val" class="font-mono text-white">220 Hz</span>
+                                </div>
+                                <input type="range" id="m3-freqB" min="150" max="400" value="220" class="w-full slider-amber" oninput="updateM3Params()">
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between text-xs font-semibold">
+                                    <span class="text-amber-300">声波 B 相位差 (Phase Shift)</span>
+                                    <span id="m3-phaseB-val" class="font-mono text-white">0°</span>
+                                </div>
+                                <input type="range" id="m3-phaseB" min="0" max="360" value="0" class="w-full slider-amber" oninput="updateM3Params()">
+                            </div>
+                        </div>
+
+                        <!-- 声学实验一键预设按钮 -->
+                        <div class="space-y-2 pt-1">
+                            <label class="text-xs font-semibold text-slate-400 block">经典物理现象一键实验：</label>
+                            <button onclick="setM3Preset('anc')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600/30 to-cyan-600/30 hover:from-emerald-600/40 hover:to-cyan-600/40 border border-emerald-400/50 text-emerald-200 text-sm font-semibold transition flex items-center justify-center gap-2 shadow-lg">
+                                <span>🎧 一键反相 (180° 主动降噪静音演示)</span>
+                            </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setM3Preset('constructive')" class="py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">
+                                    🔊 同相叠加 (0° 音量翻倍)
+                                </button>
+                                <button onclick="setM3Preset('beats')" class="py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">
+                                    💓 拍频现象 (220 vs 223Hz)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部核心原理解析卡片 -->
+            <div class="glass-panel rounded-2xl p-5 border-l-4 border-l-emerald-400">
+                <h4 class="text-sm font-bold text-emerald-300 uppercase tracking-wider mb-2">💡 核心原理解析：降噪耳机如何凭空“消灭”噪音？什么是“拍频”？</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-emerald-300 block mb-1">主动降噪 (ANC) —— 相消干涉</strong>
+                        降噪耳机通过外部麦克风拾取环境噪音（波 A），内部芯片在毫秒级内生成一个频率相同、振幅相同但<strong>相位完全相反（相差 180°）</strong>的声波（波 B）。当波 A 的波峰遇上波 B 的波谷，正负气压相互抵消（<span class="font-mono">+1 + (-1) = 0</span>），合成波变成一条直线，实现静音！
+                    </div>
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-amber-300 block mb-1">拍频现象 (Beats) —— 吉他调音的秘密</strong>
+                        当两个声波频率极其接近但不完全相等时（例如 220Hz 和 223Hz），它们的相位会周期性地从“同相”滑向“反相”。人耳会听到声音出现每秒 <span class="font-mono">|f₁ - f₂| = 3</span> 次强弱交替的“嗡—嗡—嗡”颤动声，这就是拍频。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             模块 4：模拟到数字（ADC 采样与量化）
+        ===================================================================== -->
+        <section id="module-3" class="module-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧：模拟连续波 vs 数字阶梯采样点 -->
+                <div class="lg:col-span-8 glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                            <h2 class="text-base font-semibold text-white">模数转换器 (ADC) 采样与量化阶梯可视化</h2>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs font-mono">
+                            <span class="text-slate-400">┄ 原始模拟连续声波</span>
+                            <span class="text-cyan-400">● 采样时刻</span>
+                            <span class="text-amber-400">┗┓ 数字量化阶梯</span>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden oscilloscope-bg border border-slate-800">
+                        <canvas id="canvas-m4-adc" class="w-full h-full block"></canvas>
+                        <!-- 奈奎斯特警告浮层 -->
+                        <div id="m4-nyquist-warning" class="hidden absolute bottom-3 left-3 right-3 bg-rose-950/90 border border-rose-500/60 text-rose-200 px-3.5 py-2 rounded-xl text-xs flex items-center gap-2">
+                            <span class="text-base">⚠️</span>
+                            <span><strong>混叠失真警告 (Aliasing)！</strong> 当前采样率低于信号频率的 2 倍（违反奈奎斯特采样定理），数字系统已无法还原真实音高，产生虚假低频杂音！</span>
+                        </div>
+                    </div>
+
+                    <!-- 数据指标摘要栏 -->
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div class="glass-card-inner p-2.5 rounded-xl">
+                            <div class="text-[11px] text-slate-400">每周期采样点数</div>
+                            <div id="m4-stat-spc" class="font-mono text-sm sm:text-base font-bold text-cyan-300 mt-0.5">20.0 点/周期</div>
+                        </div>
+                        <div class="glass-card-inner p-2.5 rounded-xl">
+                            <div class="text-[11px] text-slate-400">振幅量化级数 (2ⁿ)</div>
+                            <div id="m4-stat-levels" class="font-mono text-sm sm:text-base font-bold text-amber-300 mt-0.5">16 级阶梯</div>
+                        </div>
+                        <div class="glass-card-inner p-2.5 rounded-xl">
+                            <div class="text-[11px] text-slate-400">理论信噪比 (SNR)</div>
+                            <div id="m4-stat-snr" class="font-mono text-sm sm:text-base font-bold text-violet-300 mt-0.5">25.8 dB</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：ADC 参数控制器 -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="glass-panel rounded-2xl p-5 space-y-5">
+                        <h3 class="text-base font-semibold text-white border-b border-slate-800 pb-3">ADC 数字化参数控制</h3>
+
+                        <!-- 1. 输入信号频率 -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-slate-300">模拟输入信号频率</span>
+                                <span id="m4-sigFreq-val" class="font-mono text-white">300 Hz</span>
+                            </div>
+                            <input type="range" id="m4-sigFreq" min="150" max="800" value="300" class="w-full" oninput="updateM4Params()">
+                        </div>
+
+                        <!-- 2. 采样率 Sample Rate -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-cyan-300">采样率 Sample Rate (时间轴切割)</span>
+                                <span id="m4-sr-val" class="font-mono text-white bg-slate-800 px-2 py-0.5 rounded">6000 Hz</span>
+                            </div>
+                            <input type="range" id="m4-sr" min="400" max="16000" step="100" value="6000" class="w-full" oninput="updateM4Params()">
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>400 Hz (严重混叠)</span>
+                                <span>8kHz (电话音质)</span>
+                                <span>16kHz (清晰)</span>
+                            </div>
+                        </div>
+
+                        <!-- 3. 位深度 Bit Depth -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-amber-300">位深度 Bit Depth (幅度轴精度)</span>
+                                <span id="m4-bits-val" class="font-mono text-white bg-slate-800 px-2 py-0.5 rounded">4 Bit (16 级)</span>
+                            </div>
+                            <input type="range" id="m4-bits" min="1" max="8" step="1" value="4" class="w-full slider-amber" oninput="updateM4Params()">
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>1-Bit (方波噪点)</span>
+                                <span>4-Bit (复古游戏)</span>
+                                <span>8-Bit (细腻平滑)</span>
+                            </div>
+                        </div>
+
+                        <!-- 经典数字音频标准快捷按钮 -->
+                        <div class="space-y-2 pt-2 border-t border-slate-800">
+                            <span class="text-xs text-slate-400 block">音质对比快捷预设（开启声音实时听失真）：</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setM4Preset(16000, 8)" class="py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-xs text-cyan-200 font-medium transition">
+                                    ✨ 高保真平滑波形
+                                </button>
+                                <button onclick="setM4Preset(2500, 3)" class="py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs text-amber-200 font-medium transition">
+                                    👾 80年代红白机失真
+                                </button>
+                                <button onclick="setM4Preset(500, 6)" class="py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs text-rose-200 font-medium transition col-span-2">
+                                    🚨 触发奈奎斯特混叠失真 (低采样率)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部核心原理解析卡片 -->
+            <div class="glass-panel rounded-2xl p-5 border-l-4 border-l-violet-400">
+                <h4 class="text-sm font-bold text-violet-300 uppercase tracking-wider mb-2">💡 核心原理解析：CD 音质为什么是“44.1kHz / 16-Bit”？</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-cyan-300 block mb-1">1. 采样 (Sampling) & 奈奎斯特定理</strong>
+                        每隔固定时间拍一张声波快照。<strong>奈奎斯特定理</strong>指出：采样率必须大于声音最高频率的 <strong>2 倍</strong> 才能无损还原。人耳上限是 20kHz，因此 CD 采用了略高于 40kHz 的 <strong>44.1kHz</strong>。
+                    </div>
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-amber-300 block mb-1">2. 量化 (Quantization) & 位深度</strong>
+                        把每次采样得到的电压高度四舍五入到最近的刻度上。Bit 数越低，台阶越粗糙，台阶与真实曲线之间的差值就是<strong>量化噪声</strong>（听起来像沙沙的电流底噪）。16-Bit 拥有 65,536 级刻度，已远超人耳分辨极限。
+                    </div>
+                    <div class="glass-card-inner p-3.5 rounded-xl">
+                        <strong class="text-violet-300 block mb-1">3. 混叠失真 (Aliasing)</strong>
+                        试着把采样率拖到信号频率的 2 倍以下，你会发现采样点连成了一条频率更低的假波（就像高速旋转的车轮在视频里看起来在倒转一样）。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="border-t border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500">
+        音频原理交互实验室 · 基于 HTML5 Canvas & Web Audio API 实时物理音频引擎构建
+    </footer>
+
+    <!-- =========================================================================
+         JavaScript 核心引擎：Web Audio API 实时合成 + 4大模块 Canvas 渲染
+    ========================================================================= -->
+    <script>
+        // 全局状态管理
+        const state = {
+            activeTab: 0,
+            audioEnabled: false,
+            masterVolume: 0.35,
+            ctx: null,
+            masterGain: null,
+            // 当前活跃音频节点引用
+            nodes: {
+                m1Osc: null,
+                m1Gain: null,
+                m3OscA: null,
+                m3OscB: null,
+                m3DelayB: null,
+                m3Gain: null,
+                m4Processor: null,
+                m4Gain: null
+            },
+            // 模块 1 参数
+            m1: {
+                freq: 440,
+                amp: 0.5,
+                wave: 'sine',
+                phase: 0
+            },
+            // 模块 2 参数
+            m2: {
+                freq: 1.5,
+                amp: 0.7,
+                speed: 1.0,
+                tracer: false,
+                time: 0
+            },
+            // 模块 3 参数
+            m3: {
+                freqA: 220,
+                freqB: 220,
+                phaseB: 0, // 0 ~ 360 度
+                time: 0
+            },
+            // 模块 4 参数
+            m4: {
+                sigFreq: 300,
+                sampleRate: 6000,
+                bitDepth: 4,
+                time: 0,
+                // 音频 DSP 状态
+                dspPhase: 0,
+                holdCounter: 0,
+                heldSample: 0
+            }
+        };
+
+        // 音符名称映射辅助函数
+        function getNoteName(freq) {
+            const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+            const note = notes[(midi % 12 + 12) % 12];
+            const octave = Math.floor(midi / 12) - 1;
+            return `${note}${octave}`;
+        }
+
+        // =========================================================================
+        // Web Audio API 引擎与防爆音平滑包络控制
+        // =========================================================================
+        function initAudioContext() {
+            if (!state.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                state.ctx = new AudioCtx();
+                state.masterGain = state.ctx.createGain();
+                state.masterGain.gain.setValueAtTime(0, state.ctx.currentTime);
+                state.masterGain.connect(state.ctx.destination);
+            }
+            if (state.ctx.state === 'suspended') {
+                state.ctx.resume();
+            }
+        }
+
+        function toggleGlobalAudio() {
+            initAudioContext();
+            state.audioEnabled = !state.audioEnabled;
+
+            const now = state.ctx.currentTime;
+            const btns = [document.getElementById('globalAudioBtnDesktop'), document.getElementById('globalAudioBtnMobile')];
+            const banner = document.getElementById('audioHintBanner');
+
+            if (state.audioEnabled) {
+                // 平滑淡入（防爆音包络 80ms）
+                state.masterGain.gain.cancelScheduledValues(now);
+                state.masterGain.gain.setValueAtTime(state.masterGain.gain.value, now);
+                state.masterGain.gain.linearRampToValueAtTime(state.masterVolume, now + 0.08);
+
+                btns.forEach(btn => {
+                    if (!btn) return;
+                    btn.classList.remove('bg-slate-800/90', 'text-slate-300', 'border-slate-700');
+                    btn.classList.add('bg-emerald-500/20', 'text-emerald-200', 'border-emerald-400/60', 'audio-active-glow');
+                    btn.querySelector('.audio-dot').classList.replace('bg-slate-500', 'bg-emerald-400');
+                    btn.querySelector('.audio-label').textContent = '声音运行中';
+                });
+                if (banner) banner.classList.add('hidden');
+                syncAudioForActiveTab();
+            } else {
+                // 平滑淡出（防爆音包络 60ms）
+                state.masterGain.gain.cancelScheduledValues(now);
+                state.masterGain.gain.setValueAtTime(state.masterGain.gain.value, now);
+                state.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.06);
+
+                btns.forEach(btn => {
+                    if (!btn) return;
+                    btn.classList.add('bg-slate-800/90', 'text-slate-300', 'border-slate-700');
+                    btn.classList.remove('bg-emerald-500/20', 'text-emerald-200', 'border-emerald-400/60', 'audio-active-glow');
+                    btn.querySelector('.audio-dot').classList.replace('bg-emerald-400', 'bg-slate-500');
+                    btn.querySelector('.audio-label').textContent = '开启声音';
+                });
+            }
+        }
+
+        function updateMasterVolume(val) {
+            state.masterVolume = val / 100;
+            if (state.audioEnabled && state.ctx && state.masterGain) {
+                const now = state.ctx.currentTime;
+                state.masterGain.gain.setTargetAtTime(state.masterVolume, now, 0.03);
+            }
+        }
+
+        function stopAllModuleNodes() {
+            if (!state.ctx) return;
+            const now = state.ctx.currentTime;
+            try {
+                if (state.nodes.m1Osc) {
+                    state.nodes.m1Gain.gain.setTargetAtTime(0, now, 0.015);
+                    state.nodes.m1Osc.stop(now + 0.05);
+                    state.nodes.m1Osc = null;
+                }
+                if (state.nodes.m3OscA) {
+                    state.nodes.m3Gain.gain.setTargetAtTime(0, now, 0.015);
+                    state.nodes.m3OscA.stop(now + 0.05);
+                    state.nodes.m3OscB.stop(now + 0.05);
+                    state.nodes.m3OscA = null;
+                    state.nodes.m3OscB = null;
+                }
+                if (state.nodes.m4Processor) {
+                    state.nodes.m4Gain.gain.setTargetAtTime(0, now, 0.015);
+                    state.nodes.m4Processor.disconnect();
+                    state.nodes.m4Processor = null;
+                }
+            } catch (e) {}
+        }
+
+        function syncAudioForActiveTab() {
+            if (!state.ctx) return;
+            stopAllModuleNodes();
+            if (!state.audioEnabled) return;
+
+            const now = state.ctx.currentTime;
+
+            if (state.activeTab === 0) {
+                // 模块 1：单振荡器（频率 + 振幅 + 波形）
+                const osc = state.ctx.createOscillator();
+                const gain = state.ctx.createGain();
+                osc.type = state.m1.wave;
+                osc.frequency.setValueAtTime(state.m1.freq, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(state.m1.amp * 0.6, now + 0.05);
+
+                osc.connect(gain);
+                gain.connect(state.masterGain);
+                osc.start(now);
+
+                state.nodes.m1Osc = osc;
+                state.nodes.m1Gain = gain;
+            } else if (state.activeTab === 1) {
+                // 模块 2：模拟物理低频潜艇/扬声器低沉脉动音 (85Hz 正弦波随振幅变化)
+                const osc = state.ctx.createOscillator();
+                const gain = state.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(85, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(state.m2.amp * 0.45, now + 0.05);
+                osc.connect(gain);
+                gain.connect(state.masterGain);
+                osc.start(now);
+                state.nodes.m1Osc = osc;
+                state.nodes.m1Gain = gain;
+            } else if (state.activeTab === 2) {
+                // 模块 3：双振荡器 + 精确相位延迟线（实现真实物理反相抵消）
+                const oscA = state.ctx.createOscillator();
+                const oscB = state.ctx.createOscillator();
+                const delayB = state.ctx.createDelay(1.0);
+                const sumGain = state.ctx.createGain();
+
+                oscA.type = 'sine';
+                oscB.type = 'sine';
+                oscA.frequency.setValueAtTime(state.m3.freqA, now);
+                oscB.frequency.setValueAtTime(state.m3.freqB, now);
+
+                // 根据相位角计算精确时间延迟：delay = (phase / 360) / freqB
+                const delaySec = (state.m3.phaseB / 360) / state.m3.freqB;
+                delayB.delayTime.setValueAtTime(delaySec, now);
+
+                sumGain.gain.setValueAtTime(0.0001, now);
+                sumGain.gain.linearRampToValueAtTime(0.35, now + 0.05);
+
+                oscA.connect(sumGain);
+                oscB.connect(delayB);
+                delayB.connect(sumGain);
+                sumGain.connect(state.masterGain);
+
+                oscA.start(now);
+                oscB.start(now);
+
+                state.nodes.m3OscA = oscA;
+                state.nodes.m3OscB = oscB;
+                state.nodes.m3DelayB = delayB;
+                state.nodes.m3Gain = sumGain;
+            } else if (state.activeTab === 3) {
+                // 模块 4：实时 ScriptProcessor 实现真实采样率降采样 + 位深度量化失真 (Bitcrusher)
+                const bufferSize = 2048;
+                const processor = state.ctx.createScriptProcessor(bufferSize, 1, 1);
+                const gain = state.ctx.createGain();
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(0.35, now + 0.05);
+
+                const hwSampleRate = state.ctx.sampleRate;
+                processor.onaudioprocess = function(e) {
+                    const out = e.outputBuffer.getChannelData(0);
+                    const stepSamples = Math.max(1, hwSampleRate / state.m4.sampleRate);
+                    const levels = Math.pow(2, state.m4.bitDepth);
+
+                    for (let i = 0; i < bufferSize; i++) {
+                        // 推进模拟正弦波相位
+                        state.m4.dspPhase += (2 * Math.PI * state.m4.sigFreq) / hwSampleRate;
+                        if (state.m4.dspPhase > 2 * Math.PI) state.m4.dspPhase -= 2 * Math.PI;
+
+                        // 零阶保持采样 (Sample & Hold)
+                        state.m4.holdCounter += 1;
+                        if (state.m4.holdCounter >= stepSamples) {
+                            state.m4.holdCounter -= stepSamples;
+                            const rawAnalog = Math.sin(state.m4.dspPhase);
+                            // 幅度量化 (Quantization)
+                            const normalized = (rawAnalog + 1) * 0.5; // 0 ~ 1
+                            const quantized = Math.round(normalized * (levels - 1)) / (levels - 1);
+                            state.m4.heldSample = quantized * 2 - 1;
+                        }
+                        out[i] = state.m4.heldSample;
+                    }
+                };
+
+                processor.connect(gain);
+                gain.connect(state.masterGain);
+
+                state.nodes.m4Processor = processor;
+                state.nodes.m4Gain = gain;
+            }
+        }
+
+        // =========================================================================
+        // 标签页切换控制
+        // =========================================================================
+        function switchTab(index) {
+            state.activeTab = index;
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`tab-${i}`);
+                const sec = document.getElementById(`module-${i}`);
+                if (i === index) {
+                    btn.className = "tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-sm";
+                    sec.classList.remove('hidden');
+                } else {
+                    btn.className = "tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent";
+                    sec.classList.add('hidden');
+                }
+            }
+            resizeAllCanvases();
+            syncAudioForActiveTab();
+        }
+
+        // =========================================================================
+        // 模块 1 交互逻辑
+        // =========================================================================
+        function updateM1Params() {
+            const freq = parseFloat(document.getElementById('m1-freq').value);
+            const ampPct = parseFloat(document.getElementById('m1-amp').value);
+            state.m1.freq = freq;
+            state.m1.amp = ampPct / 100;
+
+            // 计算物理指标
+            const periodMs = (1000 / freq).toFixed(2);
+            const wavelengthM = (343 / freq).toFixed(2);
+            const db = ampPct === 0 ? '-∞' : (20 * Math.log10(state.m1.amp)).toFixed(1);
+
+            document.getElementById('m1-freq-val').textContent = `${Math.round(freq)} Hz (${getNoteName(freq)})`;
+            document.getElementById('m1-amp-val').textContent = `${ampPct}% (${db} dB)`;
+            document.getElementById('m1-period-badge').textContent = `周期 T = ${periodMs} ms`;
+            document.getElementById('m1-wavelength-badge').textContent = `波长 λ = ${wavelengthM} m`;
+            document.getElementById('m1-db-badge').textContent = `相对声压 = ${db} dB`;
+
+            if (state.audioEnabled && state.nodes.m1Osc && state.activeTab === 0) {
+                const now = state.ctx.currentTime;
+                state.nodes.m1Osc.frequency.setTargetAtTime(freq, now, 0.02);
+                state.nodes.m1Gain.gain.setTargetAtTime(state.m1.amp * 0.6, now, 0.02);
+            }
+        }
+
+        function setM1Freq(f) {
+            document.getElementById('m1-freq').value = f;
+            updateM1Params();
+        }
+
+        function setM1Wave(type) {
+            state.m1.wave = type;
+            ['sine', 'triangle', 'square', 'sawtooth'].forEach(t => {
+                const btn = document.getElementById(`wave-btn-${t}`);
+                if (t === type) {
+                    btn.className = "wave-type-btn p-3 rounded-xl border border-violet-400/60 bg-violet-500/20 text-left transition";
+                } else {
+                    btn.className = "wave-type-btn p-3 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 text-left transition";
+                }
+            });
+            if (state.audioEnabled && state.nodes.m1Osc && state.activeTab === 0) {
+                state.nodes.m1Osc.type = type;
+            }
+        }
+
+        // =========================================================================
+        // 模块 2 交互逻辑
+        // =========================================================================
+        function updateM2Params() {
+            state.m2.freq = parseFloat(document.getElementById('m2-freq').value);
+            state.m2.amp = parseFloat(document.getElementById('m2-amp').value) / 100;
+            state.m2.speed = parseFloat(document.getElementById('m2-speed').value);
+
+            document.getElementById('m2-freq-val').textContent = `${state.m2.freq.toFixed(1)} Hz (演示)`;
+            document.getElementById('m2-amp-val').textContent = `${Math.round(state.m2.amp * 100)}%`;
+            const realSpeed = Math.round(343 * state.m2.speed);
+            document.getElementById('m2-speed-val').textContent = `${realSpeed} m/s`;
+
+            if (state.audioEnabled && state.nodes.m1Gain && state.activeTab === 1) {
+                state.nodes.m1Gain.gain.setTargetAtTime(state.m2.amp * 0.45, state.ctx.currentTime, 0.03);
+            }
+        }
+
+        function toggleM2Tracer() {
+            state.m2.tracer = !state.m2.tracer;
+            const btn = document.getElementById('m2-highlight-btn');
+            if (state.m2.tracer) {
+                btn.classList.add('bg-amber-500/40', 'border-amber-300');
+                btn.innerHTML = `<span>✅ 正在追踪高亮空气分子（观察它只在原地左右往复）</span>`;
+            } else {
+                btn.classList.remove('bg-amber-500/40', 'border-amber-300');
+                btn.innerHTML = `<span>🎯 高亮追踪单个空气分子运动轨迹</span>`;
+            }
+        }
+
+        // =========================================================================
+        // 模块 3 交互逻辑
+        // =========================================================================
+        function updateM3Params() {
+            state.m3.freqA = parseFloat(document.getElementById('m3-freqA').value);
+            state.m3.freqB = parseFloat(document.getElementById('m3-freqB').value);
+            state.m3.phaseB = parseFloat(document.getElementById('m3-phaseB').value);
+
+            document.getElementById('m3-freqA-val').textContent = `${state.m3.freqA} Hz`;
+            document.getElementById('m3-freqB-val').textContent = `${state.m3.freqB} Hz`;
+            document.getElementById('m3-phaseB-val').textContent = `${state.m3.phaseB}°`;
+
+            const beatFreq = Math.abs(state.m3.freqA - state.m3.freqB);
+            document.getElementById('m3-beat-badge').textContent = `拍频: ${beatFreq} Hz`;
+
+            const statusLabel = document.getElementById('m3-status-label');
+            if (beatFreq > 0) {
+                statusLabel.textContent = `叠加结果：形成每秒 ${beatFreq} 次强弱交替的“拍频 (Beats)”`;
+                statusLabel.className = "absolute top-2 left-3 text-[11px] font-mono text-amber-300 bg-slate-950/80 px-2 py-0.5 rounded border border-amber-500/30";
+            } else if (Math.abs(state.m3.phaseB - 180) <= 5) {
+                statusLabel.textContent = `叠加结果：180° 反相相消干涉 —— 主动降噪完全静音！`;
+                statusLabel.className = "absolute top-2 left-3 text-[11px] font-mono text-cyan-300 bg-slate-950/80 px-2 py-0.5 rounded border border-cyan-500/30";
+            } else if (state.m3.phaseB === 0 || state.m3.phaseB === 360) {
+                statusLabel.textContent = `叠加结果：0° 同相相长干涉 —— 振幅翻倍 (+6 dB)`;
+                statusLabel.className = "absolute top-2 left-3 text-[11px] font-mono text-emerald-300 bg-slate-950/80 px-2 py-0.5 rounded border border-emerald-500/30";
+            } else {
+                statusLabel.textContent = `叠加结果：部分相位偏移合成波 (相位差 ${state.m3.phaseB}°)`;
+                statusLabel.className = "absolute top-2 left-3 text-[11px] font-mono text-violet-300 bg-slate-950/80 px-2 py-0.5 rounded border border-violet-500/30";
+            }
+
+            if (state.audioEnabled && state.nodes.m3OscA && state.activeTab === 2) {
+                const now = state.ctx.currentTime;
+                state.nodes.m3OscA.frequency.setTargetAtTime(state.m3.freqA, now, 0.02);
+                state.nodes.m3OscB.frequency.setTargetAtTime(state.m3.freqB, now, 0.02);
+                const delaySec = (state.m3.phaseB / 360) / state.m3.freqB;
+                state.nodes.m3DelayB.delayTime.setTargetAtTime(delaySec, now, 0.02);
+            }
+        }
+
+        function setM3Preset(type) {
+            if (type === 'anc') {
+                document.getElementById('m3-freqA').value = 220;
+                document.getElementById('m3-freqB').value = 220;
+                document.getElementById('m3-phaseB').value = 180;
+            } else if (type === 'constructive') {
+                document.getElementById('m3-freqA').value = 220;
+                document.getElementById('m3-freqB').value = 220;
+                document.getElementById('m3-phaseB').value = 0;
+            } else if (type === 'beats') {
+                document.getElementById('m3-freqA').value = 220;
+                document.getElementById('m3-freqB').value = 223;
+                document.getElementById('m3-phaseB').value = 0;
+            }
+            updateM3Params();
+        }
+
+        // =========================================================================
+        // 模块 4 交互逻辑
+        // =========================================================================
+        function updateM4Params() {
+            state.m4.sigFreq = parseFloat(document.getElementById('m4-sigFreq').value);
+            state.m4.sampleRate = parseFloat(document.getElementById('m4-sr').value);
+            state.m4.bitDepth = parseInt(document.getElementById('m4-bits').value, 10);
+
+            const levels = Math.pow(2, state.m4.bitDepth);
+            const spc = (state.m4.sampleRate / state.m4.sigFreq).toFixed(1);
+            const snr = (6.02 * state.m4.bitDepth + 1.76).toFixed(1);
+
+            document.getElementById('m4-sigFreq-val').textContent = `${state.m4.sigFreq} Hz`;
+            document.getElementById('m4-sr-val').textContent = `${state.m4.sampleRate} Hz`;
+            document.getElementById('m4-bits-val').textContent = `${state.m4.bitDepth} Bit (${levels} 级)`;
+
+            document.getElementById('m4-stat-spc').textContent = `${spc} 点/周期`;
+            document.getElementById('m4-stat-levels').textContent = `${levels} 级阶梯`;
+            document.getElementById('m4-stat-snr').textContent = `${snr} dB`;
+
+            // 检查奈奎斯特定理：采样率 < 2 * 信号频率
+            const warnEl = document.getElementById('m4-nyquist-warning');
+            if (state.m4.sampleRate < state.m4.sigFreq * 2) {
+                warnEl.classList.remove('hidden');
+            } else {
+                warnEl.classList.add('hidden');
+            }
+        }
+
+        function setM4Preset(sr, bits) {
+            document.getElementById('m4-sr').value = sr;
+            document.getElementById('m4-bits').value = bits;
+            updateM4Params();
+        }
+
+        // =========================================================================
+        // Canvas 自适应高分屏 (DPR) 管理
+        // =========================================================================
+        const canvasIds = [
+            'canvas-m1-wave',
+            'canvas-m1-spectrum',
+            'canvas-m2-particles',
+            'canvas-m2-pressure',
+            'canvas-m3-sources',
+            'canvas-m3-sum',
+            'canvas-m4-adc'
+        ];
+
+        function resizeAllCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            canvasIds.forEach(id => {
+                const canvas = document.getElementById(id);
+                if (!canvas) return;
+                const rect = canvas.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    canvas.width = rect.width * dpr;
+                    canvas.height = rect.height * dpr;
+                    const ctx = canvas.getContext('2d');
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            });
+        }
+
+        window.addEventListener('resize', resizeAllCanvases);
+
+        // =========================================================================
+        // 实时渲染循环 (60 FPS)
+        // =========================================================================
+        let lastFrameTime = performance.now();
+
+        // 预生成模块 2 的 360 个空气分子粒子平衡位置
+        const airParticles = [];
+        for (let i = 0; i < 360; i++) {
+            airParticles.push({
+                nx: (i % 45) / 44, // 0 ~ 1 水平基准位置
+                ny: (Math.floor(i / 45) + 0.5) / 8, // 0 ~ 1 垂直位置
+                jitterX: (Math.random() - 0.5) * 0.015,
+                jitterY: (Math.random() - 0.5) * 0.06
+            });
+        }
+
+        function evaluateWaveform(type, phase) {
+            // 归一化相位 p in [0, 1)
+            const p = ((phase / (2 * Math.PI)) % 1 + 1) % 1;
+            switch (type) {
+                case 'sine':
+                    return Math.sin(phase);
+                case 'triangle':
+                    return 1 - 4 * Math.abs(Math.round(p - 0.25) - (p - 0.25));
+                case 'square':
+                    return p < 0.5 ? 1 : -1;
+                case 'sawtooth':
+                    return 2 * (p - Math.floor(p + 0.5));
+                default:
+                    return Math.sin(phase);
+            }
+        }
+
+        function renderM1(dt) {
+            const waveCanvas = document.getElementById('canvas-m1-wave');
+            const specCanvas = document.getElementById('canvas-m1-spectrum');
+            if (!waveCanvas || !specCanvas) return;
+
+            const wCtx = waveCanvas.getContext('2d');
+            const wRect = waveCanvas.getBoundingClientRect();
+            const W = wRect.width;
+            const H = wRect.height;
+            const midY = H / 2;
+
+            wCtx.clearRect(0, 0, W, H);
+
+            // 中心基准线
+            wCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            wCtx.lineWidth = 1;
+            wCtx.beginPath();
+            wCtx.moveTo(0, midY);
+            wCtx.lineTo(W, midY);
+            wCtx.stroke();
+
+            // 推进动态相位（视觉舒适速度）
+            state.m1.phase += dt * (state.m1.freq * 0.025);
+
+            // 窗口固定显示 8ms 时长，直观展示频率变化带来的波长疏密变化
+            const timeWindowSec = 0.008;
+            const maxAmpPx = (H * 0.4) * state.m1.amp;
+
+            // 绘制发光声波曲线
+            wCtx.save();
+            wCtx.strokeStyle = '#22d3ee';
+            wCtx.lineWidth = 3;
+            wCtx.shadowColor = 'rgba(34, 211, 238, 0.65)';
+            wCtx.shadowBlur = 12;
+            wCtx.beginPath();
+
+            for (let x = 0; x <= W; x += 2) {
+                const t = (x / W) * timeWindowSec;
+                const phase = 2 * Math.PI * state.m1.freq * t - state.m1.phase;
+                const yVal = evaluateWaveform(state.m1.wave, phase);
+                const y = midY - yVal * maxAmpPx;
+                if (x === 0) wCtx.moveTo(x, y);
+                else wCtx.lineTo(x, y);
+            }
+            wCtx.stroke();
+            wCtx.restore();
+
+            // 物理标注：振幅 A 与 周期 T 指示线
+            if (state.m1.amp > 0.08) {
+                const periodPx = (1 / state.m1.freq / timeWindowSec) * W;
+                // 标注周期 T (若能完整放入视窗)
+                if (periodPx < W * 0.85 && periodPx > 28) {
+                    const startX = 40;
+                    const endX = startX + periodPx;
+                    const arrowY = 24;
+
+                    wCtx.strokeStyle = '#fbbf24';
+                    wCtx.fillStyle = '#fbbf24';
+                    wCtx.lineWidth = 1.5;
+                    wCtx.setLineDash([3, 3]);
+                    wCtx.beginPath();
+                    wCtx.moveTo(startX, arrowY);
+                    wCtx.lineTo(startX, midY);
+                    wCtx.moveTo(endX, arrowY);
+                    wCtx.lineTo(endX, midY);
+                    wCtx.stroke();
+                    wCtx.setLineDash([]);
+
+                    wCtx.beginPath();
+                    wCtx.moveTo(startX, arrowY);
+                    wCtx.lineTo(endX, arrowY);
+                    wCtx.stroke();
+
+                    wCtx.font = '600 11px "JetBrains Mono", sans-serif';
+                    wCtx.fillText(`周期 T / 波长 λ`, startX + 6, arrowY - 6);
+                }
+
+                // 标注振幅 A
+                const ampX = W - 75;
+                wCtx.strokeStyle = '#a78bfa';
+                wCtx.fillStyle = '#a78bfa';
+                wCtx.lineWidth = 1.5;
+                wCtx.beginPath();
+                wCtx.moveTo(ampX, midY);
+                wCtx.lineTo(ampX, midY - maxAmpPx);
+                wCtx.stroke();
+                wCtx.font = '600 11px "JetBrains Mono", sans-serif';
+                wCtx.fillText(`振幅 A`, ampX + 6, midY - maxAmpPx / 2 + 4);
+            }
+
+            // 绘制频谱 / 谐波柱状图
+            const sCtx = specCanvas.getContext('2d');
+            const sRect = specCanvas.getBoundingClientRect();
+            const SW = sRect.width;
+            const SH = sRect.height;
+            sCtx.clearRect(0, 0, SW, SH);
+
+            const numHarmonics = 12;
+            const barSpacing = (SW - 60) / numHarmonics;
+            const barWidth = Math.min(34, barSpacing * 0.55);
+
+            for (let n = 1; n <= numHarmonics; n++) {
+                let harmonicAmp = 0;
+                if (state.m1.wave === 'sine') {
+                    harmonicAmp = n === 1 ? 1 : 0;
+                } else if (state.m1.wave === 'triangle') {
+                    harmonicAmp = (n % 2 === 1) ? (1 / (n * n)) : 0;
+                } else if (state.m1.wave === 'square') {
+                    harmonicAmp = (n % 2 === 1) ? (1 / n) : 0;
+                } else if (state.m1.wave === 'sawtooth') {
+                    harmonicAmp = 1 / n;
+                }
+
+                const scaledH = harmonicAmp * state.m1.amp * (SH - 48);
+                const x = 35 + (n - 1) * barSpacing + (barSpacing - barWidth) / 2;
+                const y = SH - 24 - scaledH;
+
+                // 柱体渐变
+                const grad = sCtx.createLinearGradient(0, y, 0, SH - 24);
+                if (n === 1) {
+                    grad.addColorStop(0, '#22d3ee');
+                    grad.addColorStop(1, 'rgba(34, 211, 238, 0.15)');
+                } else {
+                    grad.addColorStop(0, '#a78bfa');
+                    grad.addColorStop(1, 'rgba(167, 139, 250, 0.15)');
+                }
+
+                sCtx.fillStyle = grad;
+                sCtx.beginPath();
+                sCtx.roundRect(x, y, barWidth, Math.max(2, scaledH), [4, 4, 0, 0]);
+                sCtx.fill();
+
+                // 底部标注 f0, 2f0...
+                sCtx.fillStyle = n === 1 ? '#67e8f9' : '#94a3b8';
+                sCtx.font = '11px "JetBrains Mono", sans-serif';
+                sCtx.textAlign = 'center';
+                sCtx.fillText(n === 1 ? '基频f₀' : `${n}f₀`, x + barWidth / 2, SH - 8);
+            }
+        }
+
+        function renderM2(dt) {
+            const pCanvas = document.getElementById('canvas-m2-particles');
+            const cCanvas = document.getElementById('canvas-m2-pressure');
+            if (!pCanvas || !cCanvas) return;
+
+            const pCtx = pCanvas.getContext('2d');
+            const pRect = pCanvas.getBoundingClientRect();
+            const W = pRect.width;
+            const H = pRect.height;
+
+            const cCtx = cCanvas.getContext('2d');
+            const cRect = cCanvas.getBoundingClientRect();
+            const CW = cRect.width;
+            const CH = cRect.height;
+
+            state.m2.time += dt;
+            const omega = 2 * Math.PI * state.m2.freq;
+            const waveSpeedPx = 180 * state.m2.speed; // 视觉波速 px/s
+            const k = omega / waveSpeedPx; // 波数
+
+            pCtx.clearRect(0, 0, W, H);
+
+            // 左侧扬声器振膜绘制
+            const speakerBaseX = 36;
+            const disp0 = Math.sin(omega * state.m2.time) * (18 * state.m2.amp);
+            const coneX = speakerBaseX + disp0;
+
+            // 扬声器磁铁底座
+            pCtx.fillStyle = '#1e293b';
+            pCtx.fillRect(6, H * 0.35, 22, H * 0.3);
+            // 扬声器锥盆振膜
+            pCtx.strokeStyle = '#38bdf8';
+            pCtx.lineWidth = 4;
+            pCtx.beginPath();
+            pCtx.moveTo(28, H * 0.36);
+            pCtx.lineTo(coneX, H * 0.14);
+            pCtx.lineTo(coneX, H * 0.86);
+            pCtx.lineTo(28, H * 0.64);
+            pCtx.stroke();
+
+            // 绘制空气粒子纵波
+            const startX = 52;
+            const spanW = W - startX - 16;
+
+            airParticles.forEach((pt, idx) => {
+                const eqX = startX + pt.nx * spanW;
+                const eqY = 26 + (pt.ny + pt.jitterY) * (H - 38);
+
+                // 纵波位移函数 s(x,t) = A * sin(ωt - kx)
+                const phase = omega * state.m2.time - k * (pt.nx * spanW);
+                const maxDisp = 24 * state.m2.amp;
+                const dx = Math.sin(phase) * maxDisp;
+
+                // 局部气压变化 ΔP ∝ -∂s/∂x = A*k*cos(ωt - kx)
+                // 当 cos(phase) > 0 时分子最密集（高压密部），< 0 时最稀疏（低压疏部）
+                const compression = Math.cos(phase) * state.m2.amp; // -1 ~ +1
+
+                const x = eqX + dx + pt.jitterX * spanW;
+                const y = eqY;
+
+                const isTracer = state.m2.tracer && idx === 195;
+
+                if (isTracer) {
+                    // 绘制追踪分子的平衡位置参考线
+                    pCtx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+                    pCtx.setLineDash([2, 2]);
+                    pCtx.beginPath();
+                    pCtx.moveTo(eqX, 24);
+                    pCtx.lineTo(eqX, H - 10);
+                    pCtx.stroke();
+                    pCtx.setLineDash([]);
+
+                    pCtx.fillStyle = '#f43f5e';
+                    pCtx.shadowColor = '#f43f5e';
+                    pCtx.shadowBlur = 12;
+                    pCtx.beginPath();
+                    pCtx.arc(x, y, 6.5, 0, Math.PI * 2);
+                    pCtx.fill();
+                    pCtx.shadowBlur = 0;
+                } else {
+                    // 密部高亮琥珀金色，疏部呈现暗青色
+                    if (compression > 0) {
+                        const alpha = 0.35 + compression * 0.65;
+                        pCtx.fillStyle = `rgba(251, 191, 36, ${alpha})`;
+                    } else {
+                        const alpha = 0.35 + compression * 0.2;
+                        pCtx.fillStyle = `rgba(56, 189, 248, ${Math.max(0.15, alpha)})`;
+                    }
+                    pCtx.beginPath();
+                    pCtx.arc(x, y, 2.8, 0, Math.PI * 2);
+                    pCtx.fill();
+                }
+            });
+
+            // 绘制底部同步对齐的气压曲线 ΔP(x,t)
+            cCtx.clearRect(0, 0, CW, CH);
+            const midY = CH / 2;
+
+            cCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            cCtx.lineWidth = 1;
+            cCtx.beginPath();
+            cCtx.moveTo(startX, midY);
+            cCtx.lineTo(CW - 16, midY);
+            cCtx.stroke();
+
+            cCtx.strokeStyle = '#22d3ee';
+            cCtx.lineWidth = 2.5;
+            cCtx.beginPath();
+            for (let px = 0; px <= spanW; px += 2) {
+                const phase = omega * state.m2.time - k * px;
+                const compression = Math.cos(phase) * state.m2.amp;
+                const y = midY - compression * (CH * 0.36);
+                const x = startX + px;
+                if (px === 0) cCtx.moveTo(x, y);
+                else cCtx.lineTo(x, y);
+            }
+            cCtx.stroke();
+        }
+
+        function renderM3(dt) {
+            const srcCanvas = document.getElementById('canvas-m3-sources');
+            const sumCanvas = document.getElementById('canvas-m3-sum');
+            if (!srcCanvas || !sumCanvas) return;
+
+            const sCtx = srcCanvas.getContext('2d');
+            const sRect = srcCanvas.getBoundingClientRect();
+            const W = sRect.width;
+            const SH = sRect.height;
+
+            const mCtx = sumCanvas.getContext('2d');
+            const mRect = sumCanvas.getBoundingClientRect();
+            const MH = mRect.height;
+
+            state.m3.time += dt * 4.5;
+
+            sCtx.clearRect(0, 0, W, SH);
+            mCtx.clearRect(0, 0, W, MH);
+
+            // 中心线
+            [ [sCtx, SH], [mCtx, MH] ].forEach(([ctx, h]) => {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, h / 2);
+                ctx.lineTo(W, h / 2);
+                ctx.stroke();
+            });
+
+            // 视觉缩放：让 220Hz 显示约 4 个完整周期，且拍频差异清晰可见
+            const timeSpan = 0.022;
+            const phaseRadB = (state.m3.phaseB * Math.PI) / 180;
+
+            // 绘制波 A (青色)
+            sCtx.strokeStyle = '#22d3ee';
+            sCtx.lineWidth = 2;
+            sCtx.beginPath();
+            for (let x = 0; x <= W; x += 2) {
+                const t = (x / W) * timeSpan;
+                const yA = Math.sin(2 * Math.PI * state.m3.freqA * t - state.m3.time);
+                const py = SH / 2 - yA * (SH * 0.36);
+                if (x === 0) sCtx.moveTo(x, py);
+                else sCtx.lineTo(x, py);
+            }
+            sCtx.stroke();
+
+            // 绘制波 B (琥珀色)
+            sCtx.strokeStyle = '#fbbf24';
+            sCtx.lineWidth = 2;
+            sCtx.beginPath();
+            for (let x = 0; x <= W; x += 2) {
+                const t = (x / W) * timeSpan;
+                const yB = Math.sin(2 * Math.PI * state.m3.freqB * t - state.m3.time - phaseRadB);
+                const py = SH / 2 - yB * (SH * 0.36);
+                if (x === 0) sCtx.moveTo(x, py);
+                else sCtx.lineTo(x, py);
+            }
+            sCtx.stroke();
+
+            // 绘制合成波 A + B (翠绿色发光线)
+            mCtx.save();
+            mCtx.strokeStyle = '#10b981';
+            mCtx.lineWidth = 3;
+            mCtx.shadowColor = 'rgba(16, 185, 129, 0.6)';
+            mCtx.shadowBlur = 10;
+            mCtx.beginPath();
+            for (let x = 0; x <= W; x += 2) {
+                const t = (x / W) * timeSpan;
+                const yA = Math.sin(2 * Math.PI * state.m3.freqA * t - state.m3.time);
+                const yB = Math.sin(2 * Math.PI * state.m3.freqB * t - state.m3.time - phaseRadB);
+                const ySum = (yA + yB) * 0.5; // 归一化使得满幅占 80% 高度
+                const py = MH / 2 - ySum * (MH * 0.42);
+                if (x === 0) mCtx.moveTo(x, py);
+                else mCtx.lineTo(x, py);
+            }
+            mCtx.stroke();
+            mCtx.restore();
+        }
+
+        function renderM4(dt) {
+            const canvas = document.getElementById('canvas-m4-adc');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            const W = rect.width;
+            const H = rect.height;
+            const midY = H / 2;
+            const ampPx = H * 0.40;
+
+            ctx.clearRect(0, 0, W, H);
+
+            // 1. 绘制水平量化网格线 (2^bits 级台阶)
+            const levels = Math.pow(2, state.m4.bitDepth);
+            if (levels <= 32) {
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.12)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < levels; i++) {
+                    const norm = i / (levels - 1); // 0 ~ 1
+                    const val = norm * 2 - 1; // -1 ~ 1
+                    const y = midY - val * ampPx;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(W, y);
+                    ctx.stroke();
+                }
+            }
+
+            // 中心零电平线
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(W, midY);
+            ctx.stroke();
+
+            // 固定展示 10ms 时间窗口
+            const timeSpan = 0.010;
+
+            // 2. 绘制原始平滑模拟连续声波（虚线）
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            for (let x = 0; x <= W; x += 2) {
+                const t = (x / W) * timeSpan;
+                const val = Math.sin(2 * Math.PI * state.m4.sigFreq * t);
+                const y = midY - val * ampPx;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. 计算离散采样时刻与量化后的数字阶梯波
+            const sampleIntervalSec = 1 / state.m4.sampleRate;
+            const numSamples = Math.floor(timeSpan / sampleIntervalSec) + 1;
+            const samplePoints = [];
+
+            for (let i = 0; i <= numSamples; i++) {
+                const t = i * sampleIntervalSec;
+                const x = (t / timeSpan) * W;
+                const rawVal = Math.sin(2 * Math.PI * state.m4.sigFreq * t);
+                // 量化计算
+                const norm = (rawVal + 1) * 0.5;
+                const qNorm = Math.round(norm * (levels - 1)) / (levels - 1);
+                const qVal = qNorm * 2 - 1;
+                const y = midY - qVal * ampPx;
+                samplePoints.push({ x, y });
+            }
+
+            // 绘制数字零阶保持阶梯折线（琥珀色）
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i < samplePoints.length; i++) {
+                const pt = samplePoints[i];
+                if (i === 0) {
+                    ctx.moveTo(pt.x, pt.y);
+                } else {
+                    // 先水平保持，再垂直跳变
+                    ctx.lineTo(pt.x, samplePoints[i - 1].y);
+                    ctx.lineTo(pt.x, pt.y);
+                }
+            }
+            ctx.stroke();
+
+            // 绘制采样点圆点与垂直采样脉冲茎线
+            if (samplePoints.length <= 160) {
+                samplePoints.forEach(pt => {
+                    if (pt.x > W) return;
+                    // 茎线
+                    ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(pt.x, midY);
+                    ctx.lineTo(pt.x, pt.y);
+                    ctx.stroke();
+
+                    // 采样点圆点
+                    ctx.fillStyle = '#22d3ee';
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        function mainLoop(now) {
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            if (state.activeTab === 0) renderM1(dt);
+            else if (state.activeTab === 1) renderM2(dt);
+            else if (state.activeTab === 2) renderM3(dt);
+            else if (state.activeTab === 3) renderM4(dt);
+
+            requestAnimationFrame(mainLoop);
+        }
+
+        // 页面加载完成后初始化画布与渲染循环
+        window.onload = function() {
+            resizeAllCanvases();
+            updateM1Params();
+            updateM2Params();
+            updateM3Params();
+            updateM4Params();
+            requestAnimationFrame(mainLoop);
+        };
+    </script>
+</body>
+</html>

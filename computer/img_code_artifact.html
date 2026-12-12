@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素矩阵 · 计算机图像底层原理交互实验室</title>
+    <!-- 引入 Tailwind CSS 实现现代科技感布局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Microsoft YaHei"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', '"Fira Code"', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        lab: {
+                            bg: '#090D16',
+                            card: '#111827',
+                            surface: '#1E293B',
+                            border: '#334155',
+                            accent: '#38BDF8',
+                            glow: 'rgba(56, 189, 248, 0.15)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定义滑块与玻璃拟态效果 */
+        html {
+            scroll-behavior: smooth;
+            background-color: #090D16;
+            color: #F8FAFC;
+        }
+        
+        /* 细腻的网格背景 */
+        .bg-grid-pattern {
+            background-image: linear-gradient(to right, rgba(51, 65, 85, 0.25) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(51, 65, 85, 0.25) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        /* 自定义 Range 滑块样式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #F8FAFC;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5), 0 0 0 2px #38BDF8;
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 999px;
+        }
+
+        /* 专属RGB滑块轨道颜色 */
+        input[type=range].slider-r::-webkit-slider-runnable-track { background: linear-gradient(90deg, #1e293b, #ef4444); }
+        input[type=range].slider-g::-webkit-slider-runnable-track { background: linear-gradient(90deg, #1e293b, #22c55e); }
+        input[type=range].slider-b::-webkit-slider-runnable-track { background: linear-gradient(90deg, #1e293b, #3b82f6); }
+
+        /* 像素化渲染防止模糊 */
+        .pixelated {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* 玻璃态卡片 */
+        .glass-card {
+            background: rgba(17, 24, 39, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(51, 65, 85, 0.7);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+        }
+
+        /* 显微镜发光纹理 */
+        .oled-subpixel {
+            transition: background-color 0.08s ease, box-shadow 0.08s ease;
+        }
+    </style>
+</head>
+<body class="bg-lab-bg text-slate-100 font-sans antialiased bg-grid-pattern selection:bg-sky-500 selection:text-white">
+
+    <!-- 顶部悬浮导航栏 -->
+    <header class="sticky top-0 z-50 border-b border-slate-800/80 bg-lab-bg/85 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">像素实验室</span>
+                        <span class="hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono">COMPUTER GRAPHICS 101</span>
+                    </div>
+                </div>
+
+                <!-- 导航链接 -->
+                <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto py-1">
+                    <a href="#module-pixels" class="nav-link px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition whitespace-nowrap">01. 像素与二进制</a>
+                    <a href="#module-rgb" class="nav-link px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition whitespace-nowrap">02. RGB 与位深</a>
+                    <a href="#module-vector" class="nav-link px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition whitespace-nowrap">03. 位图 vs 矢量</a>
+                    <a href="#module-compression" class="nav-link px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition whitespace-nowrap">04. 压缩与体积</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 实验室主标题区域 -->
+    <section class="relative pt-12 pb-10 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs text-sky-400 mb-6">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            交互式视觉科学探索 · 零黑盒底层揭秘
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-4">
+            屏幕上的图像，是如何由 <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 font-mono">0 和 1</span> 构成的？
+        </h1>
+        <p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-400 leading-relaxed">
+            计算机并不认识“照片”或“色彩”。它只是一台精密的数字矩阵处理器。通过下方四个可动手操作的微实验室，亲自拆解从底层二进制比特到高清视觉画面的完整链路。
+        </p>
+    </section>
+
+    <!-- 主内容容器 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 pb-24">
+
+        <!-- ===================================================================== -->
+        <!-- 模块 01: 像素与坐标矩阵 (Pixels & Resolution)                         -->
+        <!-- ===================================================================== -->
+        <section id="module-pixels" class="scroll-mt-24">
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
+                <div>
+                    <div class="text-xs font-mono text-sky-400 uppercase tracking-wider mb-1">MODULE 01 // SPATIAL SAMPLING</div>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white">像素与坐标矩阵 (Pixels & Binary)</h2>
+                    <p class="text-slate-400 text-sm mt-1">数字图像本质上是一个二维网格。每个格子被称为一个“像素 (Pixel)”，由坐标和二进制颜色值定义。</p>
+                </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 sm:p-8">
+                <!-- 工具栏控制区 -->
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-800">
+                    <!-- 分辨率切换 -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400 font-medium">网格分辨率:</span>
+                        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800" id="res-selector">
+                            <button data-res="8" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-sky-500 text-white shadow">8×8</button>
+                            <button data-res="16" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">16×16</button>
+                            <button data-res="32" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">32×32</button>
+                        </div>
+                    </div>
+
+                    <!-- 预设图案 -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs text-slate-400 font-medium">预设图形:</span>
+                        <button onclick="loadPreset('heart')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5">❤️ 爱心</button>
+                        <button onclick="loadPreset('smile')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5">😊 笑脸</button>
+                        <button onclick="loadPreset('rocket')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5">🚀 小火箭</button>
+                        <button onclick="clearPixelGrid()" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-medium transition">清空画布</button>
+                    </div>
+
+                    <!-- 显示开关 -->
+                    <div class="flex items-center gap-4">
+                        <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
+                            <input type="checkbox" id="toggle-grid" checked class="rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500 w-4 h-4">
+                            <span>显示网格线</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
+                            <input type="checkbox" id="toggle-values" class="rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500 w-4 h-4">
+                            <span>显示十六进制值</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 主体：左侧画布 + 右侧探针数据 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    <!-- 左侧交互画布 -->
+                    <div class="lg:col-span-7 flex flex-col items-center">
+                        <!-- 调色板与画笔工具 -->
+                        <div class="w-full flex flex-wrap items-center justify-between gap-3 mb-4 bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-slate-400">画笔颜色:</span>
+                                <div class="flex items-center gap-1.5" id="brush-palette">
+                                    <button data-color="#EF4444" class="color-swatch w-6 h-6 rounded-full bg-red-500 ring-2 ring-white scale-110 transition"></button>
+                                    <button data-color="#F59E0B" class="color-swatch w-6 h-6 rounded-full bg-amber-500 opacity-80 hover:opacity-100 transition"></button>
+                                    <button data-color="#10B981" class="color-swatch w-6 h-6 rounded-full bg-emerald-500 opacity-80 hover:opacity-100 transition"></button>
+                                    <button data-color="#38BDF8" class="color-swatch w-6 h-6 rounded-full bg-sky-400 opacity-80 hover:opacity-100 transition"></button>
+                                    <button data-color="#A855F7" class="color-swatch w-6 h-6 rounded-full bg-purple-500 opacity-80 hover:opacity-100 transition"></button>
+                                    <button data-color="#FFFFFF" class="color-swatch w-6 h-6 rounded-full bg-white opacity-80 hover:opacity-100 transition"></button>
+                                    <button data-color="#0F172A" title="橡皮擦 (背景色)" class="color-swatch w-6 h-6 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-[10px] text-slate-400 hover:border-white transition">擦</button>
+                                </div>
+                            </div>
+                            <span class="text-[11px] text-slate-500">提示：点击或按住鼠标拖动绘制，悬停查看数据</span>
+                        </div>
+
+                        <!-- 像素网格容器 -->
+                        <div class="w-full max-w-[460px] aspect-square bg-slate-950 rounded-xl p-2 border border-slate-800 shadow-inner relative select-none">
+                            <div id="pixel-grid-container" class="w-full h-full grid touch-none cursor-crosshair"></div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧实时像素内存探针 -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="bg-slate-900/95 rounded-2xl p-5 border border-slate-800">
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="text-xs font-mono text-sky-400 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    PIXEL INSPECTOR // 内存探针
+                                </span>
+                                <span id="inspector-res-tag" class="text-xs font-mono text-slate-500">总像素: 64 px</span>
+                            </div>
+
+                            <!-- 当前选中像素视觉卡片 -->
+                            <div class="flex items-center gap-4 p-4 rounded-xl bg-slate-950 border border-slate-800/90 mb-5">
+                                <div id="inspector-swatch" class="w-16 h-16 rounded-xl border-2 border-slate-700 shadow-lg flex-shrink-0 transition-colors" style="background-color: #EF4444;"></div>
+                                <div class="space-y-1">
+                                    <div class="text-xs text-slate-400">二维矩阵坐标 (列 X, 行 Y)</div>
+                                    <div id="inspector-coord" class="text-2xl font-mono font-bold text-white">(X: 2, Y: 2)</div>
+                                    <div id="inspector-hex" class="text-xs font-mono text-sky-400">#EF4444</div>
+                                </div>
+                            </div>
+
+                            <!-- RGB 十进制数值 -->
+                            <div class="mb-5">
+                                <div class="text-xs text-slate-400 mb-2 flex justify-between">
+                                    <span>RGB 通道十进制强度 (0 ~ 255)</span>
+                                    <span class="font-mono text-slate-500">3 Bytes</span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2 font-mono text-center">
+                                    <div class="bg-slate-950 p-2.5 rounded-xl border border-rose-500/20">
+                                        <div class="text-[10px] text-rose-400">RED (红)</div>
+                                        <div id="inspector-r" class="text-lg font-bold text-white mt-0.5">239</div>
+                                    </div>
+                                    <div class="bg-slate-950 p-2.5 rounded-xl border border-emerald-500/20">
+                                        <div class="text-[10px] text-emerald-400">GREEN (绿)</div>
+                                        <div id="inspector-g" class="text-lg font-bold text-white mt-0.5">68</div>
+                                    </div>
+                                    <div class="bg-slate-950 p-2.5 rounded-xl border border-sky-500/20">
+                                        <div class="text-[10px] text-sky-400">BLUE (蓝)</div>
+                                        <div id="inspector-b" class="text-lg font-bold text-white mt-0.5">68</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 底层 24-bit 二进制存储可视化 -->
+                            <div>
+                                <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                                    <span>计算机内存底层存储 (24-bit 二进制)</span>
+                                    <span class="text-[11px] font-mono text-amber-400">0 和 1 序列</span>
+                                </div>
+                                <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800 font-mono text-xs">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-rose-400 w-10">R 8位:</span>
+                                        <span id="bin-r" class="tracking-widest text-slate-200 bg-rose-500/10 px-2 py-0.5 rounded">11101111</span>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-emerald-400 w-10">G 8位:</span>
+                                        <span id="bin-g" class="tracking-widest text-slate-200 bg-emerald-500/10 px-2 py-0.5 rounded">01000100</span>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-sky-400 w-10">B 8位:</span>
+                                        <span id="bin-b" class="tracking-widest text-slate-200 bg-sky-500/10 px-2 py-0.5 rounded">01000100</span>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">
+                                    💡 原理揭秘：每 1 个像素在真彩色模式下占用 24 个二进制位（3 字节）。整张 <span id="summary-dim">8×8</span> 图像在内存中就是一串连续的 <span id="summary-bits" class="text-sky-400 font-mono">1,536</span> 个 0 和 1。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 模块 02: RGB 屏幕子像素与色彩混合 + 位深实验室                          -->
+        <!-- ===================================================================== -->
+        <section id="module-rgb" class="scroll-mt-24">
+            <div class="mb-6">
+                <div class="text-xs font-mono text-emerald-400 uppercase tracking-wider mb-1">MODULE 02 // ADDITIVE COLOR & BIT DEPTH</div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">RGB 屏幕子像素与色彩位深</h2>
+                <p class="text-slate-400 text-sm mt-1">为什么红加绿会变成黄色？把放大镜贴近你的手机或电脑屏幕，答案就藏在发光二极管里。</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧：RGB 加法混色与显微镜子像素 -->
+                <div class="lg:col-span-7 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-5">
+                            <h3 class="font-bold text-lg text-white">屏幕子像素显微镜 (Sub-pixel Microscope)</h3>
+                            <span id="rgb-hex-badge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sky-400">#FF8800</span>
+                        </div>
+
+                        <!-- 快速预设色 -->
+                        <div class="flex flex-wrap gap-1.5 mb-6">
+                            <button onclick="setRGB(255, 0, 0)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>纯红</button>
+                            <button onclick="setRGB(0, 255, 0)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>纯绿</button>
+                            <button onclick="setRGB(0, 0, 255)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>纯蓝</button>
+                            <button onclick="setRGB(255, 255, 0)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>黄 (R+G)</button>
+                            <button onclick="setRGB(0, 255, 255)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>青 (G+B)</button>
+                            <button onclick="setRGB(255, 0, 255)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-fuchsia-500"></span>品红 (R+B)</button>
+                            <button onclick="setRGB(255, 255, 255)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-white"></span>纯白</button>
+                            <button onclick="setRGB(0, 0, 0)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs border border-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-black border border-slate-600"></span>纯黑</button>
+                        </div>
+
+                        <!-- 滑块控制器 -->
+                        <div class="space-y-4 mb-7 bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-rose-400 font-semibold">Red 红色通道</span>
+                                    <span id="val-r" class="font-mono text-white font-bold">255</span>
+                                </div>
+                                <input type="range" id="slider-r" min="0" max="255" value="255" class="w-full slider-r">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-emerald-400 font-semibold">Green 绿色通道</span>
+                                    <span id="val-g" class="font-mono text-white font-bold">136</span>
+                                </div>
+                                <input type="range" id="slider-g" min="0" max="255" value="136" class="w-full slider-g">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-sky-400 font-semibold">Blue 蓝色通道</span>
+                                    <span id="val-b" class="font-mono text-white font-bold">0</span>
+                                </div>
+                                <input type="range" id="slider-b" min="0" max="255" value="0" class="w-full slider-b">
+                            </div>
+                        </div>
+
+                        <!-- 双重视角对比：肉眼宏观 vs 显微镜子像素阵列 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 肉眼视角 -->
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center">
+                                <span class="text-xs text-slate-400 mb-3">👁️ 正常视距：肉眼混合色</span>
+                                <div id="macro-color-box" class="w-full h-36 rounded-xl shadow-inner border border-slate-700/60 transition-colors duration-75" style="background-color: rgb(255, 136, 0);"></div>
+                                <span class="text-[11px] text-slate-500 mt-2.5 text-center">光线在视网膜上发生空间混合</span>
+                            </div>
+
+                            <!-- 显微镜视角 -->
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center">
+                                <span class="text-xs text-sky-400 mb-3">🔬 显微镜下：OLED 物理子像素</span>
+                                <div id="microscope-grid" class="w-full h-36 rounded-xl bg-black p-2.5 border border-slate-800 grid grid-cols-4 gap-2 overflow-hidden">
+                                    <!-- 由 JS 动态生成 4x2 组 RGB 子像素发光条 -->
+                                </div>
+                                <span class="text-[11px] text-slate-500 mt-2.5 text-center">每个像素由独立的 R/G/B 灯珠组成</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：色彩位深 (Bit Depth) 对比实验室 -->
+                <div class="lg:col-span-5 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-lg text-white">色彩位深 (Bit Depth) 实验室</h3>
+                            <span id="bitdepth-badge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">24-bit 真彩色</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+                            位深决定了每个像素能用多少个二进制位来记录颜色。位深越低，可用颜色越少，平滑渐变就会断裂成台阶状的“色彩断层 (Color Banding)”。
+                        </p>
+
+                        <!-- 位深选择滑块 -->
+                        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-800 mb-5">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs text-slate-300 font-medium">拖动切换色彩位深等级：</span>
+                                <span id="bitdepth-colors-count" class="text-xs font-mono text-sky-400 font-bold">16,777,216 种颜色</span>
+                            </div>
+                            <input type="range" id="bitdepth-slider" min="0" max="3" step="1" value="3" class="w-full">
+                            <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-2">
+                                <span>1-bit (黑白)</span>
+                                <span>3-bit (8色)</span>
+                                <span>8-bit (256色)</span>
+                                <span>24-bit (真彩)</span>
+                            </div>
+                        </div>
+
+                        <!-- 实时位深渲染 Canvas -->
+                        <div class="relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+                            <canvas id="bitdepth-canvas" class="w-full h-56 block"></canvas>
+                            <div id="bitdepth-overlay-info" class="absolute bottom-2.5 left-2.5 right-2.5 px-3 py-1.5 rounded-lg bg-slate-950/85 backdrop-blur border border-slate-800 text-[11px] text-slate-300 flex justify-between">
+                                <span>单像素占用: <strong id="bd-bits-per-px" class="text-white font-mono">24 bits</strong></span>
+                                <span id="bd-desc" class="text-emerald-400">过渡极其平滑，无肉眼可见断层</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                        <strong class="text-slate-200">为什么早期红白机/GIF 画面有颗粒感？</strong><br>
+                        因为 8-bit 图像最多只能同时显示 256 种颜色，无法细腻表达晚霞或光影的连续过渡。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 模块 03: 位图 (Bitmap) vs 矢量图 (Vector) 放大镜对比                   -->
+        <!-- ===================================================================== -->
+        <section id="module-vector" class="scroll-mt-24">
+            <div class="mb-6">
+                <div class="text-xs font-mono text-purple-400 uppercase tracking-wider mb-1">MODULE 03 // RASTER VS VECTOR GRAPHICS</div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">位图 (Bitmap) vs 矢量图 (Vector) 放大镜</h2>
+                <p class="text-slate-400 text-sm mt-1">摄影照片是记录每个格子颜色的“位图”，而字体与品牌 Logo 则是用几何数学公式描述的“矢量图”。</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 sm:p-8">
+                <!-- 缩放控制栏 -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-800">
+                    <div class="flex items-center gap-3 flex-1 max-w-md">
+                        <span class="text-xs text-slate-400 whitespace-nowrap">放大倍率:</span>
+                        <input type="range" id="zoom-slider" min="100" max="1600" step="50" value="400" class="w-full">
+                        <span id="zoom-label" class="font-mono text-sm font-bold text-sky-400 w-16 text-right">400%</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="setZoom(100)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono border border-slate-700">100%</button>
+                        <button onclick="setZoom(400)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono border border-slate-700">400%</button>
+                        <button onclick="setZoom(1000)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono border border-slate-700">1000%</button>
+                        <button onclick="setZoom(1600)" class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 hover:bg-purple-500/30 text-xs font-mono border border-purple-500/40">1600% 极限</button>
+                    </div>
+                </div>
+
+                <div class="text-xs text-slate-400 mb-4 flex items-center justify-between">
+                    <span>👆 提示：在下方任意视图中<strong>按住鼠标拖动</strong>（或滑动手指）可移动观察焦点位置</span>
+                    <span id="pan-coord-label" class="font-mono text-slate-500">观察中心: (50%, 50%)</span>
+                </div>
+
+                <!-- 左右分屏对比区 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 左侧：位图 (Raster / Bitmap) -->
+                    <div class="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
+                        <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <span class="font-semibold text-sm text-white">位图 (Bitmap / Raster)</span>
+                            </div>
+                            <span class="text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">固定 64×64 像素网格</span>
+                        </div>
+                        <div id="bitmap-viewport" class="relative h-72 sm:h-80 w-full overflow-hidden cursor-grab active:cursor-grabbing bg-[#0B1120] flex items-center justify-center select-none">
+                            <canvas id="bitmap-compare-canvas" width="64" height="64" class="pixelated origin-center transition-transform duration-75"></canvas>
+                        </div>
+                        <div class="p-4 bg-slate-900/50 border-t border-slate-800 text-xs text-slate-400">
+                            <strong class="text-amber-400">放大缺陷：</strong> 位图只记录了有限个采样点的颜色。放大后，计算机只能把每个小方块强行拉大，导致边缘出现明显的<strong>锯齿与马赛克</strong>。
+                        </div>
+                    </div>
+
+                    <!-- 右侧：矢量图 (Vector / SVG) -->
+                    <div class="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
+                        <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                                <span class="font-semibold text-sm text-white">矢量图 (Vector / SVG)</span>
+                            </div>
+                            <span class="text-[11px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">数学几何方程实时重绘</span>
+                        </div>
+                        <div id="vector-viewport" class="relative h-72 sm:h-80 w-full overflow-hidden cursor-grab active:cursor-grabbing bg-[#0B1120] flex items-center justify-center select-none">
+                            <!-- 矢量图 SVG -->
+                            <svg id="vector-compare-svg" viewBox="0 0 200 200" class="w-48 h-48 origin-center transition-transform duration-75 overflow-visible">
+                                <defs>
+                                    <linearGradient id="vecGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#38BDF8" />
+                                        <stop offset="100%" stop-color="#A855F7" />
+                                    </linearGradient>
+                                </defs>
+                                <!-- 外圆环 -->
+                                <circle cx="100" cy="100" r="82" fill="none" stroke="url(#vecGrad)" stroke-width="8" />
+                                <!-- 贝塞尔曲线波浪 -->
+                                <path d="M 28 115 Q 65 65, 100 115 T 172 115" fill="none" stroke="#34D399" stroke-width="6" stroke-linecap="round" />
+                                <!-- 几何五角星 -->
+                                <polygon points="100,32 117,76 164,78 127,107 140,152 100,126 60,152 73,107 36,78 83,76" fill="url(#vecGrad)" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <div class="p-4 bg-slate-900/50 border-t border-slate-800 text-xs text-slate-400">
+                            <strong class="text-sky-400">无限无损：</strong> 矢量图存储的是几何指令。无论放大多少倍，显卡都会根据当前屏幕分辨率<strong>重新解算方程</strong>，边缘永远如刀锋般锐利。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 矢量图背后的数学代码展示 -->
+                <div class="mt-6 bg-slate-950 rounded-xl p-4 border border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-mono text-slate-400">📄 右侧图形在计算机中的真实存储代码 (XML / SVG 数学描述)：</span>
+                        <span class="text-[11px] font-mono text-emerald-400">仅占用 ~380 Bytes 文本</span>
+                    </div>
+                    <pre class="text-xs font-mono text-sky-300 overflow-x-auto leading-relaxed"><code>&lt;svg viewBox="0 0 200 200"&gt;
+  &lt;circle cx="100" cy="100" r="82" stroke="url(#vecGrad)" stroke-width="8" /&gt;
+  &lt;path d="M 28 115 Q 65 65, 100 115 T 172 115" stroke="#34D399" stroke-width="6" /&gt;
+  &lt;polygon points="100,32 117,76 164,78 127,107 140,152 100,126 60,152 73,107 36,78 83,76" /&gt;
+&lt;/svg&gt;</code></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 模块 04: 图像数据量与压缩原理 (File Size & Compression)                 -->
+        <!-- ===================================================================== -->
+        <section id="module-compression" class="scroll-mt-24">
+            <div class="mb-6">
+                <div class="text-xs font-mono text-amber-400 uppercase tracking-wider mb-1">MODULE 04 // DATA VOLUME & COMPRESSION</div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">图像数据量与压缩原理</h2>
+                <p class="text-slate-400 text-sm mt-1">一张 4K 照片原始数据高达 24 MB，为什么传到微信上只有几百 KB？探索有损压缩与无损压缩的权衡。</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- 左侧：未压缩原始体积计算器 -->
+                <div class="lg:col-span-5 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-lg text-white mb-1">原始位图体积计算器</h3>
+                        <p class="text-xs text-slate-400 mb-6">如果不做任何压缩（如 BMP 格式），图像大小严格遵循数学公式。</p>
+
+                        <!-- 分辨率快捷选项 -->
+                        <div class="mb-5">
+                            <label class="block text-xs text-slate-400 mb-2">选择常见图像分辨率：</label>
+                            <div class="grid grid-cols-2 gap-2" id="calc-res-presets">
+                                <button data-w="640" data-h="480" class="calc-res-btn p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-left transition">
+                                    <div class="text-xs font-bold text-white">VGA 标清</div>
+                                    <div class="text-[11px] font-mono text-slate-400">640 × 480</div>
+                                </button>
+                                <button data-w="1920" data-h="1080" class="calc-res-btn p-2.5 rounded-xl bg-sky-500/10 border border-sky-500 text-left transition">
+                                    <div class="text-xs font-bold text-sky-400">1080P 全高清</div>
+                                    <div class="text-[11px] font-mono text-slate-300">1920 × 1080</div>
+                                </button>
+                                <button data-w="3840" data-h="2160" class="calc-res-btn p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-left transition">
+                                    <div class="text-xs font-bold text-white">4K 超高清</div>
+                                    <div class="text-[11px] font-mono text-slate-400">3840 × 2160</div>
+                                </button>
+                                <button data-w="6000" data-h="4000" class="calc-res-btn p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-left transition">
+                                    <div class="text-xs font-bold text-white">2400万像素单反</div>
+                                    <div class="text-[11px] font-mono text-slate-400">6000 × 4000</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 自定义宽高与位深 -->
+                        <div class="grid grid-cols-3 gap-3 mb-6">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">宽度 (px)</label>
+                                <input type="number" id="calc-w" value="1920" min="1" max="20000" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-sky-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">高度 (px)</label>
+                                <input type="number" id="calc-h" value="1080" min="1" max="20000" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-sky-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">色彩位深</label>
+                                <select id="calc-depth" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-sm font-mono text-white focus:border-sky-500 focus:outline-none">
+                                    <option value="8">8-bit (灰度)</option>
+                                    <option value="24" selected>24-bit (RGB)</option>
+                                    <option value="32">32-bit (RGBA)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 计算公式与结果展示 -->
+                        <div class="bg-slate-950 rounded-2xl p-5 border border-slate-800">
+                            <div class="text-xs text-slate-400 mb-2">底层存储计算公式：</div>
+                            <div id="calc-formula-text" class="font-mono text-xs text-sky-400 bg-sky-500/5 p-2.5 rounded-lg border border-sky-500/20 mb-4 break-all">
+                                1920 × 1080 × 24 bits ÷ 8 = 6,220,800 Bytes
+                            </div>
+                            <div class="flex items-baseline justify-between">
+                                <span class="text-xs text-slate-400">未压缩原始文件大小：</span>
+                                <div class="text-right">
+                                    <span id="calc-result-mb" class="text-3xl font-extrabold font-mono text-white">5.93 MB</span>
+                                    <div id="calc-result-kb" class="text-xs font-mono text-slate-500">6,075.0 KB</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 三大主流格式对比表 -->
+                    <div class="mt-6 pt-5 border-t border-slate-800">
+                        <div class="text-xs font-semibold text-slate-300 mb-3">同一张 1080P 照片的常见格式体积参考：</div>
+                        <div class="space-y-2 text-xs">
+                            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/80">
+                                <span class="font-mono font-bold text-slate-300">BMP (无压缩)</span>
+                                <span class="text-slate-400">逐像素原样记录</span>
+                                <span class="font-mono text-amber-400">~5.93 MB</span>
+                            </div>
+                            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/80">
+                                <span class="font-mono font-bold text-emerald-400">PNG (无损压缩)</span>
+                                <span class="text-slate-400">合并重复色块，支持透明</span>
+                                <span class="font-mono text-emerald-400">~2.10 MB</span>
+                            </div>
+                            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/80">
+                                <span class="font-mono font-bold text-sky-400">JPEG (有损压缩)</span>
+                                <span class="text-slate-400">舍弃人眼不敏感高频细节</span>
+                                <span class="font-mono text-sky-400">~0.35 MB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：JPEG 有损压缩质量与 8x8 宏块实时模拟器 -->
+                <div class="lg:col-span-7 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <h3 class="font-bold text-lg text-white">JPEG 有损压缩与 8×8 宏块实验室</h3>
+                            <span id="jpeg-ratio-badge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">压缩率: 88% (省下 8.3倍空间)</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+                            JPEG 算法会将图像切分为无数个 <strong class="text-slate-200">8×8 像素小方块</strong> 进行离散余弦变换 (DCT)。当压缩率过高时，高频细节被丢弃，画面就会出现明显的“马赛克方块效应 (Blocking Artifacts)”。
+                        </p>
+
+                        <!-- JPEG 质量滑块 -->
+                        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-800 mb-5">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs text-slate-300 font-medium">JPEG 导出画质设定 (Quality)：</span>
+                                <div class="flex items-center gap-3">
+                                    <span id="jpeg-est-size" class="text-xs font-mono text-emerald-400">预估体积: 42 KB</span>
+                                    <span id="jpeg-quality-val" class="text-sm font-mono font-bold text-sky-400">35%</span>
+                                </div>
+                            </div>
+                            <input type="range" id="jpeg-quality-slider" min="1" max="100" value="35" class="w-full">
+                            <div class="flex justify-between text-[11px] text-slate-500 mt-1.5">
+                                <span>1% (严重马赛克/极小体积)</span>
+                                <span>50% (均衡)</span>
+                                <span>100% (近乎无损)</span>
+                            </div>
+                        </div>
+
+                        <!-- 实时画质对比 Canvas -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                                <div class="flex justify-between items-center text-xs mb-2">
+                                    <span class="text-slate-300 font-medium">原始无损参考图 (BMP)</span>
+                                    <span class="font-mono text-[11px] text-slate-500">360 KB</span>
+                                </div>
+                                <canvas id="jpeg-orig-canvas" width="320" height="240" class="w-full h-48 object-cover rounded-lg border border-slate-800"></canvas>
+                            </div>
+
+                            <div class="bg-slate-950 p-3 rounded-xl border border-sky-500/30">
+                                <div class="flex justify-between items-center text-xs mb-2">
+                                    <span class="text-sky-400 font-medium">JPEG 压缩后实时效果</span>
+                                    <span id="jpeg-comp-size-tag" class="font-mono text-[11px] text-sky-400">42 KB</span>
+                                </div>
+                                <canvas id="jpeg-comp-canvas" width="320" height="240" class="w-full h-48 object-cover rounded-lg border border-slate-800"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-slate-300 leading-relaxed">
+                        🔍 <strong>观察技巧：</strong> 将滑块向左拖至 <span class="font-mono text-amber-400">5% ~ 15%</span>，仔细观察右侧图像中天空渐变和建筑边缘出现的 <strong>8×8 网格状块效应</strong> 和色斑，这就是微信/网页过度压缩图片的本质原因。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="border-t border-slate-800/80 py-8 text-center text-xs text-slate-500">
+        <p>计算机图像底层原理交互实验室 · 纯原生 HTML5 Canvas / SVG 构建 · 专为直观理解数字视觉而生</p>
+    </footer>
+
+    <!-- ========================================================================= -->
+    <!-- 核心交互脚本逻辑 (Zero External Dependencies)                              -->
+    <!-- ========================================================================= -->
+    <script>
+        // =========================================================================
+        // 工具函数：颜色格式转换
+        // =========================================================================
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const bigint = parseInt(clean, 16);
+            return {
+                r: (bigint >> 16) & 255,
+                g: (bigint >> 8) & 255,
+                b: bigint & 255
+            };
+        }
+
+        function rgbToHex(r, g, b) {
+            return '#' + [r, g, b].map(x => {
+                const hex = Math.max(0, Math.min(255, Math.round(x))).toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            }).join('').toUpperCase();
+        }
+
+        function toBinary8(num) {
+            return Math.max(0, Math.min(255, Math.round(num))).toString(2).padStart(8, '0');
+        }
+
+        // =========================================================================
+        // 模块 01：像素与坐标矩阵 (Pixels & Binary)
+        // =========================================================================
+        const pixelState = {
+            res: 8,
+            gridData: [],
+            activeColor: '#EF4444',
+            isDrawing: false,
+            showGrid: true,
+            showValues: false,
+            hoverX: 2,
+            hoverY: 2
+        };
+
+        const BG_PIXEL_COLOR = '#0F172A';
+
+        // 预设图案生成器 (适配 8x8, 16x16, 32x32)
+        function generatePresetMatrix(type, size) {
+            const matrix = Array.from({ length: size }, () => Array(size).fill(BG_PIXEL_COLOR));
+            const cx = (size - 1) / 2;
+            const cy = (size - 1) / 2;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    // 归一化坐标 [-1, 1]
+                    const nx = (x - cx) / (size / 2);
+                    const ny = (y - cy) / (size / 2);
+
+                    if (type === 'heart') {
+                        // 心形隐式方程 (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+                        const hx = nx * 1.15;
+                        const hy = -ny * 1.15 + 0.15;
+                        const eq = Math.pow(hx * hx + hy * hy - 0.7, 3) - hx * hx * Math.pow(hy, 3);
+                        if (eq <= 0) {
+                            // 高光点缀
+                            if (nx < -0.2 && ny < -0.2 && nx > -0.55 && ny > -0.55) {
+                                matrix[y][x] = '#FCA5A5';
+                            } else {
+                                matrix[y][x] = '#EF4444';
+                            }
+                        }
+                    } else if (type === 'smile') {
+                        const dist = Math.sqrt(nx * nx + ny * ny);
+                        if (dist <= 0.88) {
+                            matrix[y][x] = '#F59E0B';
+                            // 眼睛
+                            const eyeY = Math.abs(ny + 0.25) < (size === 8 ? 0.16 : 0.12);
+                            const eyeX = Math.abs(Math.abs(nx) - 0.32) < (size === 8 ? 0.16 : 0.11);
+                            if (eyeY && eyeX) {
+                                matrix[y][x] = '#0F172A';
+                            }
+                            // 微笑嘴巴
+                            if (ny > 0.12 && ny < 0.55 && Math.abs(dist - 0.48) < (size === 8 ? 0.16 : 0.11)) {
+                                matrix[y][x] = '#0F172A';
+                            }
+                        }
+                    } else if (type === 'rocket') {
+                        // 火箭主体
+                        if (Math.abs(nx) < (0.35 - Math.max(0, -ny - 0.2) * 0.6) && ny > -0.75 && ny < 0.45) {
+                            matrix[y][x] = ny < -0.35 ? '#EF4444' : '#F8FAFC';
+                        }
+                        // 舷窗
+                        if (Math.sqrt(nx * nx + Math.pow(ny + 0.05, 2)) < 0.16) {
+                            matrix[y][x] = '#38BDF8';
+                        }
+                        // 尾翼
+                        if (ny >= 0.15 && ny <= 0.52 && Math.abs(nx) >= 0.28 && Math.abs(nx) <= 0.58) {
+                            matrix[y][x] = '#EF4444';
+                        }
+                        // 尾焰
+                        if (ny >= 0.48 && ny <= 0.85 && Math.abs(nx) < (0.88 - ny) * 0.7) {
+                            matrix[y][x] = ny < 0.68 ? '#F59E0B' : '#FDE047';
+                        }
+                    }
+                }
+            }
+            return matrix;
+        }
+
+        function renderPixelGrid() {
+            const container = document.getElementById('pixel-grid-container');
+            const size = pixelState.res;
+            container.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+            container.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+            container.innerHTML = '';
+
+            const showText = pixelState.showValues && size <= 16;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const cell = document.createElement('div');
+                    const color = pixelState.gridData[y][x];
+                    cell.style.backgroundColor = color;
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+
+                    let classes = 'flex items-center justify-center transition-colors duration-75 select-none overflow-hidden ';
+                    if (pixelState.showGrid) {
+                        classes += 'border-[0.5px] border-slate-800/80 ';
+                    }
+                    cell.className = classes;
+
+                    if (showText) {
+                        const rgb = hexToRgb(color);
+                        const brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+                        const span = document.createElement('span');
+                        span.className = `font-mono pointer-events-none ${size === 8 ? 'text-[9px]' : 'text-[6px]'} ${brightness > 128 ? 'text-slate-900' : 'text-slate-300'}`;
+                        span.textContent = color.replace('#', '');
+                        cell.appendChild(span);
+                    }
+
+                    container.appendChild(cell);
+                }
+            }
+
+            // 更新统计文本
+            document.getElementById('inspector-res-tag').textContent = `总像素: ${size * size} px`;
+            document.getElementById('summary-dim').textContent = `${size}×${size}`;
+            document.getElementById('summary-bits').textContent = (size * size * 24).toLocaleString();
+        }
+
+        function updatePixelInspector(x, y) {
+            if (x < 0 || y < 0 || x >= pixelState.res || y >= pixelState.res) return;
+            pixelState.hoverX = x;
+            pixelState.hoverY = y;
+            const hex = pixelState.gridData[y][x];
+            const rgb = hexToRgb(hex);
+
+            document.getElementById('inspector-swatch').style.backgroundColor = hex;
+            document.getElementById('inspector-coord').textContent = `(X: ${x}, Y: ${y})`;
+            document.getElementById('inspector-hex').textContent = hex;
+            document.getElementById('inspector-r').textContent = rgb.r;
+            document.getElementById('inspector-g').textContent = rgb.g;
+            document.getElementById('inspector-b').textContent = rgb.b;
+
+            document.getElementById('bin-r').textContent = toBinary8(rgb.r);
+            document.getElementById('bin-g').textContent = toBinary8(rgb.g);
+            document.getElementById('bin-b').textContent = toBinary8(rgb.b);
+        }
+
+        function paintCell(x, y) {
+            if (x < 0 || y < 0 || x >= pixelState.res || y >= pixelState.res) return;
+            if (pixelState.gridData[y][x] === pixelState.activeColor) return;
+            pixelState.gridData[y][x] = pixelState.activeColor;
+
+            const container = document.getElementById('pixel-grid-container');
+            const idx = y * pixelState.res + x;
+            const cell = container.children[idx];
+            if (cell) {
+                cell.style.backgroundColor = pixelState.activeColor;
+                if (pixelState.showValues && pixelState.res <= 16 && cell.firstChild) {
+                    const rgb = hexToRgb(pixelState.activeColor);
+                    const brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+                    cell.firstChild.textContent = pixelState.activeColor.replace('#', '');
+                    cell.firstChild.className = `font-mono pointer-events-none ${pixelState.res === 8 ? 'text-[9px]' : 'text-[6px]'} ${brightness > 128 ? 'text-slate-900' : 'text-slate-300'}`;
+                }
+            }
+            updatePixelInspector(x, y);
+        }
+
+        function loadPreset(type) {
+            pixelState.gridData = generatePresetMatrix(type, pixelState.res);
+            renderPixelGrid();
+            const mid = Math.floor(pixelState.res / 2);
+            updatePixelInspector(mid, mid);
+        }
+
+        function clearPixelGrid() {
+            pixelState.gridData = Array.from({ length: pixelState.res }, () => Array(pixelState.res).fill(BG_PIXEL_COLOR));
+            renderPixelGrid();
+            updatePixelInspector(0, 0);
+        }
+
+        function initModulePixels() {
+            const container = document.getElementById('pixel-grid-container');
+
+            // 鼠标与触摸事件
+            const getCellFromEvent = (e) => {
+                const rect = container.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const x = Math.floor(((clientX - rect.left) / rect.width) * pixelState.res);
+                const y = Math.floor(((clientY - rect.top) / rect.height) * pixelState.res);
+                return { x, y };
+            };
+
+            container.addEventListener('mousedown', (e) => {
+                pixelState.isDrawing = true;
+                const { x, y } = getCellFromEvent(e);
+                paintCell(x, y);
+            });
+
+            window.addEventListener('mouseup', () => {
+                pixelState.isDrawing = false;
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                const { x, y } = getCellFromEvent(e);
+                if (x >= 0 && y >= 0 && x < pixelState.res && y < pixelState.res) {
+                    updatePixelInspector(x, y);
+                    if (pixelState.isDrawing) {
+                        paintCell(x, y);
+                    }
+                }
+            });
+
+            container.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                pixelState.isDrawing = true;
+                const { x, y } = getCellFromEvent(e);
+                paintCell(x, y);
+            }, { passive: false });
+
+            container.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const { x, y } = getCellFromEvent(e);
+                if (x >= 0 && y >= 0 && x < pixelState.res && y < pixelState.res) {
+                    updatePixelInspector(x, y);
+                    if (pixelState.isDrawing) {
+                        paintCell(x, y);
+                    }
+                }
+            }, { passive: false });
+
+            // 分辨率切换按钮
+            document.querySelectorAll('.res-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.res-btn').forEach(b => {
+                        b.className = 'res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-sky-500 text-white shadow';
+                    pixelState.res = parseInt(btn.dataset.res, 10);
+                    loadPreset('heart');
+                });
+            });
+
+            // 调色板选择
+            document.querySelectorAll('.color-swatch').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.color-swatch').forEach(b => {
+                        b.classList.remove('ring-2', 'ring-white', 'scale-110');
+                    });
+                    btn.classList.add('ring-2', 'ring-white', 'scale-110');
+                    pixelState.activeColor = btn.dataset.color;
+                });
+            });
+
+            // 网格与数值开关
+            document.getElementById('toggle-grid').addEventListener('change', (e) => {
+                pixelState.showGrid = e.target.checked;
+                renderPixelGrid();
+            });
+
+            document.getElementById('toggle-values').addEventListener('change', (e) => {
+                pixelState.showValues = e.target.checked;
+                if (pixelState.showValues && pixelState.res === 32) {
+                    // 32x32 格子太小自动切到 16x16 方便观察数值
+                    pixelState.res = 16;
+                    document.querySelectorAll('.res-btn').forEach(b => {
+                        b.className = b.dataset.res === '16'
+                            ? 'res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-sky-500 text-white shadow'
+                            : 'res-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition';
+                    });
+                    loadPreset('heart');
+                    return;
+                }
+                renderPixelGrid();
+            });
+
+            loadPreset('heart');
+        }
+
+        // =========================================================================
+        // 模块 02：RGB 屏幕子像素与色彩位深实验室
+        // =========================================================================
+        function initMicroscopeGrid() {
+            const grid = document.getElementById('microscope-grid');
+            grid.innerHTML = '';
+            // 生成 8 个物理像素单元 (4列 x 2行)，每个单元包含 R, G, B 三个垂直灯珠
+            for (let i = 0; i < 8; i++) {
+                const pixelUnit = document.createElement('div');
+                pixelUnit.className = 'bg-neutral-950 rounded-md p-1 grid grid-cols-3 gap-0.5 border border-slate-800/80';
+                pixelUnit.innerHTML = `
+                    <div class="sub-r oled-subpixel rounded-sm bg-red-500"></div>
+                    <div class="sub-g oled-subpixel rounded-sm bg-green-500"></div>
+                    <div class="sub-b oled-subpixel rounded-sm bg-blue-500"></div>
+                `;
+                grid.appendChild(pixelUnit);
+            }
+        }
+
+        function updateRGBLab() {
+            const r = parseInt(document.getElementById('slider-r').value, 10);
+            const g = parseInt(document.getElementById('slider-g').value, 10);
+            const b = parseInt(document.getElementById('slider-b').value, 10);
+
+            document.getElementById('val-r').textContent = r;
+            document.getElementById('val-g').textContent = g;
+            document.getElementById('val-b').textContent = b;
+
+            const hex = rgbToHex(r, g, b);
+            document.getElementById('rgb-hex-badge').textContent = hex;
+            document.getElementById('macro-color-box').style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+
+            // 更新显微镜下子像素亮度与发光效果
+            document.querySelectorAll('.sub-r').forEach(el => {
+                el.style.backgroundColor = `rgb(${r}, 0, 0)`;
+                el.style.boxShadow = r > 40 ? `0 0 ${Math.round(r / 25)}px rgba(255, 0, 0, ${r / 300})` : 'none';
+            });
+            document.querySelectorAll('.sub-g').forEach(el => {
+                el.style.backgroundColor = `rgb(0, ${g}, 0)`;
+                el.style.boxShadow = g > 40 ? `0 0 ${Math.round(g / 25)}px rgba(0, 255, 0, ${g / 300})` : 'none';
+            });
+            document.querySelectorAll('.sub-b').forEach(el => {
+                el.style.backgroundColor = `rgb(0, 0, ${b})`;
+                el.style.boxShadow = b > 40 ? `0 0 ${Math.round(b / 25)}px rgba(0, 120, 255, ${b / 300})` : 'none';
+            });
+        }
+
+        function setRGB(r, g, b) {
+            document.getElementById('slider-r').value = r;
+            document.getElementById('slider-g').value = g;
+            document.getElementById('slider-b').value = b;
+            updateRGBLab();
+        }
+
+        // 位深渲染实验室
+        function renderBitDepthCanvas(levelIndex) {
+            const canvas = document.getElementById('bitdepth-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = 480;
+            const h = canvas.height = 240;
+
+            // 先在离屏绘制一张包含丰富日落渐变与球体光影的 24-bit 原图
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+            skyGrad.addColorStop(0, '#0F172A');
+            skyGrad.addColorStop(0.35, '#3B82F6');
+            skyGrad.addColorStop(0.68, '#F59E0B');
+            skyGrad.addColorStop(1, '#EF4444');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 太阳光晕径向渐变
+            const sunGrad = ctx.createRadialGradient(w * 0.65, h * 0.58, 8, w * 0.65, h * 0.58, 130);
+            sunGrad.addColorStop(0, 'rgba(255, 255, 240, 1)');
+            sunGrad.addColorStop(0.25, 'rgba(253, 224, 71, 0.85)');
+            sunGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.35)');
+            sunGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+            ctx.fillStyle = sunGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 远山剪影
+            ctx.fillStyle = '#1E1B4B';
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, h * 0.72);
+            ctx.lineTo(w * 0.25, h * 0.55);
+            ctx.lineTo(w * 0.48, h * 0.76);
+            ctx.lineTo(w * 0.78, h * 0.60);
+            ctx.lineTo(w, h * 0.74);
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+
+            const configs = [
+                {
+                    badge: '1-bit 单色黑白',
+                    count: '2 种颜色 (2¹)',
+                    bits: '1 bit',
+                    desc: '仅纯黑与纯白，所有中间灰度全部丢失'
+                },
+                {
+                    badge: '3-bit 早期基础色',
+                    count: '8 种颜色 (2³)',
+                    bits: '3 bits',
+                    desc: 'RGB 各 1 位开关，出现剧烈的色块断层'
+                },
+                {
+                    badge: '8-bit 索引色 / GIF',
+                    count: '256 种颜色 (2⁸)',
+                    bits: '8 bits',
+                    desc: '渐变天空出现明显的台阶状色彩断层'
+                },
+                {
+                    badge: '24-bit 真彩色 (True Color)',
+                    count: '16,777,216 种颜色 (2²⁴)',
+                    bits: '24 bits',
+                    desc: '过渡极其平滑，无肉眼可见断层'
+                }
+            ];
+
+            const cfg = configs[levelIndex];
+            document.getElementById('bitdepth-badge').textContent = cfg.badge;
+            document.getElementById('bitdepth-colors-count').textContent = cfg.count;
+            document.getElementById('bd-bits-per-px').textContent = cfg.bits;
+            document.getElementById('bd-desc').textContent = cfg.desc;
+
+            if (levelIndex < 3) {
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const data = imgData.data;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+
+                    if (levelIndex === 0) {
+                        // 1-bit: 亮度阈值二值化
+                        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                        const val = lum > 115 ? 255 : 15;
+                        data[i] = data[i + 1] = data[i + 2] = val;
+                    } else if (levelIndex === 1) {
+                        // 3-bit: 每个通道 1-bit (0 或 255) -> 2x2x2 = 8色
+                        data[i] = r > 127 ? 255 : 0;
+                        data[i + 1] = g > 127 ? 255 : 0;
+                        data[i + 2] = b > 127 ? 255 : 0;
+                    } else if (levelIndex === 2) {
+                        // 8-bit (3-3-2 量化模拟 256 色阶断层)
+                        data[i] = Math.round(r / 36) * 36;
+                        data[i + 1] = Math.round(g / 36) * 36;
+                        data[i + 2] = Math.round(b / 85) * 85;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        }
+
+        function initModuleRGB() {
+            initMicroscopeGrid();
+            ['slider-r', 'slider-g', 'slider-b'].forEach(id => {
+                document.getElementById(id).addEventListener('input', updateRGBLab);
+            });
+            updateRGBLab();
+
+            const bdSlider = document.getElementById('bitdepth-slider');
+            bdSlider.addEventListener('input', (e) => {
+                renderBitDepthCanvas(parseInt(e.target.value, 10));
+            });
+            renderBitDepthCanvas(3);
+        }
+
+        // =========================================================================
+        // 模块 03：位图 (Bitmap) vs 矢量图 (Vector) 放大镜对比
+        // =========================================================================
+        const vectorCompareState = {
+            zoom: 400,
+            panX: 0,
+            panY: 0,
+            isDragging: false,
+            startX: 0,
+            startY: 0
+        };
+
+        function drawBitmapReference() {
+            const canvas = document.getElementById('bitmap-compare-canvas');
+            const ctx = canvas.getContext('2d');
+            // 64x64 低分辨率位图绘制与右侧 SVG 完全一致的图形
+            ctx.clearRect(0, 0, 64, 64);
+            const scale = 64 / 200;
+            ctx.save();
+            ctx.scale(scale, scale);
+
+            const grad = ctx.createLinearGradient(0, 0, 200, 200);
+            grad.addColorStop(0, '#38BDF8');
+            grad.addColorStop(1, '#A855F7');
+
+            // 外圆环
+            ctx.beginPath();
+            ctx.arc(100, 100, 82, 0, Math.PI * 2);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 8;
+            ctx.stroke();
+
+            // 曲线波浪
+            ctx.beginPath();
+            ctx.moveTo(28, 115);
+            ctx.quadraticCurveTo(65, 65, 100, 115);
+            ctx.quadraticCurveTo(135, 165, 172, 115);
+            ctx.strokeStyle = '#34D399';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // 五角星
+            const pts = [
+                [100, 32], [117, 76], [164, 78], [127, 107], [140, 152],
+                [100, 126], [60, 152], [73, 107], [36, 78], [83, 76]
+            ];
+            ctx.beginPath();
+            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.fill();
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function applyZoomAndPan() {
+            const scale = vectorCompareState.zoom / 100;
+            const bmpCanvas = document.getElementById('bitmap-compare-canvas');
+            const vecSvg = document.getElementById('vector-compare-svg');
+
+            // 保持基础显示尺寸为 192px (w-48)
+            bmpCanvas.style.width = '192px';
+            bmpCanvas.style.height = '192px';
+
+            const transformStr = `translate(${vectorCompareState.panX}px, ${vectorCompareState.panY}px) scale(${scale})`;
+            bmpCanvas.style.transform = transformStr;
+            vecSvg.style.transform = transformStr;
+
+            document.getElementById('zoom-label').textContent = `${vectorCompareState.zoom}%`;
+            const pctX = Math.round(50 - (vectorCompareState.panX / 2));
+            const pctY = Math.round(50 - (vectorCompareState.panY / 2));
+            document.getElementById('pan-coord-label').textContent = `观察中心: (${Math.max(0, Math.min(100, pctX))}%, ${Math.max(0, Math.min(100, pctY))}%)`;
+        }
+
+        function setZoom(val) {
+            vectorCompareState.zoom = val;
+            document.getElementById('zoom-slider').value = val;
+            applyZoomAndPan();
+        }
+
+        function initModuleVector() {
+            drawBitmapReference();
+            applyZoomAndPan();
+
+            document.getElementById('zoom-slider').addEventListener('input', (e) => {
+                vectorCompareState.zoom = parseInt(e.target.value, 10);
+                applyZoomAndPan();
+            });
+
+            // 绑定两侧视口同步拖拽平移
+            ['bitmap-viewport', 'vector-viewport'].forEach(id => {
+                const el = document.getElementById(id);
+
+                el.addEventListener('mousedown', (e) => {
+                    vectorCompareState.isDragging = true;
+                    vectorCompareState.startX = e.clientX - vectorCompareState.panX;
+                    vectorCompareState.startY = e.clientY - vectorCompareState.panY;
+                });
+
+                el.addEventListener('touchstart', (e) => {
+                    vectorCompareState.isDragging = true;
+                    vectorCompareState.startX = e.touches[0].clientX - vectorCompareState.panX;
+                    vectorCompareState.startY = e.touches[0].clientY - vectorCompareState.panY;
+                }, { passive: true });
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!vectorCompareState.isDragging) return;
+                vectorCompareState.panX = Math.max(-240, Math.min(240, e.clientX - vectorCompareState.startX));
+                vectorCompareState.panY = Math.max(-240, Math.min(240, e.clientY - vectorCompareState.startY));
+                applyZoomAndPan();
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!vectorCompareState.isDragging) return;
+                vectorCompareState.panX = Math.max(-240, Math.min(240, e.touches[0].clientX - vectorCompareState.startX));
+                vectorCompareState.panY = Math.max(-240, Math.min(240, e.touches[0].clientY - vectorCompareState.startY));
+                applyZoomAndPan();
+            }, { passive: true });
+
+            window.addEventListener('mouseup', () => vectorCompareState.isDragging = false);
+            window.addEventListener('touchend', () => vectorCompareState.isDragging = false);
+        }
+
+        // =========================================================================
+        // 模块 04：图像数据量与压缩原理 (File Size & Compression)
+        // =========================================================================
+        function updateFileSizeCalculator() {
+            const w = Math.max(1, parseInt(document.getElementById('calc-w').value, 10) || 1920);
+            const h = Math.max(1, parseInt(document.getElementById('calc-h').value, 10) || 1080);
+            const depth = parseInt(document.getElementById('calc-depth').value, 10) || 24;
+
+            const bytes = (w * h * depth) / 8;
+            const kb = bytes / 1024;
+            const mb = kb / 1024;
+
+            document.getElementById('calc-formula-text').textContent =
+                `${w} × ${h} × ${depth} bits ÷ 8 = ${bytes.toLocaleString()} Bytes`;
+            document.getElementById('calc-result-mb').textContent = `${mb.toFixed(2)} MB`;
+            document.getElementById('calc-result-kb').textContent = `${kb.toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`;
+        }
+
+        // 生成一张具有高频细节与平滑天空的测试样张，用于展示 JPEG 压缩损失
+        function drawJpegSampleScene(ctx, w, h) {
+            // 1. 平滑渐变天空（最容易出现色彩断层与块效应）
+            const sky = ctx.createLinearGradient(0, 0, 0, h * 0.65);
+            sky.addColorStop(0, '#0284C7');
+            sky.addColorStop(0.5, '#38BDF8');
+            sky.addColorStop(1, '#BAE6FD');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. 太阳与云朵
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath();
+            ctx.arc(250, 52, 24, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3. 几何建筑群（包含锐利斜边与高频窗户网格，最容易产生振铃效应与马赛克）
+            ctx.fillStyle = '#1E293B';
+            ctx.fillRect(28, 85, 68, 155);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(108, 60, 76, 180);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillRect(198, 105, 92, 135);
+
+            // 建筑高频窗户细节
+            ctx.fillStyle = '#FBBF24';
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 4; col++) {
+                    if ((row + col) % 2 === 0) {
+                        ctx.fillRect(118 + col * 15, 74 + row * 18, 8, 10);
+                    }
+                }
+            }
+
+            // 前景草地斜坡
+            ctx.fillStyle = '#059669';
+            ctx.beginPath();
+            ctx.moveTo(0, 205);
+            ctx.quadraticCurveTo(160, 175, 320, 215);
+            ctx.lineTo(320, 240);
+            ctx.lineTo(0, 240);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function updateJpegCompressionSim(qualityPercent) {
+            const origCanvas = document.getElementById('jpeg-orig-canvas');
+            const compCanvas = document.getElementById('jpeg-comp-canvas');
+            const w = origCanvas.width;
+            const h = origCanvas.height;
+
+            const compCtx = compCanvas.getContext('2d');
+            const q = qualityPercent / 100;
+
+            // 借助浏览器原生 JPEG 编码器 + 低质量下强化 8x8 宏块特征，让视觉效果极其直观
+            const dataUrl = origCanvas.toDataURL('image/jpeg', Math.max(0.01, q * 0.85));
+            const img = new Image();
+            img.onload = () => {
+                compCtx.clearRect(0, 0, w, h);
+                compCtx.drawImage(img, 0, 0, w, h);
+
+                // 当质量低于 30% 时，叠加真实的 8x8 DCT 块量化模拟，放大教学可见度
+                if (qualityPercent < 30) {
+                    const blockSize = 8;
+                    const imgData = compCtx.getImageData(0, 0, w, h);
+                    const data = imgData.data;
+                    const blend = (30 - qualityPercent) / 30; // 0 ~ 1
+
+                    for (let by = 0; by < h; by += blockSize) {
+                        for (let bx = 0; bx < w; bx += blockSize) {
+                            let sumR = 0, sumG = 0, sumB = 0, count = 0;
+                            for (let dy = 0; dy < blockSize && by + dy < h; dy++) {
+                                for (let dx = 0; dx < blockSize && bx + dx < w; dx++) {
+                                    const idx = ((by + dy) * w + (bx + dx)) * 4;
+                                    sumR += data[idx];
+                                    sumG += data[idx + 1];
+                                    sumB += data[idx + 2];
+                                    count++;
+                                }
+                            }
+                            const avgR = sumR / count;
+                            const avgG = sumG / count;
+                            const avgB = sumB / count;
+
+                            for (let dy = 0; dy < blockSize && by + dy < h; dy++) {
+                                for (let dx = 0; dx < blockSize && bx + dx < w; dx++) {
+                                    const idx = ((by + dy) * w + (bx + dx)) * 4;
+                                    data[idx] = data[idx] * (1 - blend * 0.75) + avgR * (blend * 0.75);
+                                    data[idx + 1] = data[idx + 1] * (1 - blend * 0.75) + avgG * (blend * 0.75);
+                                    data[idx + 2] = data[idx + 2] * (1 - blend * 0.75) + avgB * (blend * 0.75);
+                                }
+                            }
+                        }
+                    }
+                    compCtx.putImageData(imgData, 0, 0);
+                }
+            };
+            img.src = dataUrl;
+
+            // 计算模拟体积与压缩率 (基准原图 360 KB)
+            const origKB = 360;
+            const estKB = Math.max(4, Math.round(origKB * (0.015 + Math.pow(q, 1.65) * 0.48)));
+            const savedPct = Math.round((1 - estKB / origKB) * 100);
+            const ratioX = (origKB / estKB).toFixed(1);
+
+            document.getElementById('jpeg-quality-val').textContent = `${qualityPercent}%`;
+            document.getElementById('jpeg-est-size').textContent = `预估体积: ${estKB} KB`;
+            document.getElementById('jpeg-comp-size-tag').textContent = `${estKB} KB`;
+            document.getElementById('jpeg-ratio-badge').textContent = `压缩率: ${savedPct}% (省下 ${ratioX}倍空间)`;
+        }
+
+        function initModuleCompression() {
+            // 分辨率预设点击
+            document.querySelectorAll('.calc-res-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.calc-res-btn').forEach(b => {
+                        b.className = 'calc-res-btn p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-left transition';
+                        b.firstElementChild.className = 'text-xs font-bold text-white';
+                    });
+                    btn.className = 'calc-res-btn p-2.5 rounded-xl bg-sky-500/10 border border-sky-500 text-left transition';
+                    btn.firstElementChild.className = 'text-xs font-bold text-sky-400';
+
+                    document.getElementById('calc-w').value = btn.dataset.w;
+                    document.getElementById('calc-h').value = btn.dataset.h;
+                    updateFileSizeCalculator();
+                });
+            });
+
+            ['calc-w', 'calc-h', 'calc-depth'].forEach(id => {
+                document.getElementById(id).addEventListener('input', updateFileSizeCalculator);
+                document.getElementById(id).addEventListener('change', updateFileSizeCalculator);
+            });
+            updateFileSizeCalculator();
+
+            // 绘制 JPEG 原始参考图
+            const origCanvas = document.getElementById('jpeg-orig-canvas');
+            drawJpegSampleScene(origCanvas.getContext('2d'), origCanvas.width, origCanvas.height);
+
+            const qSlider = document.getElementById('jpeg-quality-slider');
+            qSlider.addEventListener('input', (e) => {
+                updateJpegCompressionSim(parseInt(e.target.value, 10));
+            });
+            updateJpegCompressionSim(35);
+        }
+
+        // =========================================================================
+        // 启动初始化
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initModulePixels();
+            initModuleRGB();
+            initModuleVector();
+            initModuleCompression();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《Mathematics for Computer Science》交互式知识架构与数学实验室</title>
+  <style>
+    /* ==========================================================================
+       1. 设计令牌与全局基础样式 (Design Tokens & Base)
+       ========================================================================== */
+    :root {
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --text-main: #0F172A;
+      --text-sub: #475569;
+      --text-muted: #64748B;
+      --border-light: #E2E8F0;
+
+      /* 五层架构色系 */
+      --c-l1: #4338CA; --c-l1-bg: #EEF2FF; --c-l1-bd: #C7D2FE;
+      --c-l2: #0E7490; --c-l2-bg: #ECFEFF; --c-l2-bd: #A5F3FC;
+      --c-ma: #2563EB; --c-ma-bg: #EFF6FF; --c-ma-bd: #BFDBFE;
+      --c-mb: #059669; --c-mb-bg: #ECFDF5; --c-mb-bd: #A7F3D0;
+      --c-mc: #D97706; --c-mc-bg: #FFFBEB; --c-mc-bd: #FDE68A;
+      --c-md: #7C3AED; --c-md-bg: #F5F3FF; --c-md-bd: #DDD6FE;
+      --c-l4: #EA580C; --c-l4-bg: #FFF7ED; --c-l4-bd: #FED7AA;
+      --c-val: #16A34A; --c-val-bg: #F0FDF4; --c-val-bd: #BBF7D0;
+      --c-risk: #DC2626; --c-risk-bg: #FEF2F2; --c-risk-bd: #FECACA;
+
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: var(--font-mono); }
+
+    /* ==========================================================================
+       2. 顶部导航栏 (Top Navigation Bar)
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-light);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #312E81, #4338CA);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      font-family: var(--font-mono);
+      box-shadow: 0 2px 8px rgba(67, 56, 202, 0.35);
+    }
+
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      background: #F1F5F9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: var(--font-sans);
+    }
+
+    .nav-tab:hover { color: var(--text-main); }
+
+    .nav-tab.active {
+      background: #FFFFFF;
+      color: var(--c-l1);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .progress-widget {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+
+    .progress-bar-wrap {
+      width: 90px;
+      height: 8px;
+      background: #E2E8F0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10B981, #059669);
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+
+    /* ==========================================================================
+       3. 主视图容器 (Main Views)
+       ========================================================================== */
+    .main-container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 20px 24px 60px;
+    }
+
+    .view-section { display: none; animation: fadeIn 0.25s ease; }
+    .view-section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       4. 视图 1：全景知识架构图 (Knowledge Map)
+       ========================================================================== */
+    .map-toolbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .search-box {
+      position: relative;
+      flex: 0 0 240px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px 8px 34px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: var(--font-sans);
+    }
+
+    .search-box input:focus { border-color: var(--c-l1); box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12); }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .chain-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .chain-btn {
+      border: 1px solid var(--border-light);
+      background: #F8FAFC;
+      color: var(--text-sub);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-sans);
+    }
+
+    .chain-btn:hover { background: #F1F5F9; border-color: #CBD5E1; color: var(--text-main); }
+
+    .chain-btn.active {
+      background: var(--c-l1);
+      color: #FFFFFF;
+      border-color: var(--c-l1);
+      box-shadow: 0 2px 6px rgba(67, 56, 202, 0.28);
+    }
+
+    .chain-btn.risk-btn.active {
+      background: var(--c-risk);
+      border-color: var(--c-risk);
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+    }
+
+    .chain-banner {
+      display: none;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      border-left: 4px solid var(--c-l1);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #1E1B4B;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .chain-banner.show { display: flex; }
+    .chain-banner.risk { background: #FEF2F2; border-color: #FECACA; border-left-color: var(--c-risk); color: #7F1D1D; }
+
+    /* 五层画布与 SVG 连线层 */
+    .arch-canvas-wrap {
+      position: relative;
+      padding: 6px 0;
+    }
+
+    #archSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      overflow: visible;
+    }
+
+    .arch-layers {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .layer-box {
+      border-radius: var(--radius-md);
+      padding: 14px 16px 16px;
+      border: 1.5px solid transparent;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .layer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .layer-l1 { background: rgba(238, 242, 255, 0.85); border-color: var(--c-l1-bd); }
+    .layer-l1 .layer-header { color: var(--c-l1); }
+
+    .layer-l2 { background: rgba(236, 254, 255, 0.85); border-color: var(--c-l2-bd); }
+    .layer-l2 .layer-header { color: var(--c-l2); }
+
+    .layer-l4 { background: rgba(255, 247, 237, 0.85); border-color: var(--c-l4-bd); }
+    .layer-l4 .layer-header { color: var(--c-l4); }
+
+    .layer-l5 { background: rgba(248, 250, 252, 0.9); border-color: #CBD5E1; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+
+    .module-col {
+      border-radius: var(--radius-md);
+      padding: 12px;
+      border: 1.5px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mod-a { background: rgba(239, 246, 255, 0.88); border-color: var(--c-ma-bd); }
+    .mod-a .mod-title { color: var(--c-ma); }
+    .mod-b { background: rgba(236, 253, 245, 0.88); border-color: var(--c-mb-bd); }
+    .mod-b .mod-title { color: var(--c-mb); }
+    .mod-c { background: rgba(255, 251, 235, 0.88); border-color: var(--c-mc-bd); }
+    .mod-c .mod-title { color: var(--c-mc); }
+    .mod-d { background: rgba(245, 243, 255, 0.88); border-color: var(--c-md-bd); }
+    .mod-d .mod-title { color: var(--c-md); }
+
+    .mod-title {
+      font-size: 13px;
+      font-weight: 700;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed rgba(15, 23, 42, 0.1);
+    }
+
+    /* 知识节点卡片 */
+    .node-card {
+      position: relative;
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.25s ease, border-color 0.2s;
+      box-shadow: var(--shadow-sm);
+      z-index: 3;
+    }
+
+    .node-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+    }
+
+    .node-card.dimmed { opacity: 0.22; filter: grayscale(0.4); }
+    .node-card.highlighted {
+      opacity: 1 !important;
+      filter: none !important;
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.25), var(--shadow-md);
+      z-index: 12;
+    }
+
+    .node-card.highlighted-risk {
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28), var(--shadow-md);
+    }
+
+    .node-card.mastered::after {
+      content: "✓";
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 20px;
+      height: 20px;
+      background: #16A34A;
+      color: #fff;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 4px rgba(22, 163, 74, 0.35);
+    }
+
+    .node-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .node-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .node-ch {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+    }
+
+    .node-desc {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      line-height: 1.4;
+    }
+
+    .node-lab-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #4338CA;
+      background: #EEF2FF;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* 节点边框色 */
+    .n-l1 { border-color: #818CF8; } .n-l1 .node-ch { background: #E0E7FF; color: #3730A3; }
+    .n-l1-core { background: #312E81; border-color: #1E1B4B; color: #fff; }
+    .n-l1-core .node-title { color: #fff; } .n-l1-core .node-desc { color: #C7D2FE; }
+    .n-l2 { border-color: #22D3EE; } .n-l2 .node-ch { background: #CFFAFE; color: #155E75; }
+    .n-ma { border-color: #60A5FA; } .n-ma .node-ch { background: #DBEAFE; color: #1D4ED8; }
+    .n-mb { border-color: #34D399; } .n-mb .node-ch { background: #D1FAE5; color: #047857; }
+    .n-mc { border-color: #FBBF24; } .n-mc .node-ch { background: #FEF3C7; color: #B45309; }
+    .n-md { border-color: #A78BFA; } .n-md .node-ch { background: #EDE9FE; color: #6D28D9; }
+    .n-l4 { border-color: #FB923C; background: #FFFBF5; } .n-l4 .node-ch { background: #FFEDD5; color: #C2410C; }
+    .n-val { border-color: #4ADE80; background: #F0FDF4; } .n-val .node-ch { background: #DCFCE7; color: #15803D; }
+    .n-risk { border-color: #F87171; background: #FEF2F2; } .n-risk .node-ch { background: #FEE2E2; color: #B91C1C; }
+
+    /* ==========================================================================
+       5. 右侧滑出式知识深潜抽屉 (Concept Deep-Dive Drawer)
+       ========================================================================== */
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      backdrop-filter: blur(2px);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .drawer-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(540px, 95vw);
+      height: 100vh;
+      background: #FFFFFF;
+      z-index: 210;
+      box-shadow: -8px 0 32px rgba(15, 23, 42, 0.16);
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      background: #F8FAFC;
+    }
+
+    .drawer-close {
+      border: none;
+      background: #E2E8F0;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+      color: var(--text-sub);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .drawer-close:hover { background: #CBD5E1; color: var(--text-main); }
+
+    .drawer-body {
+      padding: 20px 22px 36px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .drawer-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .drawer-section h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .formula-card {
+      background: #0F172A;
+      color: #F8FAFC;
+      padding: 14px 16px;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.7;
+      overflow-x: auto;
+    }
+
+    .example-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-left: 3px solid var(--c-l1);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .risk-card {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: #991B1B;
+    }
+
+    .rel-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .rel-chip {
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font-sans);
+    }
+
+    .rel-chip:hover { border-color: var(--c-l1); color: var(--c-l1); background: #EEF2FF; }
+
+    .btn-primary {
+      border: none;
+      background: var(--c-l1);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      font-family: var(--font-sans);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary:hover { background: #3730A3; }
+
+    .btn-outline {
+      border: 1.5px solid #CBD5E1;
+      background: #fff;
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-sans);
+    }
+
+    .btn-outline:hover { border-color: var(--text-main); background: #F8FAFC; }
+    .btn-outline.mastered-on { background: #DCFCE7; border-color: #16A34A; color: #15803D; }
+
+    /* ==========================================================================
+       6. 视图 2：交互式数学实验室 (5 Labs)
+       ========================================================================== */
+    .lab-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .lab-tab-btn {
+      border: 1px solid var(--border-light);
+      background: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: var(--shadow-sm);
+      font-family: var(--font-sans);
+    }
+
+    .lab-tab-btn:hover { border-color: #94A3B8; color: var(--text-main); }
+    .lab-tab-btn.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+    .lab-panel { display: none; }
+    .lab-panel.active { display: block; animation: fadeIn 0.22s ease; }
+
+    .lab-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lab-header {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lab-header h2 { font-size: 18px; font-weight: 700; color: var(--text-main); }
+    .lab-header p { font-size: 13px; color: var(--text-sub); margin-top: 3px; }
+
+    .lab-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .lab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .lab-controls label { font-size: 13px; font-weight: 600; color: var(--text-sub); display: flex; align-items: center; gap: 6px; }
+    .lab-controls input[type="number"], .lab-controls select {
+      padding: 6px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      width: 90px;
+      background: #fff;
+    }
+
+    .lab-controls select { width: auto; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .pill-pass { background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; }
+    .pill-fail { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+    }
+
+    .data-table th, .data-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-light);
+      text-align: left;
+    }
+
+    .data-table th { background: #F1F5F9; color: var(--text-sub); font-family: var(--font-sans); font-weight: 700; }
+
+    .bar-chart-box {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 170px;
+      padding: 16px 12px 8px;
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      min-width: 34px;
+      flex: 1;
+    }
+
+    .bar-fill {
+      width: 100%;
+      max-width: 44px;
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(180deg, #3B82F6, #1D4ED8);
+      transition: height 0.3s ease;
+    }
+
+    .bar-val { font-size: 11px; font-family: var(--font-mono); font-weight: 700; margin-bottom: 4px; color: var(--text-main); }
+    .bar-lbl { font-size: 10.5px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Gale-Shapley 样式 */
+    .gs-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr 220px;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .gs-person {
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+
+    .gs-person strong { display: block; margin-bottom: 4px; color: var(--text-main); }
+    .gs-pref-item {
+      display: inline-block;
+      padding: 1px 6px;
+      margin-right: 4px;
+      border-radius: 4px;
+      background: #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .gs-pref-item.rejected { text-decoration: line-through; opacity: 0.4; background: #FEE2E2; color: #991B1B; }
+    .gs-pref-item.matched { background: #16A34A; color: #fff; font-weight: 700; }
+
+    /* 蒙提霍尔门 */
+    .doors-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .door-card {
+      background: linear-gradient(180deg, #4338CA, #312E81);
+      color: #fff;
+      border-radius: 12px;
+      padding: 22px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      border: 3px solid transparent;
+      user-select: none;
+    }
+
+    .door-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .door-card.selected { border-color: #F59E0B; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35); }
+    .door-card.opened { background: #F1F5F9; color: var(--text-main); border-color: #CBD5E1; cursor: default; }
+    .door-emoji { font-size: 34px; margin-bottom: 6px; display: block; }
+
+    /* ==========================================================================
+       7. 视图 3：六大逻辑链条与工程决策速查 (Playbook)
+       ========================================================================== */
+    .chains-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .chain-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chain-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .step-pill {
+      background: #F1F5F9;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .step-arrow { color: var(--text-muted); font-weight: 700; }
+
+    .diag-wrap {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .diag-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .diag-btn {
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-main);
+      transition: all 0.2s;
+      font-family: var(--font-sans);
+    }
+
+    .diag-btn:hover { border-color: var(--c-l4); color: var(--c-l4); }
+    .diag-btn.active { background: var(--c-l4); color: #fff; border-color: var(--c-l4); }
+
+    .diag-result {
+      background: #FFFBF5;
+      border: 1px solid #FED7AA;
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    /* ==========================================================================
+       8. 响应式适配 (Responsive)
+       ========================================================================== */
+    @media (max-width: 1100px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-5 { grid-template-columns: repeat(2, 1fr); }
+      .lab-grid-2, .chains-grid { grid-template-columns: 1fr; }
+      .gs-layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+      .topbar { padding: 12px 14px; }
+      .main-container { padding: 14px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 顶部导航栏 ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">∑</div>
+      <div class="brand-text">
+        <h1>《Mathematics for Computer Science》交互式实验室</h1>
+        <p>MIT 6.042J · Eric Lehman 等著（2018 修订版）· 知识架构与可视化演练</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-view="view-map">1. 全景知识架构图</button>
+      <button class="nav-tab" data-view="view-labs">2. 交互式数学实验室 (5)</button>
+      <button class="nav-tab" data-view="view-playbook">3. 六大逻辑链条与决策速查</button>
+    </nav>
+
+    <div class="progress-widget" title="点击任意知识节点可标记为已掌握">
+      <span>学习进度</span>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <strong class="mono" id="progressText">0/28</strong>
+    </div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- ======================================================================
+         视图 1：全景知识架构图 (Interactive Knowledge Map)
+         ====================================================================== -->
+    <section id="view-map" class="view-section active">
+      <div class="map-toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="mapSearch" placeholder="搜索概念（如 不变量、RSA、切尔诺夫）..." />
+        </div>
+        <div class="chain-btns" id="chainBtnGroup">
+          <button class="chain-btn active" data-chain="all">全部显示</button>
+          <button class="chain-btn" data-chain="c1">链条1: 归纳→验证</button>
+          <button class="chain-btn" data-chain="c2">链条2: 数论→RSA</button>
+          <button class="chain-btn" data-chain="c3">链条3: 关系→调度/匹配</button>
+          <button class="chain-btn" data-chain="c4">链条4: 双射→递推渐近</button>
+          <button class="chain-btn" data-chain="c5">链条5: 期望→集中阶梯</button>
+          <button class="chain-btn risk-btn" data-chain="c6">链条6: 对角线→不可判定</button>
+        </div>
+      </div>
+
+      <div id="chainBanner" class="chain-banner">
+        <div id="chainBannerText"></div>
+        <button class="btn-outline" style="padding:4px 10px;font-size:12px;" onclick="selectChain('all')">退出链条高亮</button>
+      </div>
+
+      <div class="arch-canvas-wrap" id="archCanvasWrap">
+        <svg id="archSvg"></svg>
+
+        <div class="arch-layers">
+          <!-- 第一层：核心思想 -->
+          <div class="layer-box layer-l1">
+            <div class="layer-header">
+              <span>第一层：核心思想与根本命题（全书顶层视角）</span>
+              <span style="font-size:12px;font-weight:500;">点击任意卡片打开「知识深潜面板」</span>
+            </div>
+            <div class="grid-3" id="layer-l1-grid"></div>
+          </div>
+
+          <!-- 第二层：演绎基石 -->
+          <div class="layer-box layer-l2">
+            <div class="layer-header">
+              <span>第二层：基础理论与演绎基石（Part I 底层公理、逻辑与数学语言）</span>
+            </div>
+            <div class="grid-3" id="layer-l2-grid"></div>
+          </div>
+
+          <!-- 第三层：四大核心理论模块 -->
+          <div class="grid-4">
+            <div class="module-col mod-a">
+              <div class="mod-title">模块 A：动态演化与计算验证 (Part I)</div>
+              <div id="mod-a-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+            <div class="module-col mod-b">
+              <div class="mod-title">模块 B：离散结构与关系建模 (Part II)</div>
+              <div id="mod-b-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+            <div class="module-col mod-c">
+              <div class="mod-title">模块 C：组合计数、渐近与递推 (Part III & V)</div>
+              <div id="mod-c-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+            <div class="module-col mod-d">
+              <div class="mod-title">模块 D：概率与集中理论 (Part IV)</div>
+              <div id="mod-d-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+          </div>
+
+          <!-- 第四层：工程决策框架 -->
+          <div class="layer-box layer-l4">
+            <div class="layer-header">
+              <span>第四层：实践方法与计算机工程决策框架（理论 → 工程行动转化）</span>
+            </div>
+            <div class="grid-5" id="layer-l4-grid"></div>
+          </div>
+
+          <!-- 第五层：实践价值与风险边界 -->
+          <div class="layer-box layer-l5">
+            <div class="layer-header">
+              <span style="color:#0F172A;">第五层：工程实践价值（绿）与 理论局限/风险边界（红）</span>
+            </div>
+            <div class="grid-3" id="layer-l5-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         视图 2：交互式数学实验室 (5 Labs)
+         ====================================================================== -->
+    <section id="view-labs" class="view-section">
+      <div class="lab-tabs">
+        <button class="lab-tab-btn active" data-lab="lab1">实验一：状态机与不变量 (Ch 6)</button>
+        <button class="lab-tab-btn" data-lab="lab2">实验二：模算术与 RSA 加密 (Ch 9)</button>
+        <button class="lab-tab-btn" data-lab="lab3">实验三：Gale-Shapley 稳定匹配 (Ch 12)</button>
+        <button class="lab-tab-btn" data-lab="lab4">实验四：渐近陷阱与分治递推 (Ch 14/21)</button>
+        <button class="lab-tab-btn" data-lab="lab5">实验五：蒙提霍尔与集中不等式 (Ch 17-19)</button>
+      </div>
+
+      <!-- 实验一：状态机、保持不变量与终止性沙盒 -->
+      <div id="lab1" class="lab-panel active">
+        <div class="lab-card">
+          <div class="lab-header">
+            <div>
+              <h2>实验一：状态机、保持不变量与终止性沙盒（欧几里得算法）</h2>
+              <p>直观观察「保持不变量」如何保证结果正确（Safety），以及「严格递减 ℕ 衍生变量」如何依托良序原则保证循环停机（Liveness）。</p>
+            </div>
+            <div id="l1InvariantPill" class="status-pill pill-pass">● 不变量 gcd(x,y) = gcd(a,b) 保持成立</div>
+          </div>
+
+          <div class="lab-controls">
+            <label>a = <input type="number" id="l1InputA" value="252" min="1" max="99999" /></label>
+            <label>b = <input type="number" id="l1InputB" value="105" min="1" max="99999" /></label>
+            <button class="btn-outline" onclick="l1LoadPreset(252,105)">预设(252,105)</button>
+            <button class="btn-outline" onclick="l1LoadPreset(1071,462)">预设(1071,462)</button>
+            <button class="btn-outline" onclick="l1LoadPreset(144,89)">斐波那契(144,89)</button>
+            <button class="btn-primary" onclick="l1Step()">单步执行 →</button>
+            <button class="btn-outline" id="l1AutoBtn" onclick="l1ToggleAuto()">自动播放</button>
+            <button class="btn-outline" onclick="l1Reset()">重置</button>
+            <label style="margin-left:auto;color:#B91C1C;cursor:pointer;">
+              <input type="checkbox" id="l1Sabotage" onchange="l1Reset()" /> 故意破坏转移规则（触发不变量报警）
+            </label>
+          </div>
+
+          <div class="lab-grid-2">
+            <div>
+              <h4 style="font-size:13.5px;margin-bottom:8px;">状态转移轨迹： (x, y) → (y, x mod y)</h4>
+              <div style="max-height:260px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>步数</th><th>状态 (x, y)</th><th>当前 gcd(x,y)</th><th>不变量检查</th></tr>
+                  </thead>
+                  <tbody id="l1HistoryBody"></tbody>
+                </table>
+              </div>
+              <div id="l1Conclusion" style="margin-top:10px;font-size:13px;color:var(--text-sub);"></div>
+            </div>
+
+            <div>
+              <h4 style="font-size:13.5px;margin-bottom:8px;">终止性证明：严格递减的自然数衍生变量 y ∈ ℕ（良序原则 WOP）</h4>
+              <div class="bar-chart-box" id="l1BarChart"></div>
+              <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+                因为每一步满足 <span class="mono">0 ≤ (x mod y) &lt; y</span>，衍生变量 <span class="mono">y</span> 构成严格递减的非负整数序列；依据良序原则，序列必在有限步内触及 <span class="mono">0</span> 而终止。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实验二：模算术与 RSA 公钥加解密 -->
+      <div id="lab2" class="lab-panel">
+        <div class="lab-card">
+          <div class="lab-header">
+            <div>
+              <h2>实验二：模算术、Pulverizer 与 RSA 公钥加解密全流程（Ch 9）</h2>
+              <p>从选择素数对 (p, q) 到 Pulverizer（扩展欧几里得）求模逆私钥 d，再用 BigInt 模幂体验欧拉定理驱动的非对称加解密。</p>
+            </div>
+          </div>
+
+          <div class="lab-controls">
+            <label>选择素数对 (p, q)：
+              <select id="l2Primes" onchange="l2UpdatePrimes()">
+                <option value="11,13">p=11, q=13 (n=143)</option>
+                <option value="17,23" selected>p=17, q=23 (n=391)</option>
+                <option value="29,31">p=29, q=31 (n=899)</option>
+                <option value="61,53">p=61, q=53 (n=3233)</option>
+              </select>
+            </label>
+            <label>选择公钥指数 e（与 φ(n) 互素）：
+              <select id="l2SelectE" onchange="l2ComputeRSA()"></select>
+            </label>
+            <label>明文整数 m (1 &lt; m &lt; n)：
+              <input type="number" id="l2PlainM" value="42" min="2" onchange="l2ComputeRSA()" oninput="l2ComputeRSA()" />
+            </label>
+          </div>
+
+          <div class="lab-grid-2">
+            <div>
+              <h4 style="font-size:13.5px;margin-bottom:8px;">1. 密钥生成与 Pulverizer（扩展欧几里得求私钥 d）</h4>
+              <div id="l2KeySummary" class="formula-card" style="margin-bottom:12px;font-size:12.5px;"></div>
+              <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>步骤</th><th>x</th><th>y</th><th>商 q = ⌊x/y⌋</th><th>余数 r = x mod y</th></tr>
+                  </thead>
+                  <tbody id="l2PulvBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <h4 style="font-size:13.5px;margin-bottom:8px;">2. 实时加解密与欧拉定理还原验证</h4>
+              <div id="l2CryptoBox" class="example-card" style="margin-bottom:12px;"></div>
+              <div class="formula-card" style="font-size:12.5px;" id="l2EulerProof"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实验三：Gale-Shapley 稳定匹配 -->
+      <div id="lab3" class="lab-panel">
+        <div class="lab-card">
+          <div class="lab-header">
+            <div>
+              <h2>实验三：Gale-Shapley 稳定匹配（择偶仪式）动态演练（Ch 12）</h2>
+              <p>实时追踪双不变量，验证“零阻挡对（0 Blocking Pairs）”，并可一键交换角色体验「提议方最优 vs 接收方最劣」的非对称性。</p>
+            </div>
+            <div id="l3StatusPill" class="status-pill pill-pass">就绪：点击「下一轮求婚」开始</div>
+          </div>
+
+          <div class="lab-controls">
+            <button class="btn-primary" onclick="l3NextRound()">下一轮求婚 →</button>
+            <button class="btn-outline" onclick="l3AutoRun()">一键运行至结束</button>
+            <button class="btn-outline" onclick="l3Reset()">重置当前偏好</button>
+            <button class="btn-outline" onclick="l3Randomize()">随机生成偏好表</button>
+            <button class="btn-outline" style="border-color:#7C3AED;color:#6D28D9;" onclick="l3SwapRoles()">⇄ 交换提议方/接收方角色</button>
+            <span id="l3RoundText" class="mono" style="margin-left:auto;font-weight:700;font-size:13px;">第 0 轮</span>
+          </div>
+
+          <div class="gs-layout">
+            <div id="l3ProposersCol"></div>
+            <div style="text-align:center;">
+              <svg id="l3Svg" viewBox="0 0 360 280" style="width:100%;max-width:400px;height:280px;background:#F8FAFC;border:1px solid var(--border-light);border-radius:10px;"></svg>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">
+                <span style="color:#16A34A;font-weight:700;">━━ 暂定牵手</span> &nbsp;|&nbsp;
+                <span style="color:#2563EB;font-weight:700;">╌╌ 本轮新求婚</span> &nbsp;|&nbsp;
+                <span style="color:#DC2626;font-weight:700;">✕ 本轮被拒</span>
+              </div>
+            </div>
+            <div id="l3ReceiversCol"></div>
+          </div>
+
+          <div class="lab-grid-2" style="margin-top:14px;">
+            <div class="example-card" id="l3InvMonitor"></div>
+            <div class="example-card" style="border-left-color:#059669;" id="l3LogBox"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实验四：渐近增长阶、常数陷阱与分治递推 -->
+      <div id="lab4" class="lab-panel">
+        <div class="lab-card">
+          <div class="lab-header">
+            <div>
+              <h2>实验四：渐近增长阶、大常数陷阱与分治递推可视化（Ch 14 & Ch 21）</h2>
+              <p>左侧揭示渐近记号 Θ 在中小规模下隐藏的大常数交叉拐点；右侧用 Akra-Bazzi / 主定理视角实时解析分治递归树工作量。</p>
+            </div>
+          </div>
+
+          <div class="lab-grid-2">
+            <!-- A. 渐近与大常数陷阱 -->
+            <div>
+              <h4 style="font-size:14px;margin-bottom:10px;">A. 渐近曲线与「大常数因子陷阱」</h4>
+              <div class="lab-controls" style="flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label>规模上限 n = <strong class="mono" id="l4NVal">120</strong></label>
+                  <input type="range" id="l4NSlider" min="10" max="200" value="120" oninput="l4DrawAsym()" style="width:180px;" />
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label style="color:#2563EB;">线性算法 C₁·n：C₁ = <strong class="mono" id="l4C1Val">40</strong></label>
+                  <input type="range" id="l4C1Slider" min="5" max="100" value="40" oninput="l4DrawAsym()" style="width:160px;" />
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label style="color:#DC2626;">平方算法 C₂·n²：C₂ = <strong class="mono" id="l4C2Val">0.5</strong></label>
+                  <input type="range" id="l4C2Slider" min="1" max="20" value="5" oninput="l4DrawAsym()" style="width:160px;" />
+                </div>
+              </div>
+              <canvas id="l4Canvas" width="520" height="250" style="width:100%;height:250px;background:#F8FAFC;border:1px solid var(--border-light);border-radius:10px;"></canvas>
+              <div id="l4CrossoverNote" class="risk-card" style="margin-top:10px;"></div>
+            </div>
+
+            <!-- B. 分治递推解析器 -->
+            <div>
+              <h4 style="font-size:14px;margin-bottom:10px;">B. 分治递推 T(n) = a·T(n/b) + nᶜ（Akra-Bazzi 特例）</h4>
+              <div class="lab-controls" style="flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label>子问题数 a = <strong class="mono" id="l4AVal">2</strong></label>
+                  <input type="range" id="l4ASlider" min="1" max="8" value="2" oninput="l4UpdateRec()" style="width:180px;" />
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label>缩放因子 b = <strong class="mono" id="l4BVal">2</strong></label>
+                  <input type="range" id="l4BSlider" min="2" max="4" value="2" oninput="l4UpdateRec()" style="width:180px;" />
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label>合并代价阶 c = <strong class="mono" id="l4CVal">1.0</strong></label>
+                  <input type="range" id="l4CSlider" min="0" max="30" value="10" oninput="l4UpdateRec()" style="width:180px;" />
+                </div>
+              </div>
+              <div id="l4RecFormula" class="formula-card" style="margin-bottom:12px;"></div>
+              <h5 style="font-size:12.5px;color:var(--text-sub);margin-bottom:6px;">递归树各层工作量分布（第 0 层根 → 第 5 层叶）</h5>
+              <div class="bar-chart-box" id="l4RecBars" style="height:150px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实验五：蒙提霍尔与集中不等式阶梯 -->
+      <div id="lab5" class="lab-panel">
+        <div class="lab-card">
+          <div class="lab-header">
+            <div>
+              <h2>实验五：概率直觉纠偏（蒙提霍尔）与集中不等式阶梯（Ch 17–19）</h2>
+              <p>前半部分用四步树图法破除条件概率直觉盲区；后半部分同屏对比马尔可夫、切比雪夫与切尔诺夫上界的紧缩威力。</p>
+            </div>
+            <div class="nav-tabs">
+              <button class="nav-tab active" id="l5SubBtnA" onclick="l5SwitchSub('A')">5A. 蒙提霍尔四步树图</button>
+              <button class="nav-tab" id="l5SubBtnB" onclick="l5SwitchSub('B')">5B. 集中不等式阶梯</button>
+            </div>
+          </div>
+
+          <!-- 5A: 蒙提霍尔 -->
+          <div id="l5SubA">
+            <div class="lab-grid-2">
+              <div>
+                <h4 style="font-size:14px;margin-bottom:6px;">交互体验：选一扇门，看主持人开门后是否「换门」</h4>
+                <p id="mhPrompt" style="font-size:13px;color:var(--c-l1);font-weight:600;margin-bottom:8px;">步骤 1：请点击下方任意一扇门作为你的初始选择。</p>
+                <div class="doors-row" id="mhDoors">
+                  <div class="door-card" onclick="mhClickDoor(0)"><span class="door-emoji">🚪</span><strong>1 号门</strong></div>
+                  <div class="door-card" onclick="mhClickDoor(1)"><span class="door-emoji">🚪</span><strong>2 号门</strong></div>
+                  <div class="door-card" onclick="mhClickDoor(2)"><span class="door-emoji">🚪</span><strong>3 号门</strong></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <button class="btn-outline" onclick="mhReset()">再来一局</button>
+                  <button class="btn-primary" onclick="mhSimulate(1000)">一键模拟 1000 次</button>
+                  <button class="btn-outline" onclick="mhClearStats()">清空统计</button>
+                </div>
+                <div id="mhStatsBox" class="example-card"></div>
+              </div>
+
+              <div>
+                <h4 style="font-size:14px;margin-bottom:8px;">MIT 6.042J 四步树图法（精确概率推导）</h4>
+                <svg viewBox="0 0 460 250" style="width:100%;background:#F8FAFC;border:1px solid var(--border-light);border-radius:10px;">
+                  <!-- 根节点 -->
+                  <circle cx="32" cy="125" r="6" fill="#4338CA"/>
+                  <!-- 分支1：初选命中汽车 1/3 -->
+                  <line x1="38" y1="125" x2="150" y2="65" stroke="#4338CA" stroke-width="2"/>
+                  <text x="58" y="84" font-size="11" fill="#312E81" font-weight="bold">初选汽车 (1/3)</text>
+                  <circle cx="155" cy="65" r="5" fill="#4338CA"/>
+                  <!-- 主持人开门 -->
+                  <line x1="160" y1="65" x2="290" y2="42" stroke="#16A34A" stroke-width="2"/>
+                  <text x="175" y="45" font-size="11" fill="#15803D">不换门 → 赢 (1/3)</text>
+                  <line x1="160" y1="65" x2="290" y2="88" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 3"/>
+                  <text x="175" y="96" font-size="11" fill="#B91C1C">换门 → 输 (1/3)</text>
+
+                  <!-- 分支2：初选山羊 2/3 -->
+                  <line x1="38" y1="125" x2="150" y2="185" stroke="#7C3AED" stroke-width="2.5"/>
+                  <text x="55" y="176" font-size="11" fill="#5B21B6" font-weight="bold">初选山羊 (2/3)</text>
+                  <circle cx="155" cy="185" r="5" fill="#7C3AED"/>
+                  <line x1="160" y1="185" x2="290" y2="162" stroke="#16A34A" stroke-width="2.5"/>
+                  <text x="175" y="164" font-size="11" fill="#15803D" font-weight="bold">换门 → 必赢！(2/3)</text>
+                  <line x1="160" y1="185" x2="290" y2="208" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 3"/>
+                  <text x="175" y="216" font-size="11" fill="#B91C1C">不换门 → 输 (2/3)</text>
+
+                  <!-- 总结框 -->
+                  <rect x="300" y="142" width="146" height="44" rx="6" fill="#DCFCE7" stroke="#16A34A"/>
+                  <text x="310" y="161" font-size="11.5" fill="#14532D" font-weight="bold">P(换门赢) = 2/3</text>
+                  <text x="310" y="178" font-size="10.5" fill="#166534">≈ 66.7%（翻倍！）</text>
+                </svg>
+                <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+                  核心洞察：主持人<strong>知道奖品位置</strong>并刻意避开汽车开门，因此“换门”等价于把最初 2/3 选中山羊的概率全部转化为必胜概率。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5B: 集中不等式阶梯 -->
+          <div id="l5SubB" style="display:none;">
+            <div class="lab-controls">
+              <label>试验次数 n = <strong class="mono" id="l5NVal">100</strong>
+                <input type="range" id="l5NSlider" min="10" max="500" value="100" oninput="l5UpdateBounds()" />
+              </label>
+              <label>成功概率 p = <strong class="mono" id="l5PVal">0.30</strong>
+                <input type="range" id="l5PSlider" min="10" max="50" value="30" oninput="l5UpdateBounds()" />
+              </label>
+              <label>偏差比例 δ = <strong class="mono" id="l5DVal">0.40</strong>
+                <input type="range" id="l5DSlider" min="10" max="100" value="40" oninput="l5UpdateBounds()" />
+              </label>
+            </div>
+
+            <div class="lab-grid-2">
+              <div>
+                <h4 style="font-size:14px;margin-bottom:10px;">尾概率上界对比：P( X ≥ (1+δ)μ )</h4>
+                <div class="bar-chart-box" id="l5BoundsChart" style="height:210px;"></div>
+              </div>
+              <div>
+                <h4 style="font-size:14px;margin-bottom:10px;">前提强度 vs 边界紧缩度解析</h4>
+                <div id="l5BoundsTable"></div>
+                <div class="risk-card" style="margin-top:10px;font-size:12.5px;">
+                  <strong>工程警示：</strong>切尔诺夫界虽然呈指数级收紧，但严格要求各随机变量<strong>相互独立</strong>；若仅满足两两独立，只能退回切比雪夫界（多项式衰减）。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         视图 3：六大逻辑链条与工程决策速查 (Playbook)
+         ====================================================================== -->
+    <section id="view-playbook" class="view-section">
+      <h2 style="font-size:18px;margin-bottom:14px;color:var(--text-main);">全书六大核心理论推导链条</h2>
+      <div class="chains-grid" id="playbookChainsGrid"></div>
+
+      <div class="diag-wrap">
+        <h2 style="font-size:18px;color:var(--text-main);">交互式「计算机工程场景诊断器」</h2>
+        <p style="font-size:13px;color:var(--text-sub);margin-top:4px;">选择你当前面临的工程难题，立即匹配原书对应的数学理论模块、四步实操流程与风险边界。</p>
+        <div class="diag-btns" id="diagBtns"></div>
+        <div class="diag-result" id="diagResult"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 右侧知识深潜抽屉 ==================== -->
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="conceptDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-badges" id="drawerBadges"></div>
+        <h3 id="drawerTitle" style="font-size:18px;font-weight:700;color:var(--text-main);"></h3>
+      </div>
+      <button class="drawer-close" onclick="closeDrawer()" title="关闭">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <script>
+    /* ==========================================================================
+       一、全书知识图谱核心数据 (28 个精选核心节点 + 语义连线 + 六大逻辑链条)
+       ========================================================================== */
+    const NODES = [
+      // 第一层：核心思想
+      {
+        id: 'L1_prob', layer: 'l1', cls: 'n-l1', title: '直觉失效困境', ch: '导论',
+        short: '组合爆炸、并发演化与条件概率极易击穿人类经验直觉。',
+        def: '计算机科学处理的是大规模离散系统。面对蒙提霍尔条件概率、生日悖论或并发状态交错时，经验直觉几乎必然出错，仅靠“跑几个测试用例”无法覆盖指数级状态空间。',
+        formula: '测试只能证伪（发现已知 Bug），无法证实（排除所有隐藏反例）',
+        example: '<strong>例（并发与概率盲区）：</strong>23 人中两人生日相同的概率已超 50%；多线程状态机哪怕只有 20 个状态，交错路径也呈指数爆炸，必须依靠数学不变量而非直觉排查。',
+        risk: '过度依赖直觉或局部测试会导致分布式协议死锁、密码参数脆弱或尾延迟预估失真。',
+        up: [], down: ['L1_thesis']
+      },
+      {
+        id: 'L1_thesis', layer: 'l1', cls: 'n-l1-core', title: '核心命题：离散数学推理引擎', ch: '全书主旨',
+        short: '以证明确立正确性、结构抽象对象、渐近量化效率、概率驾驭不确定性。',
+        def: '《Mathematics for Computer Science》的核心命题是：离散数学不是零散公式集，而是计算机科学的底层推理引擎——为系统的“正确性、结构性、效率与可靠性”提供确定性保证。',
+        formula: '确定性计算系统 = 形式证明(正确) + 离散结构(建模) + 渐近计数(效率) + 概率集中(鲁棒)',
+        example: '<strong>全书协同示例：</strong>设计一个分布式哈希负载均衡系统，需要用状态机不变量证协议安全，用图论建模拓扑，用渐近分析估吞吐，用切尔诺夫界证过载概率极低。',
+        risk: '割裂地背诵公式而不理解公理前提，会在工程迁移中误用定理。',
+        up: ['L1_prob'], down: ['L1_claims', 'L2_logic', 'L2_wop', 'L2_sets']
+      },
+      {
+        id: 'L1_claims', layer: 'l1', cls: 'n-l1', title: '三大核心主张', ch: '体系归纳',
+        short: '① 严格证明优于测试 ② 离散抽象统一异构问题 ③ 演绎与概率协同。',
+        def: '贯穿全书的三大方法论主张：用公理化与归纳证明取代经验猜测；把芯片布线、并行调度、密码通信统一映射为集合/关系/图/数论；在精确解不可行时用渐近与概率界限刻画极限。',
+        formula: 'Proof over Intuition  |  Isomorphic Abstraction  |  Asymptotic & Probabilistic Bounds',
+        example: '<strong>同构映射示例：</strong>课程先修顺序、多核任务依赖与软件编译依赖，在数学上完全同构于「有向无环图（DAG）/ 偏序」。',
+        risk: '抽象过度可能丢失物理常数因子（如缓存局部性），需结合工程实测校准。',
+        up: ['L1_thesis'], down: []
+      },
+
+      // 第二层：演绎基石
+      {
+        id: 'L2_logic', layer: 'l2', cls: 'n-l2', title: '形式逻辑与证明范式', ch: 'Ch 1,3',
+        short: '命题/谓词逻辑、SAT、直接证明、反证法与逆否命题。',
+        def: '确立无歧义的数学推理语言。通过公理、推理规则（如 Modus Ponens）与四大基本证明模板（直接、反证、逆否、分类讨论），保证每一步推导严丝合缝。',
+        formula: 'P ⇒ Q  ≡  ¬Q ⇒ ¬P  （逆否等价）\n反证法：假设 ¬P 推出矛盾 (False)，故 P 必真',
+        example: '<strong>微例（反证法）：</strong>证明 √2 是无理数——假设 √2 = m/n（最简分数），则 m²=2n² ⇒ m 为偶数 ⇒ n 也为偶数，与最简分数矛盾！',
+        risk: '常见逻辑谬误：混淆“P⇒Q”与逆命题“Q⇒P”；在含全称/存在量词的嵌套中颠倒 ∀x∃y 与 ∃y∀x 的顺序。',
+        up: ['L1_thesis'], down: ['L2_wop', 'L2_sets', 'A1']
+      },
+      {
+        id: 'L2_wop', layer: 'l2', cls: 'n-l2', title: '良序原则与归纳等价三角', ch: 'Ch 2,5,7',
+        short: 'WOP ⇔ 普通归纳 ⇔ 强归纳 ⇒ 结构归纳，全书核心演绎引擎。',
+        def: '良序原则（Well-Ordering Principle）：任何非空非负整数集必有最小元素。它与普通数学归纳法、强归纳法在逻辑上完全等价，是证明离散结构与程序性质的最强武器。',
+        formula: 'WOP ⇔ Ordinary Induction ⇔ Strong Induction ⇒ Structural Induction',
+        example: '<strong>微例（WOP 证任意整数 n≥2 可分解为素数积）：</strong>假设存在不能分解的集合 C≠∅，由 WOP 取最小元 m∈C；m 非素数故 m=ab (1<a,b<m)，由最小性 a,b 均可分解 ⇒ m 可分解，矛盾！',
+        risk: '归纳法最常见陷阱：漏掉基础情形（Base Case），或归纳步未覆盖所有小规模边界（如“所有马同色”悖论中 n=1→2 断裂）。',
+        up: ['L1_thesis', 'L2_logic'], down: ['A2', 'A3', 'B1']
+      },
+      {
+        id: 'L2_sets', layer: 'l2', cls: 'n-l2', title: '数学数据类型、双射与对角线法', ch: 'Ch 4,8',
+        short: '集合、二元关系、双射等势工具；对角线法导出不可判定边界。',
+        def: '集合、序列、函数与二元关系构成了离散数学的“数据结构”。其中「双射（一一对应）」用于判定集合等势（计数基石）；「对角线法」用于证明幂集严格更大，进而导出停机问题不可判定。',
+        formula: '双射 f: A → B ⇒ |A| = |B|\n康托尔定理：∀A, |A| < |𝒫(A)|（对角线法构造反例）',
+        example: '<strong>微例（对角线法思想）：</strong>若把所有无限二进制串列成表，将第 k 行第 k 位取反得到的新串必然不在表中 ⇒ 实数集不可数，同理可得“存在无法被图灵机判定的语言”。',
+        risk: '朴素集合论允许“所有不包含自身的集合”会导致罗素悖论，因此必须受 ZFC 公理体系约束。',
+        up: ['L1_thesis', 'L2_logic'], down: ['B3', 'B4', 'C1', 'D1', 'R1']
+      },
+
+      // 模块 A：动态演化与计算验证
+      {
+        id: 'A1', layer: 'ma', cls: 'n-ma', title: '状态机模型', ch: 'Ch 6', lab: 'lab1',
+        short: '以 (Q, Q₀, δ) 抽象循环、算法与并发协议的逐步演化。',
+        def: '将任何程序执行或交互协议抽象为状态集合 Q、初始状态 Q₀ 与单步转移关系 δ ⊆ Q×Q，从而把复杂的动态代码转化为可严格推理的数学对象。',
+        formula: 'M = (Q, Q₀, δ)，可达状态集：从 Q₀ 经有限步 δ 到达的状态',
+        example: '<strong>微例（欧几里得状态机）：</strong>状态为 (x, y) ∈ ℕ²，初态 (a, b)，当 y > 0 时转移 (x, y) → (y, x mod y)，y=0 时停机输出 x。',
+        risk: '建模时若遗漏隐式状态变量（如并发共享内存中的缓存值），验证结论将与真实运行脱节。',
+        up: ['L2_logic'], down: ['A2', 'A3']
+      },
+      {
+        id: 'A2', layer: 'ma', cls: 'n-ma', title: '保持不变量原则', ch: 'Ch 6', lab: 'lab1',
+        short: '初始成立且单步转移保持 ⇒ 证明所有可达状态的安全性。',
+        def: '数学归纳法在状态机上的工程特化：若谓词 P 在初态成立，且每次合法转移都能保持 P 为真，则 P 在所有可达状态必然成立（证明“坏事永不发生”即 Safety）。',
+        formula: 'P(q₀) ∧ [∀(q→r)∈δ, P(q) ⇒ P(r)]  ⇒  ∀ 可达状态 q, P(q)',
+        example: '<strong>微例（欧几里得不变量）：</strong>P(x, y) := [gcd(x, y) = gcd(a, b)]。因 gcd(x, y) = gcd(y, x mod y)，单步保持为真；停机时 y=0，故 x = gcd(x, 0) = gcd(a, b)。',
+        risk: '寻找“足够强”的保持不变量往往需要创造力；不变量太弱无法推出最终目标，太强则无法在单步中保持。',
+        up: ['L2_wop', 'A1'], down: ['A4', 'B1', 'B5', 'P1']
+      },
+      {
+        id: 'A3', layer: 'ma', cls: 'n-ma', title: '衍生变量与终止性', ch: 'Ch 6', lab: 'lab1',
+        short: '构造严格递减的 ℕ 值函数，依 WOP 证明循环必然终止。',
+        def: '衍生变量是将状态映射到非负整数 ℕ 的函数 f: Q → ℕ。若每步转移都使 f(q) 严格递减，依据良序原则（WOP），状态机必在有限步内终止（Liveness）。',
+        formula: 'f: Q → ℕ 且 ∀(q→r)∈δ, f(r) < f(q)  ⇒  必然在 ≤ f(q₀) 步内终止',
+        example: '<strong>微例（欧几里得终止性）：</strong>取衍生变量 f(x, y) = y ∈ ℕ。每步 y 变为 x mod y < y，严格递减，故必在有限步内到达 y = 0。',
+        risk: '值域必须是良序集（如 ℕ）；若映射到实数 ℝ，如 1, 1/2, 1/4... 虽严格递减却永不终止！',
+        up: ['L2_wop', 'A1'], down: ['P1']
+      },
+      {
+        id: 'A4', layer: 'ma', cls: 'n-ma', title: '递归类型与结构归纳', ch: 'Ch 7',
+        short: '基例 + 构造规则定义树/表达式；结构归纳证递归性质。',
+        def: '通过“基础元素 + 构造器”递归定义二叉树、匹配括号串或算术表达式，并直接沿构造规则使用结构归纳法证明其所有实例满足的性质。',
+        formula: 'Base: ∀b∈Base, P(b)  |  Step: P(x₁)∧... ⇒ P(Constructor(x₁,...))',
+        example: '<strong>微例（二叉树节点与边）：</strong>单节点树 v=1, e=0 满足 e=v-1；合并两棵子树加 1 根 2 边，e\'=e₁+e₂+2=(v₁-1)+(v₂-1)+2=(v₁+v₂+1)-1=v\'-1。',
+        risk: '若递归定义存在歧义（同一对象可由多种方式构造），在定义递归函数时可能引发值不唯一冲突。',
+        up: ['A2'], down: ['C4', 'P1']
+      },
+
+      // 模块 B：离散结构与关系建模
+      {
+        id: 'B1', layer: 'mb', cls: 'n-mb', title: '整除、欧几里得与唯一分解', ch: 'Ch 9', lab: 'lab1',
+        short: 'Pulverizer 给出贝祖等式 gcd=sa+tb；WOP 导出算术基本定理。',
+        def: '数论基石：带余除法支撑欧几里得算法与扩展欧几里得（Pulverizer），可高效求出最大公约数的线性组合；唯一分解定理保证每个大于 1 的整数有唯一素因子分解。',
+        formula: '贝祖等式：∃s, t ∈ ℤ,  s·a + t·b = gcd(a, b)',
+        example: '<strong>微例（Pulverizer）：</strong>gcd(252, 105) = 21，反向回代得 21 = (-2)·252 + 5·105。当 gcd(e, φ)=1 时，系数 s 即为 e 模 φ 的乘法逆元！',
+        risk: '唯一分解在一般代数环中并不总是成立，但在整数环 ℤ 中由良序原则严格保证。',
+        up: ['L2_wop', 'A2'], down: ['B2']
+      },
+      {
+        id: 'B2', layer: 'mb', cls: 'n-mb', title: '模算术 ℤn 与欧拉定理', ch: 'Ch 9', lab: 'lab2',
+        short: '互素 ⇔ 模逆元存在；欧拉定理构成 RSA 公钥密码核心。',
+        def: '在模 n 剩余类环 ℤn 中，k 存在乘法逆元当且仅当 gcd(k, n) = 1。欧拉函数 φ(n) 统计小于 n 且与 n 互素的整数个数，欧拉定理给出模幂循环周期。',
+        formula: '若 gcd(k, n) = 1，则 k^φ(n) ≡ 1 (mod n)\n特例（费马小定理，p 为素数）：k^(p-1) ≡ 1 (mod p)',
+        example: '<strong>微例（RSA 还原原理）：</strong>取 n=pq，e·d ≡ 1 (mod φ(n)) 即 ed = 1 + kφ(n)。则 (m^e)^d = m^(1+kφ(n)) = m·(m^φ(n))^k ≡ m·1^k = m (mod n)。',
+        risk: '欧拉定理要求底数与 n 互素（RSA 中即使不互素也可借中国剩余定理补证）；大整数分解在量子 Shor 算法下不再困难。',
+        up: ['B1'], down: ['P2']
+      },
+      {
+        id: 'B3', layer: 'mb', cls: 'n-mb', title: '有向图、偏序与 Dilworth 定理', ch: 'Ch 10',
+        short: 'DAG 拓扑排序；最长链（最短并行时间）与最大反链对偶。',
+        def: '严格偏序与有向无环图（DAG）一一对应。链（Chain）代表必须串行执行的任务链，反链（Antichain）代表可完全并行的独立任务集。Dilworth 定理揭示二者的对偶极值。',
+        formula: 'Dilworth 推论：若最长链长为 t，则最少耗时 t 步；且必存在大小 ≥ n/t 的反链',
+        example: '<strong>微例（并发任务调度）：</strong>10 个任务若最长依赖链为 4 步，无论给多少 CPU 最少需 4 步；由 Dilworth 引理，最大并行度（最大反链）至少为 ⌈10/4⌉ = 3。',
+        risk: '图中若存在有向环（循环依赖），则不构成偏序，拓扑排序无解（系统死锁）。',
+        up: ['L2_sets'], down: ['B6', 'P3']
+      },
+      {
+        id: 'B4', layer: 'mb', cls: 'n-mb', title: '简单图、树与 MST', ch: 'Ch 12',
+        short: '握手引理、树无环连通特性；贪心灰边算法求最小生成树。',
+        def: '无向简单图刻画对称连接关系。树是极小连通图（e = v - 1）。最小生成树（MST）通过“不断添加不构成环的最轻灰边”贪心构建，并用保持不变量证明其全局最优。',
+        formula: '握手引理：∑ deg(v) = 2|E|   |   树充要条件：连通且 |E| = |V| - 1',
+        example: '<strong>微例（握手推论）：</strong>任意社交网络中，拥有奇数个好友的人数必然是偶数（因为总度数为偶数 2|E|）。',
+        risk: '贪心策略并非对所有图问题都有效（如 TSP 旅行商问题），MST 贪心之所以成立完全依赖于割性质不变量。',
+        up: ['L2_sets'], down: ['B5', 'B6']
+      },
+      {
+        id: 'B5', layer: 'mb', cls: 'n-mb', title: '二分图、霍尔与稳定匹配', ch: 'Ch 12', lab: 'lab3',
+        short: '霍尔定理定完备匹配；Gale-Shapley 保证零阻挡稳定匹配。',
+        def: '二分图建模资源分配。霍尔婚姻定理给出左部全匹配的充要条件（无瓶颈子集）；Gale-Shapley 择偶仪式通过双不变量证明算法必停机、无阻挡对，且对提议方最优、接收方最劣。',
+        formula: '霍尔条件：∀S ⊆ L, |N(S)| ≥ |S|  ⇔  存在覆盖 L 的完备匹配',
+        example: '<strong>微例（医生-医院匹配）：</strong>采用 Gale-Shapley 协议后，不存在“某医生更喜欢某医院且该医院也更喜欢该医生”的私下违约阻挡对。',
+        risk: 'Gale-Shapley 存在显著的策略不对称性：主动提议的一方总能拿到所有稳定解中的最佳伴侣，被动接收方则是所有稳定解中最差的。',
+        up: ['A2', 'B4'], down: ['P3']
+      },
+      {
+        id: 'B6', layer: 'mb', cls: 'n-mb', title: '平面图欧拉公式与通信网络', ch: 'Ch 11,13',
+        short: 'v-e+f=2 导出 e≤3v-6；蝴蝶网/Beneš 网权衡延迟与拥塞。',
+        def: '平面图嵌入满足欧拉公式，导出边数上限，证明 K₅ 与 K₃,₃ 不可平面布线；通信网络（二叉树、网格、蝴蝶网、Beneš 网）则在直径（延迟）、交换机数量与路由拥塞间做帕累托权衡。',
+        formula: '平面图：v - e + f = 2 ⇒ e ≤ 3v - 6\nBeneš 网络（N 输入）：直径 2log₂N，拥塞 = 1（无阻塞）',
+        example: '<strong>微例（芯片布线）：</strong>K₅ 有 v=5, e=10，但 3v-6 = 9 < 10，故 5 个全互连模块不可能在单层电路板上无交叉布线。',
+        risk: '平面图公式要求图连通且 v≥3；通信网络实际工程中还需考虑物理线长与散热成本。',
+        up: ['B3', 'B4'], down: ['D4', 'P3']
+      },
+
+      // 模块 C：组合计数、渐近与递推
+      {
+        id: 'C1', layer: 'mc', cls: 'n-mc', title: '组合计数与双射引擎', ch: 'Ch 15',
+        short: '双射法则转化难题；鸽巢原理证存在性；容斥原理去重。',
+        def: '计数不仅是算术，更是“寻找双射”的艺术：把难数对象的集合一一映射到易数集合（如二进制串）。配合除法法则（消对称）、鸽巢原理与容斥原理覆盖绝大多数离散计数。',
+        formula: '隔板法（n 球放 k 盒）：C(n+k-1, k-1)\n广义鸽巢：n 鸽入 k 巢 ⇒ 必有巢 ≥ ⌈n/k⌉ 只',
+        example: '<strong>微例（双射法）：</strong>从 n 个元素选 k 个的子集数，与“含 k 个 1 和 n-k 个 0 的二进制串”一一对应，故为 n! / (k!(n-k)!)。',
+        risk: '最常见错误是“重复计数”（未识别等价对称性，忘记使用除法法则）或漏算边界。',
+        up: ['L2_sets'], down: ['C2', 'C3', 'D1']
+      },
+      {
+        id: 'C2', layer: 'mc', cls: 'n-mc', title: '生成函数', ch: 'Ch 16',
+        short: '将离散序列编码为形式幂级数，用代数运算解组合与递推。',
+        def: '把无穷序列 ⟨g₀, g₁, g₂, ...⟩ 封装为形式幂级数 G(x) = ∑ gₙ xⁿ。序列的卷积对应多项式乘法，从而把带复杂约束的计数与线性递推方程转化为代数部分分式展开。',
+        formula: 'G(x) = ∑_{n=0}^∞ gₙ xⁿ   |   1/(1-x) = 1 + x + x² + ...',
+        example: '<strong>微例（水果篮约束计数）：</strong>苹果偶数个 1/(1-x²)、香蕉≤2个 (1+x+x²)，直接相乘化简提取 xⁿ 系数即可瞬间得出任意总数 n 的方案数。',
+        risk: '作为“形式”幂级数通常不关心收敛半径，但若代入具体数值求极限则必须检查收敛性。',
+        up: ['C1'], down: ['C4']
+      },
+      {
+        id: 'C3', layer: 'mc', cls: 'n-mc', title: '求和与渐近分析 O/Ω/Θ', ch: 'Ch 14', lab: 'lab4',
+        short: '积分近似、调和数 Hₙ~ln n、Stirling 公式与 O/Ω/Θ 增长阶。',
+        def: '用积分夹逼法估算离散和（如调和数 Hₙ ~ ln n），用 Stirling 公式近似阶乘 n! ~ √(2πn)(n/e)ⁿ，并通过 O、Ω、Θ 渐近记号剥离硬件常数，比较算法随规模 n 的本质增长率。',
+        formula: 'Hₙ = ∑_{i=1}^n (1/i) ~ ln n + γ\nn! ~ √(2πn)·(n/e)ⁿ   (Stirling 公式)',
+        example: '<strong>微例（排序下界）：</strong>n 个元素比较排序的决策树至少有 n! 片叶子，树高 ≥ log₂(n!) ~ n log₂n - 1.44n = Θ(n log n)。',
+        risk: '渐近记号隐藏常数因子！若 C₁·n 的常数极高，在中小规模 n 下反而可能慢于 C₂·n²（详见实验四）。',
+        up: ['C1'], down: ['C4', 'D3', 'R2']
+      },
+      {
+        id: 'C4', layer: 'mc', cls: 'n-mc', title: '递推方程与 Akra-Bazzi 定理', ch: 'Ch 21', lab: 'lab4',
+        short: '特征方程解线性递推；Akra-Bazzi 统一求解一般分治复杂度。',
+        def: '递归算法的耗时自然导出递推方程。对于齐次线性递推（如斐波那契）可用特征方程求解；对于分治递推 T(n) = ∑ aᵢT(bᵢn) + g(n)，Akra-Bazzi 定理比经典主定理更通用强大。',
+        formula: '先求唯一 p 使 ∑ aᵢ bᵢ^p = 1，则：\nT(n) = Θ( n^p · (1 + ∫₁ⁿ g(u)/u^(p+1) du) )',
+        example: '<strong>微例（归并排序）：</strong>T(n) = 2T(n/2) + n。a=2, b=1/2 ⇒ 2·(1/2)^p = 1 ⇒ p=1。积分 ∫(u/u²)du = ln n ⇒ T(n) = Θ(n log n)。',
+        risk: '使用 Akra-Bazzi 时需确认扰动项 |hᵢ(x)| = O(x/log²x) 且 g(x) 满足多项式增长条件。',
+        up: ['A4', 'C2', 'C3'], down: ['P4']
+      },
+
+      // 模块 D：概率与集中理论
+      {
+        id: 'D1', layer: 'md', cls: 'n-md', title: '概率空间、树图与独立性分层', ch: 'Ch 17', lab: 'lab5',
+        short: '四步树图法纠偏直觉；贝叶斯推断；区分两两独立与相互独立。',
+        def: '概率论建立在离散样本空间公理之上。MIT 6.042J 主推「四步树图法」彻底消除蒙提霍尔等直觉错误，并严格区分“两两独立（Pairwise）”与更强的“相互独立（Mutual）”。',
+        formula: '贝叶斯：P(A|B) = P(B|A)P(A) / P(B)\n相互独立 ⇒ 两两独立（反之不成立！）',
+        example: '<strong>微例（独立性反例）：</strong>抛两枚硬币，事件 A(第1枚正)、B(第2枚正)、C(两枚相同) 两两独立，但 P(A∩B∩C)=1/4 ≠ 1/8，故不相互独立。',
+        risk: '把“两两独立”误当成“相互独立”去套用切尔诺夫界，是随机算法分析中最隐蔽的致命错误。',
+        up: ['L2_sets', 'C1'], down: ['D2', 'D4']
+      },
+      {
+        id: 'D2', layer: 'md', cls: 'n-md', title: '随机变量与期望线性性', ch: 'Ch 18',
+        short: '指示变量 + E[∑Xᵢ]=∑E[Xᵢ]（无需独立前提分解复杂系统）。',
+        def: '期望线性性是全书最神奇的利器：无论随机变量之间是否存在错综复杂的相关性，和的期望永远等于期望的和。配合 0-1 指示变量，可秒杀极复杂的组合期望题。',
+        formula: 'E[ ∑_{i=1}^n Xᵢ ] = ∑_{i=1}^n E[Xᵢ]   （完全不要求独立！）',
+        example: '<strong>微例（帽子归位问题）：</strong>n 人随机拿帽子，设 Iᵢ=1 若第 i 人拿回自己帽子。虽然各人高度相关，但 E[Iᵢ]=1/n ⇒ 总归位期望 E[∑Iᵢ] = n·(1/n) = 1。',
+        risk: '期望线性性无须独立，但「方差可加性 Var(∑Xᵢ)=∑Var(Xᵢ)」至少要求两两独立！切勿混淆。',
+        up: ['D1'], down: ['D3']
+      },
+      {
+        id: 'D3', layer: 'md', cls: 'n-md', title: '偏差界与集中不等式阶梯', ch: 'Ch 19', lab: 'lab5',
+        short: '马尔可夫(非负) → 切比雪夫(两两独立) → 切尔诺夫(相互独立)。',
+        def: '揭示随机变量偏离均值有多难。随前提假设逐级增强，尾概率上界从粗糙的线性反比（马尔可夫），收紧到平方反比（切比雪夫/弱大数定律），最终达到指数级紧缩（切尔诺夫界）。',
+        formula: 'Markov: P(X≥c) ≤ E[X]/c\nChebyshev: P(|X-μ|≥c) ≤ Var(X)/c²\nChernoff: P(X≥(1+δ)μ) ≤ exp(-δ²μ/(2+δ))',
+        example: '<strong>微例（民意抽样）：</strong>依托切比雪夫/二项尾界，仅需约 1000 名随机样本，即可在全国数亿人中以 95% 置信度将误差控制在 ±3% 内，且与总人口规模无关！',
+        risk: '切尔诺夫界严格依赖“相互独立”，若系统存在共因故障（如机房同时断电），指数界瞬间失效。',
+        up: ['D2', 'C3'], down: ['P5', 'R2']
+      },
+      {
+        id: 'D4', layer: 'md', cls: 'n-md', title: '随机游走与 PageRank', ch: 'Ch 20',
+        short: '赌徒破产模型；图上随机游走稳态分布驱动网页权威排序。',
+        def: '将状态转移赋予概率即得马尔可夫链/随机游走。赌徒破产定量刻画有偏博弈的必输命运；而图上随机游走的极限稳态分布，正是 Google PageRank 算法衡量网页权威度的数学内核。',
+        formula: '稳态平衡方程：π(v) = ∑_{u→v} π(u) / outdeg(u)',
+        example: '<strong>微例（PageRank 陷阱）：</strong>若网页图存在“只进不出”的死胡同（吸收态），随机冲浪者会困死其中；工程上通过引入 15% 随机跳转（阻尼因子）保证唯一稳态。',
+        risk: '马尔可夫链需满足不可约与非周期性，才能保证从任意初态出发收敛到唯一稳态分布。',
+        up: ['D1', 'B6'], down: ['P5']
+      },
+
+      // 第四层：工程决策框架
+      {
+        id: 'P1', layer: 'l4', cls: 'n-l4', title: '① 程序正确性验证流程', ch: '工程框架', lab: 'lab1',
+        short: '抽象状态机 → 找不变量证安全 → 找 ℕ 衍生变量证终止。',
+        def: '将形式证明落地为代码审查与协议验证的标准操作流程：先剥离无关细节抽象出状态机，再分别用不变量锁死安全底线、用良序衍生变量锁死停机保证。',
+        formula: '安全(Safety): 保持不变量  +  活性(Liveness): 严格递减 ℕ 衍生变量',
+        example: '<strong>工程应用：</strong>分布式共识协议（如 Paxos/Raft）的安全性证明，本质上就是证明“同一任期最多选出一个 Leader”这一全局保持不变量。',
+        risk: '受停机问题不可判定性约束（见第五层），该流程无法被通用工具 100% 全自动替代。',
+        up: ['A2', 'A3', 'A4'], down: ['O1']
+      },
+      {
+        id: 'P2', layer: 'l4', cls: 'n-l4', title: '② RSA 公钥加密设计', ch: '工程框架', lab: 'lab2',
+        short: '选大素数 → Pulverizer 求逆私钥 → 模幂加解密。',
+        def: '把纯数论转化为互联网安全基石的标准流程：随机生成大素数 p, q，计算 φ(n)，用扩展欧几里得求私钥 d，公开 (e, n) 加密、私藏 d 解密。',
+        formula: '加密 c = m^e mod n   |   解密 m = c^d mod n',
+        example: '<strong>工程应用：</strong>TLS/HTTPS 握手阶段使用非对称公钥密码安全交换对称会话密钥，兼顾安全性与传输效率。',
+        risk: '教科书版裸 RSA 易受小指数与选择密文攻击，工程必须加 OAEP 填充；长远面临量子 Shor 算法威胁。',
+        up: ['B2'], down: ['O1']
+      },
+      {
+        id: 'P3', layer: 'l4', cls: 'n-l4', title: '③ 并行调度/网络/匹配决策', ch: '工程框架', lab: 'lab3',
+        short: 'DAG 定关键路径、Beneš 网权衡拥塞、Gale-Shapley 稳态分配。',
+        def: '面向系统架构的资源配置决策包：用偏序最长链评估并行极限，用图拓扑评估芯片与机房互联延迟/拥塞，用稳定匹配解决多边撮合防违约。',
+        formula: '最小并行时间 = 最长链长  |  稳定匹配 = 0 阻挡对',
+        example: '<strong>工程应用：</strong>大型构建系统（Bazel/Make）基于 DAG 拓扑调度并行编译；CDN 节点分配借鉴二分图匹配思想。',
+        risk: '现实任务往往带动态权重与通信开销，静态 DAG 模型需结合运行时负载均衡器微调。',
+        up: ['B3', 'B5', 'B6'], down: ['O1']
+      },
+      {
+        id: 'P4', layer: 'l4', cls: 'n-l4', title: '④ 算法复杂度量化工具箱', ch: '工程框架', lab: 'lab4',
+        short: '双射建模规模 → 建递推式 → Akra-Bazzi / 积分求 Θ 界。',
+        def: '在编写代码前先验预测算法瓶颈的量化流程：先计数刻画状态空间，再列出分治或迭代递推式，利用 Akra-Bazzi 与渐近近似得出 Θ 增长阶。',
+        formula: '状态空间计数 → 递推 T(n) → Akra-Bazzi / Stirling → Θ(f(n))',
+        example: '<strong>工程应用：</strong>在海量日志排序或索引选型时，提前判定 O(n²) 在百万级数据必然超时，果断选用 O(n log n) 分治结构。',
+        risk: '切勿盲信渐近阶而忽视常数因子与 CPU 缓存命中率（如小数组下插入排序常快于快排）。',
+        up: ['C4'], down: ['O1']
+      },
+      {
+        id: 'P5', layer: 'l4', cls: 'n-l4', title: '⑤ 随机系统尾风险界定框架', ch: '工程框架', lab: 'lab5',
+        short: '四步树图纠偏 → 期望线性性算均值 → 按独立性选集中界。',
+        def: '面对随机算法、抽样调查与分布式负载波动的决策框架：先用期望线性性算出平均负载，再严格核查事件独立性层级，阶梯式选用马尔可夫/切比雪夫/切尔诺夫界锁定极端过载概率。',
+        formula: '均值(线性性) + 独立性核查 → Markov / Chebyshev / Chernoff 尾界',
+        example: '<strong>工程应用：</strong>估算分布式哈希分片中单台服务器流量超过均值 2 倍的概率，从而精准预留冗余容量。',
+        risk: '若忽略隐性相关性（如突发热点 Key 导致请求不独立），切尔诺夫界会严重低估真实雪崩风险。',
+        up: ['D3', 'D4'], down: ['O1']
+      },
+
+      // 第五层：价值与边界
+      {
+        id: 'O1', layer: 'l5', cls: 'n-val', title: '零反例可靠性与安全效率价值', ch: '实践价值',
+        short: '确立程序零死锁、公钥通信安全、规模先验预测与尾风险掌控。',
+        def: '全书理论体系的最终工程产出：让计算机系统摆脱“碰运气式调参”，在正确性、信息安全、算力极限与随机鲁棒性四个维度建立可证明的工程确定性。',
+        formula: '可靠性(不变量) + 安全性(数论) + 效率(渐近) + 鲁棒性(集中界)',
+        example: '<strong>综合价值：</strong>现代互联网基础设施（HTTPS 加密、分布式共识、搜索引擎排序、编译器调度）全部扎根于本书这四大支柱。',
+        risk: '数学证明保证的是“模型本身正确”，代码实现仍需防范硬件位翻转、内存溢出等物理层问题。',
+        up: ['P1', 'P2', 'P3', 'P4', 'P5'], down: []
+      },
+      {
+        id: 'R1', layer: 'l5', cls: 'n-risk', title: '不可判定性硬边界（停机问题）', ch: 'Ch 8 边界',
+        short: '对角线法导出：不存在通用算法能自动判定任意程序是否正确终止。',
+        def: '计算机科学最深刻的元认知约束：通过反证法与对角线法，可严格证明停机问题不可判定。这意味着任何自动化代码验证器都不可能对所有程序给出“停机/正确”的完全判定。',
+        formula: '∄ 通用程序 Halt(P, x) 对所有程序 P 与输入 x 正确判定是否停机',
+        example: '<strong>反向约束框架 ①：</strong>正因无法全自动判定，工程师才必须掌握手写「保持不变量」与「衍生变量」的核心数学直觉。',
+        risk: '试图开发“能自动找出一切 Bug 且零误报漏报”的万能静态分析工具，在数学上是不可能完成的任务。',
+        up: ['L2_sets'], down: ['P1']
+      },
+      {
+        id: 'R2', layer: 'l5', cls: 'n-risk', title: '强假设失效与大常数风险', ch: '适用边界',
+        short: '切尔诺夫需相互独立；RSA 受量子威胁；渐近 Θ 隐藏大常数。',
+        def: '任何数学定理都有严格的前置假设。脱离前提滥用结论（如在相关事件上套用切尔诺夫界、忽视 Θ 中的巨大常数、未涵盖连续优化与 NP-完全归约）会导致严重的工程误判。',
+        formula: '定理效力 = 严格满足前提假设（独立性 / 渐近大规模 / 经典算力）',
+        example: '<strong>典型踩坑：</strong>某算法复杂度虽为 O(n)，但常数因子高达 10⁵，在 n=1000 时反而比 O(n²) 慢 100 倍（可在实验四中亲手拖动滑块验证）。',
+        risk: '使用每个工程框架前，必须先做“前提假设清单核查”。',
+        up: ['C3', 'D3'], down: ['P2', 'P4', 'P5']
+      }
+    ];
+
+    const NODE_MAP = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+    // 六大核心逻辑链条定义
+    const CHAINS = {
+      c1: {
+        name: '链条 1：归纳等价 → 状态机不变量与终止性验证链',
+        color: '#2563EB',
+        dashed: false,
+        desc: '形式逻辑支撑良序原则(WOP)与归纳法，进而特化为状态机的「保持不变量（证安全）」与「严格递减 ℕ 衍生变量（证终止）」，最终落地程序正确性验证流程。',
+        nodes: ['L2_logic', 'L2_wop', 'A1', 'A2', 'A3', 'P1', 'O1'],
+        edges: [
+          ['L2_logic', 'L2_wop', '提供反证规则'],
+          ['L2_wop', 'A2', '归纳特化'],
+          ['L2_wop', 'A3', 'WOP 证终止'],
+          ['A1', 'A2', '建不变量'],
+          ['A2', 'P1', '证安全性'],
+          ['A3', 'P1', '证停机'],
+          ['P1', 'O1', '零反例系统']
+        ]
+      },
+      c2: {
+        name: '链条 2：良序原则/欧几里得 → 模算术与 RSA 公钥加密链',
+        color: '#059669',
+        dashed: false,
+        desc: '良序原则推导唯一分解，欧几里得/Pulverizer 给出贝祖等式与模逆元条件，推广至欧拉定理，最终转化为现代 RSA 公钥加密协议。',
+        nodes: ['L2_wop', 'A2', 'B1', 'B2', 'P2', 'O1'],
+        edges: [
+          ['L2_wop', 'B1', 'WOP证唯一分解'],
+          ['A2', 'B1', '不变量证gcd'],
+          ['B1', 'B2', '贝祖推导模逆'],
+          ['B2', 'P2', '欧拉定理还原'],
+          ['P2', 'O1', '公钥通信安全']
+        ]
+      },
+      c3: {
+        name: '链条 3：二元关系 → DAG 偏序调度与 Gale-Shapley 稳定匹配链',
+        color: '#059669',
+        dashed: false,
+        desc: '集合与二元关系抽象出 DAG 偏序（Dilworth 定理定并发极限）与简单图/二分图（霍尔定理与 Gale-Shapley 稳定匹配），指导并行调度、网络架构与资源撮合。',
+        nodes: ['L2_sets', 'B3', 'B4', 'B5', 'B6', 'P3', 'O1'],
+        edges: [
+          ['L2_sets', 'B3', '偏序抽象'],
+          ['L2_sets', 'B4', '图结构抽象'],
+          ['B4', 'B5', '二分图特化'],
+          ['B3', 'P3', '关键路径调度'],
+          ['B5', 'P3', '无阻挡匹配'],
+          ['B6', 'P3', '网络拥塞权衡'],
+          ['P3', 'O1', '最优资源配置']
+        ]
+      },
+      c4: {
+        name: '链条 4：双射计数 → 生成函数、渐近与 Akra-Bazzi 递推链',
+        color: '#D97706',
+        dashed: false,
+        desc: '集合双射奠定组合计数基石，结合生成函数代数编码、求和渐近近似（Stirling/调和数）与 Akra-Bazzi 定理，先验量化分治算法的 Θ 复杂度。',
+        nodes: ['L2_sets', 'A4', 'C1', 'C2', 'C3', 'C4', 'P4', 'O1'],
+        edges: [
+          ['L2_sets', 'C1', '双射奠基'],
+          ['C1', 'C2', '代数编码'],
+          ['C1', 'C3', '渐近近似'],
+          ['A4', 'C4', '递归导出递推'],
+          ['C2', 'C4', '闭式解'],
+          ['C3', 'C4', '渐近估计'],
+          ['C4', 'P4', '复杂度量化'],
+          ['P4', 'O1', '先验预测瓶颈']
+        ]
+      },
+      c5: {
+        name: '链条 5：四步树图 → 期望线性性与概率集中阶梯链',
+        color: '#7C3AED',
+        dashed: false,
+        desc: '四步树图法纠偏概率直觉，指示变量与期望线性性在无需独立前提下计算均值，随后按独立性强度阶梯式启用马尔可夫→切比雪夫→切尔诺夫界锁定尾风险。',
+        nodes: ['L2_sets', 'C1', 'D1', 'D2', 'D3', 'D4', 'P5', 'O1'],
+        edges: [
+          ['L2_sets', 'D1', '离散样本空间'],
+          ['C1', 'D1', '等概率计数'],
+          ['D1', 'D2', '定义随机变量'],
+          ['D2', 'D3', '均值方差→集中界'],
+          ['D1', 'D4', '图上随机游走'],
+          ['D3', 'P5', '尾风险界定'],
+          ['D4', 'P5', 'PageRank排序'],
+          ['P5', 'O1', '定量掌控随机性']
+        ]
+      },
+      c6: {
+        name: '链条 6：反证法与对角线法 → 停机问题不可判定反向约束链',
+        color: '#DC2626',
+        dashed: true,
+        desc: '【反向边界约束】反证法结合集合双射的对角线法，导出康托尔定理与停机问题不可判定性——反向约束框架①（程序验证无法完全自动化）；同时独立性与常数前提反向约束框架②④⑤。',
+        nodes: ['L2_logic', 'L2_sets', 'R1', 'R2', 'P1', 'P2', 'P5'],
+        edges: [
+          ['L2_logic', 'L2_sets', '反证法支撑'],
+          ['L2_sets', 'R1', '对角线法→停机问题'],
+          ['R1', 'P1', '约束：无法全自动验证'],
+          ['R2', 'P2', '量子破译风险'],
+          ['R2', 'P5', '独立性前提约束']
+        ]
+      }
+    };
+
+    // 默认全景轻量主干连线（避免过于杂乱，悬停或选链条时动态突出）
+    const BASE_EDGES = [
+      ['L1_prob', 'L1_thesis'], ['L1_thesis', 'L1_claims'],
+      ['L1_thesis', 'L2_logic'], ['L1_thesis', 'L2_wop'], ['L1_thesis', 'L2_sets'],
+      ['L2_logic', 'A1'], ['L2_wop', 'A2'], ['L2_wop', 'B1'],
+      ['L2_sets', 'B4'], ['L2_sets', 'C1'], ['L2_sets', 'D1'],
+      ['A1', 'A2'], ['A2', 'A3'], ['A3', 'P1'],
+      ['B1', 'B2'], ['B2', 'P2'], ['B3', 'P3'], ['B5', 'P3'],
+      ['C1', 'C2'], ['C2', 'C3'], ['C3', 'C4'], ['C4', 'P4'],
+      ['D1', 'D2'], ['D2', 'D3'], ['D3', 'P5'],
+      ['P1', 'O1'], ['P2', 'O1'], ['P3', 'O1'], ['P4', 'O1'], ['P5', 'O1'],
+      ['R1', 'P1'], ['R2', 'P5']
+    ];
+
+    /* ==========================================================================
+       二、状态管理与初始化 (State & Persistence)
+       ========================================================================== */
+    let masteredSet = new Set(JSON.parse(localStorage.getItem('mcs_mastered_v1') || '[]'));
+    let activeChain = 'all';
+    let hoveredNodeId = null;
+
+    function updateProgress() {
+      const total = NODES.length;
+      const count = masteredSet.size;
+      document.getElementById('progressText').textContent = `${count}/${total}`;
+      document.getElementById('progressFill').style.width = `${Math.round((count / total) * 100)}%`;
+      localStorage.setItem('mcs_mastered_v1', JSON.stringify([...masteredSet]));
+    }
+
+    function toggleMastered(id) {
+      if (masteredSet.has(id)) masteredSet.delete(id);
+      else masteredSet.add(id);
+      updateProgress();
+      const el = document.querySelector(`.node-card[data-id="${id}"]`);
+      if (el) el.classList.toggle('mastered', masteredSet.has(id));
+      openDrawer(id); // 刷新抽屉按钮状态
+    }
+
+    /* ==========================================================================
+       三、视图 1：渲染五层架构图与动态 SVG 连线
+       ========================================================================== */
+    function renderArchitectureMap() {
+      const containers = {
+        l1: document.getElementById('layer-l1-grid'),
+        l2: document.getElementById('layer-l2-grid'),
+        ma: document.getElementById('mod-a-list'),
+        mb: document.getElementById('mod-b-list'),
+        mc: document.getElementById('mod-c-list'),
+        md: document.getElementById('mod-d-list'),
+        l4: document.getElementById('layer-l4-grid'),
+        l5: document.getElementById('layer-l5-grid')
+      };
+
+      Object.values(containers).forEach(c => c.innerHTML = '');
+
+      NODES.forEach(node => {
+        const card = document.createElement('div');
+        card.className = `node-card ${node.cls} ${masteredSet.has(node.id) ? 'mastered' : ''}`;
+        card.dataset.id = node.id;
+        card.innerHTML = `
+          <div class="node-top">
+            <div class="node-title">${node.title}</div>
+            <span class="node-ch">${node.ch}</span>
+          </div>
+          <div class="node-desc">${node.short}</div>
+          ${node.lab ? `<span class="node-lab-tag">🧪 含互动实验</span>` : ''}
+        `;
+        card.addEventListener('click', () => openDrawer(node.id));
+        card.addEventListener('mouseenter', () => { hoveredNodeId = node.id; drawSvgEdges(); });
+        card.addEventListener('mouseleave', () => { hoveredNodeId = null; drawSvgEdges(); });
+        containers[node.layer].appendChild(card);
+      });
+
+      setTimeout(drawSvgEdges, 60);
+    }
+
+    function selectChain(chainKey) {
+      activeChain = chainKey;
+      document.querySelectorAll('.chain-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.chain === chainKey);
+      });
+
+      const banner = document.getElementById('chainBanner');
+      const bannerText = document.getElementById('chainBannerText');
+
+      if (chainKey === 'all') {
+        banner.classList.remove('show', 'risk');
+        document.querySelectorAll('.node-card').forEach(el => {
+          el.classList.remove('dimmed', 'highlighted', 'highlighted-risk');
+        });
+      } else {
+        const ch = CHAINS[chainKey];
+        bannerText.innerHTML = `<strong>${ch.name}：</strong>${ch.desc}`;
+        banner.classList.add('show');
+        banner.classList.toggle('risk', chainKey === 'c6');
+
+        const set = new Set(ch.nodes);
+        document.querySelectorAll('.node-card').forEach(el => {
+          const inChain = set.has(el.dataset.id);
+          el.classList.toggle('dimmed', !inChain);
+          el.classList.toggle('highlighted', inChain);
+          el.classList.toggle('highlighted-risk', inChain && chainKey === 'c6');
+        });
+      }
+      drawSvgEdges();
+    }
+
+    function drawSvgEdges() {
+      const svg = document.getElementById('archSvg');
+      const wrap = document.getElementById('archCanvasWrap');
+      if (!svg || !wrap || wrap.offsetWidth === 0) return;
+
+      const wrapRect = wrap.getBoundingClientRect();
+      svg.setAttribute('width', wrap.offsetWidth);
+      svg.setAttribute('height', wrap.offsetHeight);
+
+      let defs = `
+        <defs>
+          <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+          </marker>
+          <marker id="arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338CA"/>
+          </marker>
+          <marker id="arr-risk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+          </marker>
+        </defs>
+      `;
+
+      const getAnchor = (id) => {
+        const el = document.querySelector(`.node-card[data-id="${id}"]`);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          cx: r.left - wrapRect.left + r.width / 2,
+          cy: r.top - wrapRect.top + r.height / 2,
+          top: r.top - wrapRect.top,
+          bottom: r.bottom - wrapRect.top,
+          left: r.left - wrapRect.left,
+          right: r.right - wrapRect.left
+        };
+      };
+
+      let paths = '';
+      let edgesToDraw = [];
+
+      if (activeChain !== 'all') {
+        const ch = CHAINS[activeChain];
+        edgesToDraw = ch.edges.map(([u, v, lbl]) => ({
+          u, v, lbl,
+          color: ch.color,
+          width: 2.6,
+          dashed: ch.dashed,
+          marker: ch.dashed ? 'url(#arr-risk)' : 'url(#arr-active)',
+          opacity: 0.95
+        }));
+      } else {
+        edgesToDraw = BASE_EDGES.map(([u, v]) => {
+          const isHoverRel = hoveredNodeId && (u === hoveredNodeId || v === hoveredNodeId);
+          const isRisk = (u === 'R1' || u === 'R2');
+          return {
+            u, v, lbl: '',
+            color: isHoverRel ? (isRisk ? '#DC2626' : '#4338CA') : (isRisk ? '#FCA5A5' : '#CBD5E1'),
+            width: isHoverRel ? 2.4 : 1.3,
+            dashed: isRisk,
+            marker: isHoverRel ? (isRisk ? 'url(#arr-risk)' : 'url(#arr-active)') : 'url(#arr-gray)',
+            opacity: hoveredNodeId ? (isHoverRel ? 0.95 : 0.18) : 0.65
+          };
+        });
+      }
+
+      edgesToDraw.forEach(e => {
+        const a = getAnchor(e.u);
+        const b = getAnchor(e.v);
+        if (!a || !b) return;
+
+        let x1 = a.cx, y1 = a.bottom, x2 = b.cx, y2 = b.top;
+        if (Math.abs(a.cy - b.cy) < 40) {
+          // 同层横向连接
+          y1 = a.cy; y2 = b.cy;
+          if (a.cx < b.cx) { x1 = a.right; x2 = b.left; }
+          else { x1 = a.left; x2 = b.right; }
+        } else if (a.cy > b.cy) {
+          // 反向向上约束线
+          y1 = a.top; y2 = b.bottom;
+        }
+
+        const dy = Math.abs(y2 - y1) * 0.45 + 18;
+        const c1y = y1 < y2 ? y1 + dy : y1 - dy;
+        const c2y = y1 < y2 ? y2 - dy : y2 + dy;
+        const d = (Math.abs(a.cy - b.cy) < 40)
+          ? `M ${x1} ${y1} L ${x2} ${y2}`
+          : `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`;
+
+        paths += `<path d="${d}" fill="none" stroke="${e.color}" stroke-width="${e.width}" stroke-opacity="${e.opacity}" ${e.dashed ? 'stroke-dasharray="6 4"' : ''} marker-end="${e.marker}"/>`;
+
+        if (e.lbl) {
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          const w = e.lbl.length * 11 + 12;
+          paths += `
+            <rect x="${mx - w/2}" y="${my - 10}" width="${w}" height="19" rx="5" fill="#FFFFFF" stroke="${e.color}" stroke-width="1"/>
+            <text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${e.color}">${e.lbl}</text>
+          `;
+        }
+      });
+
+      svg.innerHTML = defs + paths;
+    }
+
+    // 实时搜索高亮
+    document.getElementById('mapSearch').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) { selectChain(activeChain); return; }
+      document.querySelectorAll('.node-card').forEach(el => {
+        const n = NODE_MAP[el.dataset.id];
+        const hit = (n.title + n.short + n.def + n.ch).toLowerCase().includes(q);
+        el.classList.toggle('dimmed', !hit);
+        el.classList.toggle('highlighted', hit);
+      });
+    });
+
+    // 链条按钮绑定
+    document.querySelectorAll('.chain-btn').forEach(btn => {
+      btn.addEventListener('click', () => selectChain(btn.dataset.chain));
+    });
+
+    /* ==========================================================================
+       四、右侧知识深潜面板 (Deep-Dive Drawer)
+       ========================================================================== */
+    function openDrawer(id) {
+      const n = NODE_MAP[id];
+      if (!n) return;
+      const isMastered = masteredSet.has(id);
+
+      document.getElementById('drawerTitle').textContent = n.title;
+      document.getElementById('drawerBadges').innerHTML = `
+        <span class="badge" style="background:#EEF2FF;color:#3730A3;">${n.ch}</span>
+        <button class="btn-outline ${isMastered ? 'mastered-on' : ''}" style="padding:3px 10px;font-size:12px;" onclick="toggleMastered('${id}')">
+          ${isMastered ? '✓ 已掌握' : '○ 标记为已掌握'}
+        </button>
+      `;
+
+      const upChips = n.up.length
+        ? n.up.map(uid => `<button class="rel-chip" onclick="openDrawer('${uid}')">← ${NODE_MAP[uid].title}</button>`).join('')
+        : '<span style="font-size:12px;color:var(--text-muted);">顶层起点</span>';
+
+      const downChips = n.down.length
+        ? n.down.map(did => `<button class="rel-chip" onclick="openDrawer('${did}')">${NODE_MAP[did].title} →</button>`).join('')
+        : '<span style="font-size:12px;color:var(--text-muted);">终局价值/边界</span>';
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="drawer-section">
+          <h4>📌 核心直觉与定义</h4>
+          <p style="font-size:13.5px;color:var(--text-main);">${n.def}</p>
+        </div>
+
+        <div class="drawer-section">
+          <h4>∑ 关键数学公式与形式化</h4>
+          <div class="formula-card">${n.formula.replace(/\n/g, '<br/>')}</div>
+        </div>
+
+        <div class="drawer-section">
+          <h4>💡 经典例题与分步推导</h4>
+          <div class="example-card">${n.example}</div>
+        </div>
+
+        <div class="drawer-section">
+          <h4>🔗 逻辑关系导航</h4>
+          <div style="margin-bottom:8px;">
+            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">上游前置依赖：</div>
+            <div class="rel-chips">${upChips}</div>
+          </div>
+          <div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">下游推导与应用：</div>
+            <div class="rel-chips">${downChips}</div>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h4>⚠️ 适用条件与踩坑边界</h4>
+          <div class="risk-card">${n.risk}</div>
+        </div>
+
+        ${n.lab ? `
+          <button class="btn-primary" style="width:100%;margin-top:4px;" onclick="jumpToLab('${n.lab}')">
+            🚀 前往对应互动数学实验
+          </button>
+        ` : ''}
+      `;
+
+      document.getElementById('drawerOverlay').classList.add('open');
+      document.getElementById('conceptDrawer').classList.add('open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerOverlay').classList.remove('open');
+      document.getElementById('conceptDrawer').classList.remove('open');
+    }
+
+    function jumpToLab(labId) {
+      closeDrawer();
+      switchMainView('view-labs');
+      switchLab(labId);
+    }
+
+    /* ==========================================================================
+       五、视图切换与主导航
+       ========================================================================== */
+    function switchMainView(viewId) {
+      document.querySelectorAll('.nav-tab[data-view]').forEach(t => {
+        t.classList.toggle('active', t.dataset.view === viewId);
+      });
+      document.querySelectorAll('.view-section').forEach(s => {
+        s.classList.toggle('active', s.id === viewId);
+      });
+      if (viewId === 'view-map') setTimeout(drawSvgEdges, 50);
+      if (viewId === 'view-labs') setTimeout(() => { l4DrawAsym(); l4UpdateRec(); }, 50);
+    }
+
+    document.querySelectorAll('.nav-tab[data-view]').forEach(tab => {
+      tab.addEventListener('click', () => switchMainView(tab.dataset.view));
+    });
+
+    function switchLab(labId) {
+      document.querySelectorAll('.lab-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.lab === labId));
+      document.querySelectorAll('.lab-panel').forEach(p => p.classList.toggle('active', p.id === labId));
+      if (labId === 'lab4') { l4DrawAsym(); l4UpdateRec(); }
+      if (labId === 'lab5') l5UpdateBounds();
+    }
+
+    document.querySelectorAll('.lab-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchLab(btn.dataset.lab));
+    });
+
+    /* ==========================================================================
+       六、实验一：状态机、保持不变量与终止性沙盒 (Ch 6 & Ch 9)
+       ========================================================================== */
+    function gcdNum(a, b) {
+      a = Math.abs(Math.floor(a)); b = Math.abs(Math.floor(b));
+      while (b !== 0) { const t = a % b; a = b; b = t; }
+      return a;
+    }
+
+    let l1State = { a: 252, b: 105, targetGcd: 21, history: [], timer: null };
+
+    function l1LoadPreset(a, b) {
+      document.getElementById('l1InputA').value = a;
+      document.getElementById('l1InputB').value = b;
+      l1Reset();
+    }
+
+    function l1Reset() {
+      if (l1State.timer) { clearInterval(l1State.timer); l1State.timer = null; document.getElementById('l1AutoBtn').textContent = '自动播放'; }
+      const a = Math.max(1, parseInt(document.getElementById('l1InputA').value) || 252);
+      const b = Math.max(1, parseInt(document.getElementById('l1InputB').value) || 105);
+      l1State = { a, b, targetGcd: gcdNum(a, b), history: [{ step: 0, x: a, y: b, g: gcdNum(a, b), ok: true }], timer: null };
+      l1Render();
+    }
+
+    function l1Step() {
+      const cur = l1State.history[l1State.history.length - 1];
+      if (cur.y === 0) return;
+      const sabotage = document.getElementById('l1Sabotage').checked;
+      const nextX = cur.y;
+      // 故意破坏模式：把 x mod y 错误写成 (x mod y) + 1（除非余数为 y-1 避免死循环）
+      const nextY = sabotage ? Math.max(0, (cur.x % cur.y) === 0 ? 1 : (cur.x % cur.y) - 1) : (cur.x % cur.y);
+      const g = gcdNum(nextX, nextY);
+      const ok = (g === l1State.targetGcd);
+      l1State.history.push({ step: cur.step + 1, x: nextX, y: nextY, g, ok });
+      l1Render();
+      if (nextY === 0 && l1State.timer) {
+        clearInterval(l1State.timer); l1State.timer = null;
+        document.getElementById('l1AutoBtn').textContent = '自动播放';
+      }
+    }
+
+    function l1ToggleAuto() {
+      if (l1State.timer) {
+        clearInterval(l1State.timer); l1State.timer = null;
+        document.getElementById('l1AutoBtn').textContent = '自动播放';
+      } else {
+        document.getElementById('l1AutoBtn').textContent = '暂停';
+        l1State.timer = setInterval(l1Step, 650);
+      }
+    }
+
+    function l1Render() {
+      const tbody = document.getElementById('l1HistoryBody');
+      const cur = l1State.history[l1State.history.length - 1];
+      const allOk = l1State.history.every(h => h.ok);
+
+      const pill = document.getElementById('l1InvariantPill');
+      if (allOk) {
+        pill.className = 'status-pill pill-pass';
+        pill.textContent = `● 不变量 gcd(x,y) = ${l1State.targetGcd} 保持成立`;
+      } else {
+        pill.className = 'status-pill pill-fail';
+        pill.textContent = `✕ 不变量已被破坏！当前 gcd = ${cur.g} ≠ ${l1State.targetGcd}`;
+      }
+
+      tbody.innerHTML = l1State.history.map(h => `
+        <tr style="${!h.ok ? 'background:#FEF2F2;color:#991B1B;' : ''}">
+          <td>#${h.step}</td>
+          <td>(${h.x}, ${h.y})</td>
+          <td>${h.g}</td>
+          <td>${h.ok ? '<span style="color:#16A34A;font-weight:700;">PASS</span>' : '<span style="color:#DC2626;font-weight:700;">FAIL</span>'}</td>
+        </tr>
+      `).join('');
+
+      const concl = document.getElementById('l1Conclusion');
+      if (cur.y === 0) {
+        concl.innerHTML = allOk
+          ? `<strong style="color:#16A34A;">✓ 已停机！</strong> y=0 时输出 x = <strong>${cur.x}</strong>，因不变量始终成立，严格证明 gcd(${l1State.a}, ${l1State.b}) = ${cur.x}。`
+          : `<strong style="color:#DC2626;">✕ 已停机但结果错误！</strong> 输出 x = ${cur.x} ≠ 真实 gcd(${l1State.a}, ${l1State.b}) = ${l1State.targetGcd}。`;
+      } else {
+        concl.textContent = `当前状态 (${cur.x}, ${cur.y})，点击「单步执行」继续演化。`;
+      }
+
+      // 绘制衍生变量 y 的递减柱状图
+      const maxY = Math.max(...l1State.history.map(h => h.y), 1);
+      document.getElementById('l1BarChart').innerHTML = l1State.history.map(h => {
+        const pct = Math.max(4, Math.round((h.y / maxY) * 100));
+        return `
+          <div class="bar-col">
+            <div class="bar-val">${h.y}</div>
+            <div class="bar-fill" style="height:${h.y === 0 ? 3 : pct}%;background:${h.y === 0 ? '#16A34A' : 'linear-gradient(180deg,#3B82F6,#1D4ED8)'};"></div>
+            <div class="bar-lbl">步${h.step}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       七、实验二：模算术与 RSA 公钥加解密全流程演练 (Ch 9)
+       ========================================================================== */
+    function modPowBig(base, exp, mod) {
+      let res = 1n, b = BigInt(base) % BigInt(mod), e = BigInt(exp), m = BigInt(mod);
+      while (e > 0n) {
+        if (e & 1n) res = (res * b) % m;
+        b = (b * b) % m;
+        e >>= 1n;
+      }
+      return res;
+    }
+
+    function extendedGcd(a, b) {
+      let old_r = a, r = b, old_s = 1, s = 0, old_t = 0, t = 1;
+      const steps = [];
+      let idx = 1;
+      while (r !== 0) {
+        const q = Math.floor(old_r / r);
+        const rem = old_r - q * r;
+        steps.push({ idx: idx++, x: old_r, y: r, q, rem });
+        [old_r, r] = [r, rem];
+        [old_s, s] = [s, old_s - q * s];
+        [old_t, t] = [t, old_t - q * t];
+      }
+      return { g: old_r, s: old_s, t: old_t, steps };
+    }
+
+    function l2UpdatePrimes() {
+      const [p, q] = document.getElementById('l2Primes').value.split(',').map(Number);
+      const phi = (p - 1) * (q - 1);
+      const candidates = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37].filter(e => e < phi && gcdNum(e, phi) === 1);
+      const sel = document.getElementById('l2SelectE');
+      sel.innerHTML = candidates.map(e => `<option value="${e}">e = ${e}</option>`).join('');
+      if (candidates.includes(7)) sel.value = '7';
+      l2ComputeRSA();
+    }
+
+    function l2ComputeRSA() {
+      const [p, q] = document.getElementById('l2Primes').value.split(',').map(Number);
+      const n = p * q;
+      const phi = (p - 1) * (q - 1);
+      const e = parseInt(document.getElementById('l2SelectE').value);
+      let m = parseInt(document.getElementById('l2PlainM').value) || 42;
+      if (m < 2) m = 2;
+      if (m >= n) { m = n - 2; document.getElementById('l2PlainM').value = m; }
+
+      const eg = extendedGcd(e, phi);
+      const d = ((eg.s % phi) + phi) % phi;
+
+      document.getElementById('l2KeySummary').innerHTML = `
+        模数 n = p × q = ${p} × ${q} = <strong>${n}</strong><br/>
+        欧拉函数 φ(n) = (${p}-1)(${q}-1) = <strong>${phi}</strong><br/>
+        公钥 (e, n) = <strong>(${e}, ${n})</strong> &nbsp;|&nbsp; 私钥 d = <strong>${d}</strong><br/>
+        逆元验证：e·d = ${e}×${d} = ${e*d} ≡ <strong style="color:#4ADE80;">${(e*d) % phi}</strong> (mod ${phi})
+      `;
+
+      document.getElementById('l2PulvBody').innerHTML = eg.steps.map(st => `
+        <tr><td>#${st.idx}</td><td>${st.x}</td><td>${st.y}</td><td>${st.q}</td><td>${st.rem}</td></tr>
+      `).join('');
+
+      const c = modPowBig(m, e, n);
+      const mDec = modPowBig(c, d, n);
+      const k = Math.floor((e * d - 1) / phi);
+
+      document.getElementById('l2CryptoBox').innerHTML = `
+        <div style="margin-bottom:8px;"><strong>明文输入：</strong> <span class="mono" style="font-size:15px;color:#1E1B4B;">m = ${m}</span></div>
+        <div style="margin-bottom:8px;"><strong>公钥加密：</strong> <span class="mono">c = m<sup>e</sup> mod n = ${m}<sup>${e}</sup> mod ${n} = <strong style="color:#EA580C;font-size:15px;">${c}</strong></span></div>
+        <div><strong>私钥解密：</strong> <span class="mono">m' = c<sup>d</sup> mod n = ${c}<sup>${d}</sup> mod ${n} = <strong style="color:#16A34A;font-size:15px;">${mDec}</strong></span> ${Number(mDec) === m ? '✅ 完美还原！' : ''}</div>
+      `;
+
+      document.getElementById('l2EulerProof').innerHTML = `
+        <strong>欧拉定理还原证明：</strong><br/>
+        因为 e·d = 1 + ${k}·φ(n)，故：<br/>
+        (m<sup>e</sup>)<sup>d</sup> = m<sup>1 + ${k}·φ(n)</sup> = m · (m<sup>φ(n)</sup>)<sup>${k}</sup> ≡ m · 1<sup>${k}</sup> = <strong>${m}</strong> (mod ${n})
+      `;
+    }
+
+    /* ==========================================================================
+       八、实验三：Gale-Shapley 稳定匹配动态演练 (Ch 12)
+       ========================================================================== */
+    let gs = {
+      swapped: false,
+      round: 0,
+      done: false,
+      pNames: ['A1', 'A2', 'A3', 'A4'],
+      rNames: ['B1', 'B2', 'B3', 'B4'],
+      pPrefs: [[0,1,2,3], [1,0,3,2], [0,2,1,3], [2,3,0,1]],
+      rPrefs: [[1,0,2,3], [0,2,1,3], [2,1,3,0], [3,0,2,1]],
+      pNextIdx: [0,0,0,0],
+      rMatch: [-1,-1,-1,-1], // receiver -> proposer index
+      lastEvents: [],
+      logs: []
+    };
+
+    function shuffleArr(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function l3Randomize() {
+      gs.pPrefs = [0,1,2,3].map(() => shuffleArr([0,1,2,3]));
+      gs.rPrefs = [0,1,2,3].map(() => shuffleArr([0,1,2,3]));
+      l3Reset();
+    }
+
+    function l3SwapRoles() {
+      gs.swapped = !gs.swapped;
+      [gs.pNames, gs.rNames] = [gs.rNames, gs.pNames];
+      [gs.pPrefs, gs.rPrefs] = [gs.rPrefs, gs.pPrefs];
+      l3Reset();
+    }
+
+    function l3Reset() {
+      gs.round = 0;
+      gs.done = false;
+      gs.pNextIdx = [0,0,0,0];
+      gs.rMatch = [-1,-1,-1,-1];
+      gs.lastEvents = [];
+      gs.logs = [`初始化完成：当前提议方为 ${gs.pNames.join(',')}（提议方最优）。`];
+      l3Render();
+    }
+
+    function l3NextRound() {
+      if (gs.done) return;
+      gs.round++;
+      gs.lastEvents = [];
+      const engagedP = new Set(gs.rMatch.filter(x => x !== -1));
+      const freeProposers = [0,1,2,3].filter(p => !engagedP.has(p));
+
+      if (freeProposers.length === 0) { gs.done = true; l3Render(); return; }
+
+      const proposalsByR = [[], [], [], []];
+      freeProposers.forEach(p => {
+        const r = gs.pPrefs[p][gs.pNextIdx[p]];
+        proposalsByR[r].push(p);
+        gs.lastEvents.push({ type: 'propose', p, r });
+      });
+
+      const roundLog = [];
+      for (let r = 0; r < 4; r++) {
+        const candidates = [...proposalsByR[r]];
+        if (gs.rMatch[r] !== -1) candidates.push(gs.rMatch[r]);
+        if (candidates.length === 0) continue;
+
+        // 选出接收方最喜欢的
+        let bestP = candidates[0];
+        candidates.forEach(p => {
+          if (gs.rPrefs[r].indexOf(p) < gs.rPrefs[r].indexOf(bestP)) bestP = p;
+        });
+
+        candidates.forEach(p => {
+          if (p !== bestP) {
+            gs.pNextIdx[p]++; // 被拒绝，划掉当前心仪对象
+            gs.lastEvents.push({ type: 'reject', p, r });
+            roundLog.push(`${gs.rNames[r]} 拒绝 ${gs.pNames[p]}`);
+          }
+        });
+        gs.rMatch[r] = bestP;
+      }
+
+      gs.logs.unshift(`第 ${gs.round} 轮：` + (roundLog.length ? roundLog.join('；') : '所有求婚均被暂定接受！'));
+      if (gs.rMatch.every(x => x !== -1)) gs.done = true;
+      l3Render();
+    }
+
+    function l3AutoRun() {
+      let guard = 0;
+      while (!gs.done && guard++ < 20) l3NextRound();
+    }
+
+    function l3CheckBlockingPairs() {
+      let count = 0;
+      const pMatch = [-1,-1,-1,-1];
+      gs.rMatch.forEach((p, r) => { if (p !== -1) pMatch[p] = r; });
+      for (let p = 0; p < 4; p++) {
+        for (let r = 0; r < 4; r++) {
+          if (pMatch[p] === r) continue;
+          const pLikesRMore = gs.pPrefs[p].indexOf(r) < gs.pPrefs[p].indexOf(pMatch[p]);
+          const rLikesPMore = gs.rPrefs[r].indexOf(p) < gs.rPrefs[r].indexOf(gs.rMatch[r]);
+          if (pLikesRMore && rLikesPMore) count++;
+        }
+      }
+      return count;
+    }
+
+    function l3Render() {
+      document.getElementById('l3RoundText').textContent = `第 ${gs.round} 轮`;
+      const pMatch = [-1,-1,-1,-1];
+      gs.rMatch.forEach((p, r) => { if (p !== -1) pMatch[p] = r; });
+
+      // 左侧提议方
+      document.getElementById('l3ProposersCol').innerHTML = gs.pNames.map((name, p) => {
+        const items = gs.pPrefs[p].map((rIdx, rank) => {
+          const cls = rank < gs.pNextIdx[p] ? 'rejected' : (pMatch[p] === rIdx ? 'matched' : '');
+          return `<span class="gs-pref-item ${cls}">${gs.rNames[rIdx]}</span>`;
+        }).join('');
+        return `<div class="gs-person"><strong>${name}（提议方）</strong>${items}</div>`;
+      }).join('');
+
+      // 右侧接收方
+      document.getElementById('l3ReceiversCol').innerHTML = gs.rNames.map((name, r) => {
+        const items = gs.rPrefs[r].map(pIdx => {
+          const cls = gs.rMatch[r] === pIdx ? 'matched' : '';
+          return `<span class="gs-pref-item ${cls}">${gs.pNames[pIdx]}</span>`;
+        }).join('');
+        return `<div class="gs-person"><strong>${name}（接收方）</strong>${items}</div>`;
+      }).join('');
+
+      // 中间 SVG 二分图
+      const ys = [42, 106, 170, 234];
+      let svgHtml = '';
+      // 本轮求婚虚线与被拒红叉
+      gs.lastEvents.forEach(ev => {
+        if (ev.type === 'propose') {
+          svgHtml += `<line x1="65" y1="${ys[ev.p]}" x2="295" y2="${ys[ev.r]}" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+        } else if (ev.type === 'reject') {
+          const mx = 180, my = (ys[ev.p] + ys[ev.r]) / 2;
+          svgHtml += `<text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#DC2626" font-weight="bold" font-size="13">✕</text>`;
+        }
+      });
+      // 当前暂定牵手粗绿线
+      gs.rMatch.forEach((p, r) => {
+        if (p !== -1) {
+          svgHtml += `<line x1="65" y1="${ys[p]}" x2="295" y2="${ys[r]}" stroke="#16A34A" stroke-width="3.2"/>`;
+        }
+      });
+      // 节点圆圈
+      for (let i = 0; i < 4; i++) {
+        svgHtml += `
+          <circle cx="50" cy="${ys[i]}" r="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+          <text x="50" y="${ys[i]+5}" text-anchor="middle" font-size="12" font-weight="bold" fill="#1E3A8A">${gs.pNames[i]}</text>
+          <circle cx="310" cy="${ys[i]}" r="18" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+          <text x="310" y="${ys[i]+5}" text-anchor="middle" font-size="12" font-weight="bold" fill="#064E3B">${gs.rNames[i]}</text>
+        `;
+      }
+      document.getElementById('l3Svg').innerHTML = svgHtml;
+
+      // 状态徽章与双不变量监控
+      const pill = document.getElementById('l3StatusPill');
+      if (gs.done) {
+        const bp = l3CheckBlockingPairs();
+        pill.className = 'status-pill pill-pass';
+        pill.textContent = `✓ 匹配完成！遍历 16 对组合：${bp} 个阻挡对（绝对稳定）`;
+      } else {
+        pill.className = 'status-pill pill-pass';
+        pill.textContent = gs.round === 0 ? '就绪：点击「下一轮求婚」开始' : `进行中：第 ${gs.round} 轮`;
+      }
+
+      document.getElementById('l3InvMonitor').innerHTML = `
+        <strong>双不变量实时监控：</strong><br/>
+        ① 提议方候选列表单调缩短（衍生变量 ≤ 16，必停机） ✅<br/>
+        ② 接收方当前伴侣排名只升不降（单调改善） ✅
+      `;
+      document.getElementById('l3LogBox').innerHTML = `<strong>执行日志：</strong><br/>` + gs.logs.slice(0, 3).join('<br/>');
+    }
+
+    /* ==========================================================================
+       九、实验四：渐近增长阶、常数陷阱与分治递推 (Ch 14 & Ch 21)
+       ========================================================================== */
+    function l4DrawAsym() {
+      const canvas = document.getElementById('l4Canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const nMax = parseInt(document.getElementById('l4NSlider').value);
+      const c1 = parseInt(document.getElementById('l4C1Slider').value);
+      const c2 = parseInt(document.getElementById('l4C2Slider').value) / 10;
+
+      document.getElementById('l4NVal').textContent = nMax;
+      document.getElementById('l4C1Val').textContent = c1;
+      document.getElementById('l4C2Val').textContent = c2.toFixed(1);
+
+      ctx.clearRect(0, 0, W, H);
+      const padL = 44, padB = 28, padT = 18, padR = 16;
+      const pw = W - padL - padR, ph = H - padT - padB;
+
+      // 坐标轴
+      ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+
+      const yMax = Math.max(c1 * nMax, c2 * nMax * nMax, 100);
+      const toX = n => padL + (n / nMax) * pw;
+      const toY = v => (H - padB) - Math.min(1, v / yMax) * ph;
+
+      const drawCurve = (fn, color, label) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.beginPath();
+        for (let n = 1; n <= nMax; n++) {
+          const x = toX(n), y = toY(fn(n));
+          if (n === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = color; ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(label, toX(nMax) - 66, Math.max(padT + 12, toY(fn(nMax)) - 6));
+      };
+
+      drawCurve(n => c1 * n, '#2563EB', `${c1}·n`);
+      drawCurve(n => c2 * n * n, '#DC2626', `${c2.toFixed(1)}·n²`);
+      drawCurve(n => 4 * n * Math.log2(n + 1), '#059669', `4·n log n`);
+
+      // 标出交叉拐点 n* = c1 / c2
+      const nStar = c1 / c2;
+      if (nStar <= nMax) {
+        const cx = toX(nStar), cy = toY(c1 * nStar);
+        ctx.strokeStyle = '#D97706'; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, H - padB); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#D97706';
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText(`拐点 n*=${nStar.toFixed(0)}`, cx + 6, cy - 4);
+      }
+
+      document.getElementById('l4CrossoverNote').innerHTML = `
+        <strong>大常数陷阱拐点：</strong> <span class="mono">n* = C₁ / C₂ = ${nStar.toFixed(1)}</span>。<br/>
+        当规模 <span class="mono">n &lt; ${nStar.toFixed(0)}</span> 时，理论更慢的 <span class="mono">Θ(n²)</span> 算法反而跑得比 <span class="mono">Θ(n)</span> 更快！
+      `;
+    }
+
+    function l4UpdateRec() {
+      const a = parseInt(document.getElementById('l4ASlider').value);
+      const b = parseInt(document.getElementById('l4BSlider').value);
+      const c = parseInt(document.getElementById('l4CSlider').value) / 10;
+
+      document.getElementById('l4AVal').textContent = a;
+      document.getElementById('l4BVal').textContent = b;
+      document.getElementById('l4CVal').textContent = c.toFixed(1);
+
+      const p = Math.log(a) / Math.log(b);
+      let theta = '', regime = '';
+      if (Math.abs(p - c) < 0.08) {
+        theta = `Θ( n<sup>${c.toFixed(1)}</sup> · log n )`;
+        regime = '各层工作量均衡（如归并排序）';
+      } else if (p > c) {
+        theta = `Θ( n<sup>${p.toFixed(2)}</sup> )`;
+        regime = '叶节点主导（子问题数量爆炸）';
+      } else {
+        theta = `Θ( n<sup>${c.toFixed(1)}</sup> )`;
+        regime = '根节点主导（顶层合并代价最大）';
+      }
+
+      document.getElementById('l4RecFormula').innerHTML = `
+        T(n) = ${a}·T(n/${b}) + n<sup>${c.toFixed(1)}</sup><br/>
+        临界指数 p = log<sub>${b}</sub>(${a}) = <strong>${p.toFixed(2)}</strong> &nbsp;vs&nbsp; c = <strong>${c.toFixed(1)}</strong><br/>
+        渐近解： <strong style="color:#FBBF24;font-size:15px;">${theta}</strong> （${regime}）
+      `;
+
+      // 绘制递归树第 0..5 层工作量比例 (a / b^c)^k
+      const ratio = a / Math.pow(b, c);
+      const works = [0,1,2,3,4,5].map(k => Math.pow(ratio, k));
+      const maxW = Math.max(...works, 1);
+      document.getElementById('l4RecBars').innerHTML = works.map((w, k) => {
+        const pct = Math.max(6, Math.min(100, Math.round((w / maxW) * 100)));
+        return `
+          <div class="bar-col">
+            <div class="bar-val">${w >= 100 ? w.toFixed(0) : w.toFixed(2)}</div>
+            <div class="bar-fill" style="height:${pct}%;background:linear-gradient(180deg,#F59E0B,#D97706);"></div>
+            <div class="bar-lbl">层 ${k}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       十、实验五：蒙提霍尔模拟器 & 集中不等式阶梯 (Ch 17–19)
+       ========================================================================== */
+    function l5SwitchSub(sub) {
+      document.getElementById('l5SubA').style.display = sub === 'A' ? 'block' : 'none';
+      document.getElementById('l5SubB').style.display = sub === 'B' ? 'block' : 'none';
+      document.getElementById('l5SubBtnA').classList.toggle('active', sub === 'A');
+      document.getElementById('l5SubBtnB').classList.toggle('active', sub === 'B');
+      if (sub === 'B') l5UpdateBounds();
+    }
+
+    // 5A: 蒙提霍尔
+    let mh = { car: 0, picked: -1, opened: -1, phase: 1, swWin: 0, swTot: 0, stWin: 0, stTot: 0 };
+
+    function mhReset() {
+      mh.car = Math.floor(Math.random() * 3);
+      mh.picked = -1; mh.opened = -1; mh.phase = 1;
+      document.getElementById('mhPrompt').textContent = '步骤 1：请点击下方任意一扇门作为你的初始选择。';
+      mhRenderDoors();
+    }
+
+    function mhClickDoor(idx) {
+      if (mh.phase === 1) {
+        mh.picked = idx;
+        const goatDoors = [0,1,2].filter(d => d !== mh.car && d !== mh.picked);
+        mh.opened = goatDoors[Math.floor(Math.random() * goatDoors.length)];
+        mh.phase = 2;
+        document.getElementById('mhPrompt').textContent = `步骤 2：主持人打开了 ${mh.opened+1} 号门（背后是山羊 🐐）！点击原门保持，或点击另一扇门「换门」。`;
+        mhRenderDoors();
+      } else if (mh.phase === 2 && idx !== mh.opened) {
+        const switched = (idx !== mh.picked);
+        const won = (idx === mh.car);
+        if (switched) { mh.swTot++; if (won) mh.swWin++; }
+        else { mh.stTot++; if (won) mh.stWin++; }
+        mh.phase = 3;
+        document.getElementById('mhPrompt').textContent = (won ? '🎉 恭喜赢得汽车！' : '🐐 遗憾选中山羊。') + `（你选择了${switched ? '换门' : '不换门'}）`;
+        mhRenderDoors();
+        mhRenderStats();
+      }
+    }
+
+    function mhRenderDoors() {
+      const cards = document.querySelectorAll('#mhDoors .door-card');
+      cards.forEach((c, i) => {
+        c.className = 'door-card';
+        if (i === mh.picked) c.classList.add('selected');
+        if (mh.phase === 3 || i === mh.opened) {
+          c.classList.add('opened');
+          c.innerHTML = `<span class="door-emoji">${i === mh.car ? '🚗' : '🐐'}</span><strong>${i+1} 号门</strong>`;
+        } else {
+          c.innerHTML = `<span class="door-emoji">🚪</span><strong>${i+1} 号门</strong>`;
+        }
+      });
+    }
+
+    function mhSimulate(N) {
+      for (let i = 0; i < N; i++) {
+        const car = Math.floor(Math.random() * 3);
+        const pick = Math.floor(Math.random() * 3);
+        // 换门策略：当且仅当初始没选中汽车时获胜
+        mh.swTot++; if (pick !== car) mh.swWin++;
+        // 不换门策略：当且仅当初始选中汽车时获胜
+        mh.stTot++; if (pick === car) mh.stWin++;
+      }
+      mhRenderStats();
+    }
+
+    function mhClearStats() {
+      mh.swWin = mh.swTot = mh.stWin = mh.stTot = 0;
+      mhRenderStats();
+    }
+
+    function mhRenderStats() {
+      const swRate = mh.swTot ? ((mh.swWin / mh.swTot) * 100).toFixed(1) : '0.0';
+      const stRate = mh.stTot ? ((mh.stWin / mh.stTot) * 100).toFixed(1) : '0.0';
+      document.getElementById('mhStatsBox').innerHTML = `
+        <strong>实时胜率统计：</strong><br/>
+        🔄 换门策略：<strong style="color:#16A34A;">${swRate}%</strong> （${mh.swWin}/${mh.swTot}，理论 66.7%）<br/>
+        ✋ 不换门策略：<strong style="color:#DC2626;">${stRate}%</strong> （${mh.stWin}/${mh.stTot}，理论 33.3%）
+      `;
+    }
+
+    // 5B: 集中不等式阶梯（对数稳定计算二项分布尾概率，防 n=500 溢出）
+    function logFact(n) {
+      let s = 0;
+      for (let i = 2; i <= n; i++) s += Math.log(i);
+      return s;
+    }
+
+    function exactBinomialTail(n, p, kMin) {
+      if (kMin <= 0) return 1;
+      if (kMin > n) return 0;
+      const lfN = logFact(n);
+      let sum = 0;
+      for (let k = kMin; k <= n; k++) {
+        const logP = lfN - logFact(k) - logFact(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p);
+        sum += Math.exp(logP);
+      }
+      return Math.min(1, sum);
+    }
+
+    function l5UpdateBounds() {
+      const n = parseInt(document.getElementById('l5NSlider').value);
+      const p = parseInt(document.getElementById('l5PSlider').value) / 100;
+      const d = parseInt(document.getElementById('l5DSlider').value) / 100;
+
+      document.getElementById('l5NVal').textContent = n;
+      document.getElementById('l5PVal').textContent = p.toFixed(2);
+      document.getElementById('l5DVal').textContent = d.toFixed(2);
+
+      const mu = n * p;
+      const variance = n * p * (1 - p);
+      const kMin = Math.ceil((1 + d) * mu);
+
+      const exact = exactBinomialTail(n, p, kMin);
+      const markov = Math.min(1, 1 / (1 + d));
+      const chebyshev = Math.min(1, variance / Math.pow(d * mu, 2));
+      // 经典乘性 Chernoff 上界: exp(-d^2 * mu / (2 + d))
+      const chernoff = Math.min(1, Math.exp(-(d * d * mu) / (2 + d)));
+
+      const items = [
+        { name: '精确尾概率', val: exact, color: '#0F172A', req: '精确二项分布' },
+        { name: '切尔诺夫界', val: chernoff, color: '#16A34A', req: '相互独立（指数紧界）' },
+        { name: '切比雪夫界', val: chebyshev, color: '#D97706', req: '方差 + 两两独立' },
+        { name: '马尔可夫界', val: markov, color: '#DC2626', req: '仅需非负' }
+      ];
+
+      document.getElementById('l5BoundsChart').innerHTML = items.map(it => {
+        const pct = Math.max(4, Math.round(it.val * 100));
+        const txt = it.val < 0.0001 ? it.val.toExponential(1) : (it.val * 100).toFixed(2) + '%';
+        return `
+          <div class="bar-col">
+            <div class="bar-val">${txt}</div>
+            <div class="bar-fill" style="height:${pct}%;background:${it.color};"></div>
+            <div class="bar-lbl">${it.name}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('l5BoundsTable').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>方法</th><th>上界值</th><th>所需前提假设</th></tr></thead>
+          <tbody>
+            ${items.map(it => `
+              <tr>
+                <td><strong>${it.name}</strong></td>
+                <td>${it.val < 0.0001 ? it.val.toExponential(2) : (it.val * 100).toFixed(3) + '%'}</td>
+                <td style="font-family:var(--font-sans);">${it.req}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    /* ==========================================================================
+       十一、视图 3：六大逻辑链条与交互式工程场景诊断器 (Playbook)
+       ========================================================================== */
+    const DIAG_SCENARIOS = [
+      {
+        id: 'd1', title: '如何证明并发协议/循环不死锁不越界？',
+        modules: '第二层（WOP/归纳） → 模块 A（状态机、保持不变量、衍生变量）',
+        steps: [
+          '1. 将程序/协议抽象为状态机 (Q, Q₀, δ)，明确列出所有关键状态变量。',
+          '2. 构造「保持不变量 P(q)」：验证初态成立且单步转移保持 ⇒ 锁死安全性（Safety）。',
+          '3. 构造「严格递减的 ℕ 衍生变量 f(q)」：依良序原则证明必在有限步停机（Liveness）。',
+          '4. 针对递归数据结构（树/AST），沿构造规则使用结构归纳法验证。'
+        ],
+        formula: 'Safety: P(q₀) ∧ (P(q)⇒P(r))  |  Liveness: f: Q→ℕ 严格递减',
+        risk: '停机问题不可判定性决定了不存在万能全自动验证器；不变量太弱推不出结论，衍生变量值域误用实数 ℝ 会失效。'
+      },
+      {
+        id: 'd2', title: '如何设计安全可靠的公钥加密通信？',
+        modules: '第二层（WOP） → 模块 B（欧几里得/Pulverizer、模算术、欧拉定理）',
+        steps: [
+          '1. 随机选取两个大素数 p, q，计算模数 n = pq 与 φ(n) = (p-1)(q-1)。',
+          '2. 选取与 φ(n) 互素的公钥指数 e（通常取 65537）。',
+          '3. 用 Pulverizer（扩展欧几里得）高效求出模逆私钥 d，使 e·d ≡ 1 (mod φ(n))。',
+          '4. 加密 c = m^e mod n，解密 m = c^d mod n，由欧拉定理保证还原无误。'
+        ],
+        formula: 'e·d ≡ 1 (mod φ(n))  ⇒  (m^e)^d ≡ m (mod n)',
+        risk: '生产环境严禁使用无填充的“裸 RSA”；大整数分解困难性在未来大规模量子计算（Shor 算法）下将失效。'
+      },
+      {
+        id: 'd3', title: '多核并行任务最少需要多少时间？如何防违约匹配？',
+        modules: '模块 B（有向图/偏序/Dilworth 定理、二分图/Gale-Shapley）',
+        steps: [
+          '1. 将任务依赖建模为 DAG（偏序），先检测是否有环（死锁）。',
+          '2. 计算 DAG 最长链长 t ⇒ 此即无限核心下的并行时间理论下界。',
+          '3. 由 Dilworth 推论估算并发度需求（最大反链 ≥ n/t）。',
+          '4. 若涉及双边资源撮合，运行 Gale-Shapley 协议保证零阻挡稳定解。'
+        ],
+        formula: '最小并行耗时 = 最长链长 t  |  稳定匹配 = 0 Blocking Pairs',
+        risk: 'Gale-Shapley 具有提议方最优、接收方最劣的非对称偏置；动态任务权重下需结合运行时调度器。'
+      },
+      {
+        id: 'd4', title: '如何在写代码前先验量化复杂分治算法耗时？',
+        modules: '模块 C（双射计数、求和渐近 O/Ω/Θ、Akra-Bazzi 定理）',
+        steps: [
+          '1. 用双射与组合计数刻画输入规模与搜索空间大小。',
+          '2. 列出分治递推方程 T(n) = ∑ aᵢT(bᵢn) + g(n)。',
+          '3. 解临界指数 ∑ aᵢbᵢ^p = 1，套用 Akra-Bazzi 积分公式得出 Θ 增长阶。',
+          '4. 结合实际数据规模 n 检查常数因子拐点，避免中小规模误选高常数算法。'
+        ],
+        formula: 'T(n) = Θ( n^p · (1 + ∫₁ⁿ g(u)/u^(p+1) du) )',
+        risk: '渐近记号 Θ 隐藏常数因子与内存缓存局部性，在 n 较小时可能误导工程选型。'
+      },
+      {
+        id: 'd5', title: '如何估算民调样本量或分布式服务器过载尾风险？',
+        modules: '模块 D（四步树图、期望线性性、马尔可夫/切比雪夫/切尔诺夫阶梯）',
+        steps: [
+          '1. 用四步树图法理清条件概率，避免直觉谬误。',
+          '2. 引入 0-1 指示变量，利用期望线性性（无须独立）算出期望均值 μ。',
+          '3. 严格审查随机变量间的独立性层级：仅两两独立用切比雪夫界；相互独立用切尔诺夫界。',
+          '4. 反推所需最小样本量 n 或冗余服务器容量，将极端过载概率压至目标阈值以下。'
+        ],
+        formula: 'Chebyshev: Var(X)/c²  →  Chernoff: exp(-δ²μ / (2+δ))',
+        risk: '若系统存在隐性相关性（如热点 Key 或机房共因故障），强行套用切尔诺夫界会严重低估雪崩风险！'
+      }
+    ];
+
+    function renderPlaybook() {
+      const grid = document.getElementById('playbookChainsGrid');
+      grid.innerHTML = Object.entries(CHAINS).map(([key, ch]) => `
+        <div class="chain-card" style="border-top:3px solid ${ch.color};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:14.5px;color:${ch.color};">${ch.name}</strong>
+            <button class="btn-outline" style="padding:4px 10px;font-size:12px;" onclick="switchMainView('view-map');selectChain('${key}');">在地图中高亮 →</button>
+          </div>
+          <p style="font-size:12.5px;color:var(--text-sub);">${ch.desc}</p>
+          <div class="chain-steps">
+            ${ch.nodes.map((nid, idx) => `
+              <span class="step-pill">${NODE_MAP[nid].title}</span>
+              ${idx < ch.nodes.length - 1 ? '<span class="step-arrow">→</span>' : ''}
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const diagBtns = document.getElementById('diagBtns');
+      diagBtns.innerHTML = DIAG_SCENARIOS.map((sc, i) => `
+        <button class="diag-btn ${i === 0 ? 'active' : ''}" onclick="selectDiag('${sc.id}', this)">${sc.title}</button>
+      `).join('');
+      selectDiag(DIAG_SCENARIOS[0].id);
+    }
+
+    function selectDiag(id, btnEl) {
+      if (btnEl) {
+        document.querySelectorAll('.diag-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+      const sc = DIAG_SCENARIOS.find(s => s.id === id);
+      document.getElementById('diagResult').innerHTML = `
+        <div style="font-size:13px;color:var(--c-l4);font-weight:700;margin-bottom:6px;">推荐理论路径：${sc.modules}</div>
+        <h3 style="font-size:16px;margin-bottom:10px;color:var(--text-main);">${sc.title}</h3>
+        <div style="font-size:13.5px;line-height:1.75;margin-bottom:12px;">
+          ${sc.steps.map(s => `<div>${s}</div>`).join('')}
+        </div>
+        <div class="formula-card" style="margin-bottom:12px;font-size:13px;">${sc.formula}</div>
+        <div class="risk-card"><strong>⚠️ 红色风险警示边界：</strong>${sc.risk}</div>
+      `;
+    }
+
+    /* ==========================================================================
+       十二、应用启动入口 (Bootstrap)
+       ========================================================================== */
+    window.addEventListener('resize', () => {
+      if (document.getElementById('view-map').classList.contains('active')) drawSvgEdges();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateProgress();
+      renderArchitectureMap();
+      renderPlaybook();
+
+      // 初始化 5 个数学实验室
+      l1Reset();
+      l2UpdatePrimes();
+      l3Reset();
+      l4DrawAsym();
+      l4UpdateRec();
+      mhReset();
+      mhRenderStats();
+      l5UpdateBounds();
+    });
+  </script>
+</body>
+</html>

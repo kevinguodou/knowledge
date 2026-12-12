@@ -1,0 +1,2204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redis 核心原理解析与交互实验室</title>
+  <style>
+    /* =========================================
+       1. 设计令牌与全局样式 (Design Tokens)
+       ========================================= */
+    :root {
+      --bg-base: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-hover: #263449;
+      --bg-elevated: #0b1120;
+      --border: #334155;
+      --border-light: #475569;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --redis-red: #ef4444;
+      --redis-red-dark: #dc2626;
+      --redis-glow: rgba(239, 68, 68, 0.35);
+
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6, 182, 212, 0.3);
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.3);
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.3);
+      --purple: #8b5cf6;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(239, 68, 68, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 90%, rgba(6, 182, 212, 0.08), transparent 35%);
+    }
+
+    /* =========================================
+       2. 顶部导航栏 (Navbar)
+       ========================================= */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+    }
+
+    .nav-container {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--redis-red), var(--redis-red-dark));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 16px var(--redis-glow);
+      flex-shrink: 0;
+    }
+
+    .brand-badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      font-weight: 600;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .nav-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-btn.active {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.45);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.15);
+    }
+
+    .nav-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-btn.active .nav-num {
+      background: var(--redis-red);
+      color: #fff;
+    }
+
+    /* =========================================
+       3. 主内容区与通用组件
+       ========================================= */
+    .main-container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    .module {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .module.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .module-header {
+      margin-bottom: 1.25rem;
+    }
+
+    .module-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .module-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-primary);
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .badge-red { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-cyan { background: rgba(6, 182, 212, 0.18); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.35); }
+    .badge-green { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+
+    /* 按钮系统 */
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.6rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      font-family: var(--font-sans);
+      color: #fff;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--redis-red), var(--redis-red-dark));
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+
+    .btn-cyan {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: rgba(6, 182, 212, 0.45);
+      color: #67e8f9;
+    }
+    .btn-cyan:hover:not(:disabled) { background: rgba(6, 182, 212, 0.3); }
+
+    .btn-green {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .btn-green:hover:not(:disabled) { background: rgba(16, 185, 129, 0.3); }
+
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+    .btn-amber:hover:not(:disabled) { background: rgba(245, 158, 11, 0.3); }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+
+    /* 输入框与表单 */
+    .input, .select {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-family: var(--font-mono);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--cyan);
+    }
+
+    /* 底部核心要点总结卡片 */
+    .summary-card {
+      margin-top: 1.25rem;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--redis-red);
+      border-radius: var(--radius-md);
+      padding: 1.1rem 1.25rem;
+    }
+
+    .summary-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fca5a5;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.85rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .summary-item strong {
+      color: var(--text-primary);
+    }
+
+    /* 实时日志终端 */
+    .log-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .log-entry {
+      display: flex;
+      gap: 0.5rem;
+      line-height: 1.4;
+      word-break: break-all;
+    }
+
+    .log-time { color: var(--text-muted); flex-shrink: 0; }
+    .log-ok { color: var(--green); }
+    .log-warn { color: var(--amber); }
+    .log-err { color: var(--redis-red); }
+    .log-info { color: var(--cyan); }
+
+    /* Toast 提示 */
+    #toast-container {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #1e293b;
+      border: 1px solid var(--border-light);
+      color: var(--text-primary);
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      animation: slideInRight 0.25s ease, fadeOut 0.3s ease 2.6s forwards;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(30px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes fadeOut {
+      to { opacity: 0; transform: translateY(-6px); }
+    }
+
+    /* =========================================
+       4. 模块一：内存模型 & 缓存命中 vs 数据库
+       ========================================= */
+    .stage-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .m1-pipeline {
+      position: relative;
+      height: 230px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1rem;
+    }
+
+    .m1-svg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .arch-node {
+      position: relative;
+      z-index: 2;
+      width: 145px;
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.9rem 0.75rem;
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+
+    .arch-node.active-hit {
+      border-color: var(--green);
+      box-shadow: 0 0 22px var(--green-glow);
+      transform: scale(1.04);
+    }
+
+    .arch-node.active-miss {
+      border-color: var(--amber);
+      box-shadow: 0 0 22px var(--amber-glow);
+      transform: scale(1.04);
+    }
+
+    .arch-node.active-red {
+      border-color: var(--redis-red);
+      box-shadow: 0 0 22px var(--redis-glow);
+      transform: scale(1.04);
+    }
+
+    .node-icon { font-size: 1.8rem; margin-bottom: 0.3rem; }
+    .node-name { font-weight: 700; font-size: 0.9rem; }
+    .node-meta { font-size: 0.75rem; color: var(--text-secondary); font-family: var(--font-mono); margin-top: 0.2rem; }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .metric-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.8rem;
+      text-align: center;
+    }
+
+    .metric-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+    }
+
+    .latency-bars {
+      margin-top: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.8rem;
+    }
+
+    .bar-label { width: 115px; color: var(--text-secondary); flex-shrink: 0; }
+    .bar-track {
+      flex: 1;
+      height: 12px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* =========================================
+       5. 模块二：单线程事件循环 & epoll
+       ========================================= */
+    .m2-stage {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr 1.15fr;
+      gap: 1rem;
+      align-items: stretch;
+      min-height: 310px;
+    }
+
+    @media (max-width: 768px) {
+      .m2-stage { grid-template-columns: 1fr; }
+    }
+
+    .m2-col {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .m2-col-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .client-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      transition: all 0.15s;
+    }
+
+    .client-btn:hover {
+      border-color: var(--cyan);
+      background: var(--bg-card-hover);
+    }
+
+    .client-btn.sending {
+      border-color: var(--green);
+      box-shadow: 0 0 12px var(--green-glow);
+    }
+
+    .epoll-queue {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-height: 180px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .queue-item {
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .queue-item.slow {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: var(--redis-red);
+      color: #fecaca;
+    }
+
+    .cpu-engine {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      text-align: center;
+      transition: all 0.25s;
+    }
+
+    .cpu-engine.busy {
+      border-color: var(--green);
+      box-shadow: 0 0 18px var(--green-glow);
+    }
+
+    .cpu-engine.blocked {
+      border-color: var(--redis-red);
+      box-shadow: 0 0 24px var(--redis-glow);
+      animation: pulseRed 0.9s infinite;
+    }
+
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 12px var(--redis-glow); }
+      50% { box-shadow: 0 0 28px rgba(239, 68, 68, 0.7); }
+    }
+
+    .ram-preview {
+      margin-top: auto;
+      background: #0f172a;
+      border: 1px dashed var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================
+       6. 模块三：核心数据结构可视化 (SDS/List/Hash/SkipList)
+       ========================================= */
+    .ds-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .ds-tab {
+      padding: 0.45rem 0.9rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .ds-tab.active {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: var(--cyan);
+      color: #67e8f9;
+    }
+
+    .ds-canvas {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.15rem;
+      min-height: 290px;
+      overflow-x: auto;
+    }
+
+    /* SDS 样式 */
+    .sds-header {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .sds-meta-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+    .sds-bytes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .sds-cell {
+      width: 38px;
+      height: 44px;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+    .sds-cell.used { background: rgba(16, 185, 129, 0.18); border-color: var(--green); color: #6ee7b7; }
+    .sds-cell.null-term { background: rgba(239, 68, 68, 0.2); border-color: var(--redis-red); color: #fca5a5; }
+    .sds-cell.free { background: rgba(100, 116, 139, 0.12); border-style: dashed; color: var(--text-muted); }
+    .sds-idx { font-size: 0.62rem; color: var(--text-muted); font-weight: 400; }
+
+    /* List 双向链表 */
+    .list-chain {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 1.5rem 0.5rem;
+      flex-wrap: wrap;
+    }
+    .list-node {
+      background: var(--bg-card);
+      border: 2px solid var(--cyan);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.9rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      position: relative;
+      animation: fadeIn 0.25s ease;
+    }
+    .list-arrow { color: var(--text-muted); font-family: var(--font-mono); font-weight: 700; }
+
+    /* Hash 字典 */
+    .hash-buckets {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .hash-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .bucket-idx {
+      width: 64px;
+      padding: 0.4rem;
+      text-align: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .bucket-chain {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .hash-entry {
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid var(--purple);
+      color: #ddd6fe;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    /* 跳表 SkipList */
+    .skiplist-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      min-width: 540px;
+    }
+    .sl-level-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .sl-level-tag {
+      width: 44px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .sl-nodes-track {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+    }
+    .sl-slot {
+      width: 82px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .sl-node {
+      width: 78px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      transition: all 0.25s ease;
+    }
+    .sl-node.head {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--redis-red);
+      color: #fca5a5;
+    }
+    .sl-node.visited {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--amber);
+      color: #fde68a;
+      transform: scale(1.08);
+      box-shadow: 0 0 12px var(--amber-glow);
+    }
+    .sl-node.found {
+      background: rgba(16, 185, 129, 0.3);
+      border-color: var(--green);
+      color: #a7f3d0;
+      transform: scale(1.12);
+      box-shadow: 0 0 16px var(--green-glow);
+    }
+    .sl-line {
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+    }
+
+    /* 迷你终端 */
+    .mini-cli {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+    .cli-input-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .cli-prompt { color: var(--redis-red); font-weight: 700; }
+
+    /* =========================================
+       7. 模块四：持久化机制实验室 (RDB vs AOF)
+       ========================================= */
+    .persist-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 820px) {
+      .persist-split { grid-template-columns: 1fr; }
+    }
+    .persist-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .ram-kv-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      min-height: 44px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem;
+    }
+    .kv-chip {
+      background: rgba(6, 182, 212, 0.16);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: #a5f3fc;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .kv-chip.unsaved {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+    .disk-file {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      min-height: 115px;
+      max-height: 165px;
+      overflow-y: auto;
+      color: #94a3b8;
+    }
+    .fork-banner {
+      display: none;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--green);
+      color: #6ee7b7;
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      animation: fadeIn 0.2s ease;
+    }
+    .fork-banner.show { display: block; }
+
+    /* =========================================
+       8. 模块五：TTL 过期删除 & LRU 淘汰
+       ========================================= */
+    .lru-slots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+    @media (max-width: 900px) {
+      .lru-slots { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    }
+    .lru-card {
+      background: var(--bg-elevated);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+    .lru-card.empty {
+      border-style: dashed;
+      align-items: center;
+      justify-content: center;
+      min-height: 155px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+    .lru-card.expired {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .lru-card.evicting {
+      border-color: var(--redis-red);
+      box-shadow: 0 0 20px var(--redis-glow);
+      transform: scale(0.95);
+    }
+    .lru-card.hit-flash {
+      border-color: var(--green);
+      box-shadow: 0 0 18px var(--green-glow);
+    }
+    .lru-rank {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      padding: 0.12rem 0.45rem;
+      border-radius: 4px;
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+    }
+    .lru-rank.mru { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .lru-rank.lru { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .ttl-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .ttl-bar-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.2s linear;
+    }
+    .ttl-bar-fill.danger { background: var(--redis-red); }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航栏 -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+        </div>
+        <span>Redis 核心原理解析与交互实验室</span>
+        <span class="brand-badge">Interactive Lab</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="核心原理模块导航">
+        <button class="nav-btn active" data-target="mod-1"><span class="nav-num">1</span>为什么这么快</button>
+        <button class="nav-btn" data-target="mod-2"><span class="nav-num">2</span>单线程 & epoll</button>
+        <button class="nav-btn" data-target="mod-3"><span class="nav-num">3</span>底层数据结构</button>
+        <button class="nav-btn" data-target="mod-4"><span class="nav-num">4</span>RDB & AOF 持久化</button>
+        <button class="nav-btn" data-target="mod-5"><span class="nav-num">5</span>TTL & LRU 淘汰</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- =========================================================
+         模块一：为什么 Redis 这么快？
+         ========================================================= -->
+    <section id="mod-1" class="module active">
+      <div class="module-header">
+        <h1 class="module-title">⚡ 为什么 Redis 这么快？<span class="badge badge-green">内存模型 vs 磁盘 I/O</span></h1>
+        <p class="module-subtitle">模拟客户端请求在「Redis 纯内存缓存」与「MySQL 磁盘数据库」之间的流转，直观感受微秒级内存访问与毫秒级磁盘寻道的巨大鸿沟。</p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- 左侧动画演示区 -->
+        <div class="card">
+          <div class="card-title">
+            <span>请求链路实时动画</span>
+            <span id="m1-status-badge" class="badge badge-cyan">等待请求</span>
+          </div>
+
+          <div class="stage-box">
+            <div class="m1-pipeline" id="m1-pipeline">
+              <svg class="m1-svg-layer" id="m1-svg" viewBox="0 0 700 230" preserveAspectRatio="none">
+                <!-- 连线：Client -> Redis -->
+                <line x1="150" y1="115" x2="275" y2="115" stroke="#334155" stroke-width="3" stroke-dasharray="6 4" />
+                <!-- 连线：Redis -> MySQL -->
+                <line x1="425" y1="115" x2="550" y2="115" stroke="#334155" stroke-width="3" stroke-dasharray="6 4" />
+                <!-- 动态数据包容器 -->
+                <g id="m1-packets"></g>
+              </svg>
+
+              <div class="arch-node" id="m1-node-client">
+                <div class="node-icon">💻</div>
+                <div class="node-name">业务客户端</div>
+                <div class="node-meta">App Server</div>
+              </div>
+
+              <div class="arch-node" id="m1-node-redis">
+                <div class="node-icon">⚡</div>
+                <div class="node-name" style="color:#fca5a5;">Redis 内存</div>
+                <div class="node-meta">RAM ~0.1ms</div>
+              </div>
+
+              <div class="arch-node" id="m1-node-mysql">
+                <div class="node-icon">🗄️</div>
+                <div class="node-name" style="color:#67e8f9;">MySQL 磁盘</div>
+                <div class="node-meta">Disk I/O ~15ms</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 实时延迟仪表盘 -->
+          <div class="metrics-row">
+            <div class="metric-card">
+              <div class="metric-val" id="m1-last-latency" style="color: var(--green);">0.0 ms</div>
+              <div class="metric-label">最近单次响应延迟</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-val" id="m1-hit-rate" style="color: var(--cyan);">100%</div>
+              <div class="metric-label">缓存命中率 (Hit Rate)</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-val" id="m1-total-req" style="color: var(--text-primary);">0</div>
+              <div class="metric-label">累计处理请求数</div>
+            </div>
+          </div>
+
+          <div class="latency-bars">
+            <div class="bar-row">
+              <span class="bar-label">Redis 内存 (~0.1ms)</span>
+              <div class="bar-track"><div class="bar-fill" style="width: 3%; background: var(--green);"></div></div>
+              <span style="font-family:var(--font-mono); color:var(--green); width:55px; text-align:right;">0.1ms</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">磁盘回源 (~15ms)</span>
+              <div class="bar-track"><div class="bar-fill" style="width: 92%; background: var(--amber);"></div></div>
+              <span style="font-family:var(--font-mono); color:var(--amber); width:55px; text-align:right;">15.2ms</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧控制面板 -->
+        <div class="card">
+          <div class="card-title">交互控制台</div>
+          <div class="btn-group">
+            <button class="btn btn-green" onclick="Mod1.sendRequest(true)">⚡ 发起请求 (缓存命中)</button>
+            <button class="btn btn-amber" onclick="Mod1.sendRequest(false)">🔍 发起请求 (未命中/回源)</button>
+            <button class="btn btn-primary" onclick="Mod1.stressTest()">🔥 模拟高并发压测 (10x)</button>
+            <button class="btn btn-ghost" onclick="Mod1.reset()">重置统计</button>
+          </div>
+
+          <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.85rem;">
+            <p><strong style="color:var(--green);">● 缓存命中 (Cache Hit)：</strong>数据直接位于内存中，免去磁盘寻道与 B+ 树多次 I/O，约 <code>0.1ms</code> 返回。</p>
+            <p style="margin-top:0.4rem;"><strong style="color:var(--amber);">● 缓存未命中 (Cache Miss)：</strong>穿透至 MySQL 执行磁盘 I/O 读取（约 <code>15ms</code>），并将结果回写至 Redis 供后续加速。</p>
+          </div>
+
+          <div class="card-title" style="margin-bottom:0.5rem; font-size:0.88rem;">请求链路日志</div>
+          <div class="log-box" id="m1-logs"></div>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-title">💡 核心要点总结</div>
+        <div class="summary-grid">
+          <div class="summary-item"><strong>1. 纯内存操作：</strong>所有数据读写均在 RAM 中完成，内存访问速度比机械磁盘快数个数量级，比 SSD 也快数十倍。</div>
+          <div class="summary-item"><strong>2. 高效数据结构：</strong>底层采用 SDS、跳表、压缩列表等专为内存优化的数据结构，时间复杂度多为 O(1) 或 O(log N)。</div>
+          <div class="summary-item"><strong>3. 避免锁与切换：</strong>单线程模型避免了多线程上下文切换与互斥锁竞争，配合 I/O 多路复用轻松支撑 10W+ QPS。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         模块二：单线程事件循环 & I/O 多路复用 (epoll)
+         ========================================================= -->
+    <section id="mod-2" class="module">
+      <div class="module-header">
+        <h1 class="module-title">🔄 单线程事件循环 & I/O 多路复用 (epoll)<span class="badge badge-cyan">Reactor 模型</span></h1>
+        <p class="module-subtitle">观察多个客户端如何通过 epoll 多路复用器将就绪事件推入队列，由单线程核心引擎高速串行处理；体验「慢查询阻塞」带来的排队雪崩。</p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- 左侧交互演示 -->
+        <div class="card">
+          <div class="card-title">
+            <span>事件循环实时沙盒</span>
+            <span id="m2-engine-badge" class="badge badge-green">引擎空闲</span>
+          </div>
+
+          <div class="m2-stage">
+            <!-- 左侧：4个客户端 -->
+            <div class="m2-col">
+              <div class="m2-col-title"><span>客户端连接 (Socket)</span><span>点击发送</span></div>
+              <button class="client-btn" id="m2-cli-1" onclick="Mod2.enqueue('Client-1', 'GET user:101')">
+                <span>👤 Client-1</span><code style="color:var(--cyan);">GET user:101</code>
+              </button>
+              <button class="client-btn" id="m2-cli-2" onclick="Mod2.enqueue('Client-2', 'SET order:9 1')">
+                <span>👤 Client-2</span><code style="color:var(--green);">SET order:9</code>
+              </button>
+              <button class="client-btn" id="m2-cli-3" onclick="Mod2.enqueue('Client-3', 'INCR pv:home')">
+                <span>👤 Client-3</span><code style="color:var(--amber);">INCR pv</code>
+              </button>
+              <button class="client-btn" id="m2-cli-4" onclick="Mod2.enqueue('Client-4', 'HGET cart:5 id')">
+                <span>👤 Client-4</span><code style="color:#c4b5fd;">HGET cart</code>
+              </button>
+            </div>
+
+            <!-- 中间：epoll 就绪队列 -->
+            <div class="m2-col">
+              <div class="m2-col-title">
+                <span>epoll 就绪事件队列</span>
+                <span id="m2-q-count" style="color:var(--cyan);">0 个排队</span>
+              </div>
+              <div class="epoll-queue" id="m2-queue">
+                <div style="color:var(--text-muted); font-size:0.8rem; text-align:center; margin:auto;">队列为空，等待客户端事件...</div>
+              </div>
+            </div>
+
+            <!-- 右侧：单线程引擎 + 内存 -->
+            <div class="m2-col">
+              <div class="m2-col-title"><span>单线程核心引擎</span><span>串行执行</span></div>
+              <div class="cpu-engine" id="m2-engine">
+                <div style="font-size:1.6rem;" id="m2-cpu-icon">⚙️</div>
+                <div style="font-weight:700; font-size:0.9rem; margin-top:0.25rem;" id="m2-cpu-cmd">IDLE (等待事件)</div>
+                <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:0.2rem;" id="m2-cpu-desc">无锁竞争 · 零上下文切换</div>
+              </div>
+              <div class="ram-preview" id="m2-ram">
+                <div><strong>内存状态 (RAM):</strong></div>
+                <div>user:101 = "Alice"</div>
+                <div>pv:home = <span id="m2-pv" style="color:var(--green);">1024</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧控制面板 -->
+        <div class="card">
+          <div class="card-title">事件循环控制</div>
+          <div class="btn-group">
+            <button class="btn btn-cyan" onclick="Mod2.burstRandom()">🚀 随机并发发送 (6条)</button>
+            <button class="btn btn-primary" onclick="Mod2.sendSlowQuery()">🐌 发送慢查询 (KEYS *)</button>
+          </div>
+
+          <div style="margin-bottom:1rem; background:var(--bg-elevated); padding:0.75rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:0.4rem;">
+              <span>执行速度调节</span>
+              <span id="m2-speed-label" style="color:var(--cyan); font-family:var(--font-mono);">正常速度 (450ms/条)</span>
+            </div>
+            <input type="range" id="m2-speed" min="200" max="1200" step="100" value="450" style="width:100%; accent-color:var(--redis-red);" oninput="Mod2.updateSpeed(this.value)" />
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--text-muted);">
+              <span>高速</span><span>慢动作观察</span>
+            </div>
+          </div>
+
+          <div style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:0.85rem;">
+            点击 <strong style="color:#fca5a5;">「发送慢查询 (KEYS *)」</strong> 后，立即多次点击左侧客户端或并发发送，观察单线程被阻塞时，所有后续请求如何在 epoll 队列中积压！
+          </div>
+
+          <div class="log-box" id="m2-logs"></div>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-title">💡 核心要点总结</div>
+        <div class="summary-grid">
+          <div class="summary-item"><strong>1. I/O 多路复用 (epoll)：</strong>单个线程即可同时监听成千上万个 Socket 连接，只有数据就绪的 Socket 才会被推入事件队列。</div>
+          <div class="summary-item"><strong>2. 单线程执行优势：</strong>命令在内存中串行执行，天然原子性，彻底消除多线程加锁开销与 CPU 上下文切换损耗。</div>
+          <div class="summary-item"><strong>3. 生产红线：</strong>正因为是单线程，严禁在生产环境执行 <code>KEYS *</code>、大 Key 删除等耗时 O(N) 命令，否则会阻塞整个实例。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         模块三：核心数据结构底层可视化（SDS / List / Hash / SkipList）
+         ========================================================= -->
+    <section id="mod-3" class="module">
+      <div class="module-header">
+        <h1 class="module-title">🧬 核心数据结构底层可视化<span class="badge badge-red">含跳表 SkipList & SDS</span></h1>
+        <p class="module-subtitle">通过交互式画布与迷你终端，深入窥探 String(SDS)、List(双向链表)、Hash(拉链法哈希桶) 与 ZSet(跳表) 的内存布局与算法过程。</p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- 左侧可视化画布 -->
+        <div class="card">
+          <div class="ds-tabs">
+            <button class="ds-tab active" onclick="Mod3.switchTab('sds', this)">String (SDS)</button>
+            <button class="ds-tab" onclick="Mod3.switchTab('list', this)">List (双向链表)</button>
+            <button class="ds-tab" onclick="Mod3.switchTab('hash', this)">Hash (哈希桶)</button>
+            <button class="ds-tab" onclick="Mod3.switchTab('skiplist', this)">ZSet (跳表 SkipList) ⭐</button>
+          </div>
+
+          <div class="ds-canvas" id="m3-canvas"></div>
+        </div>
+
+        <!-- 右侧控制面板 & 迷你终端 -->
+        <div class="card">
+          <div class="card-title">数据结构交互操作</div>
+
+          <!-- 动态快捷操作区 -->
+          <div id="m3-controls" style="margin-bottom:1rem;"></div>
+
+          <!-- 迷你 Redis 终端 -->
+          <div class="card-title" style="font-size:0.88rem; margin-bottom:0.45rem;">迷你 Redis 终端 (支持直接输入命令)</div>
+          <div class="mini-cli">
+            <div id="m3-cli-out" style="height:105px; overflow-y:auto; color:#94a3b8; display:flex; flex-direction:column; gap:0.25rem;">
+              <div># 试试输入: SET msg hello / LPUSH list A / HSET u name Bob / ZADD rank 50 Tom</div>
+            </div>
+            <div class="cli-input-row">
+              <span class="cli-prompt">127.0.0.1:6379&gt;</span>
+              <input type="text" id="m3-cli-input" class="input" style="flex:1; padding:0.35rem 0.5rem;" placeholder="输入命令回车执行..." onkeydown="if(event.key==='Enter') Mod3.runCLI()" />
+              <button class="btn btn-ghost" style="padding:0.35rem 0.7rem;" onclick="Mod3.runCLI()">执行</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-title">💡 核心要点总结</div>
+        <div class="summary-grid">
+          <div class="summary-item"><strong>SDS (简单动态字符串)：</strong>记录 <code>len</code> 实现 O(1) 获取长度，通过 <code>free</code> 空间预分配减少内存重分配次数，且二进制安全。</div>
+          <div class="summary-item"><strong>Hash (字典)：</strong>通过 Hash 函数定位槽位，冲突采用拉链法挂载链表；负载因子过高时触发渐进式 Rehash。</div>
+          <div class="summary-item"><strong>SkipList (跳表)：</strong>ZSet 底层核心，通过多层随机索引实现类似二分查找的“跨步跳跃”，平均查询/插入复杂度均为 <strong>O(log N)</strong>。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         模块四：持久化机制实验室（RDB vs AOF）
+         ========================================================= -->
+    <section id="mod-4" class="module">
+      <div class="module-header">
+        <h1 class="module-title">💾 持久化机制实验室<span class="badge badge-amber">RDB 快照 vs AOF 日志</span></h1>
+        <p class="module-subtitle">亲手写入数据、触发后台 BGSAVE 与 AOF 重写，最后模拟「突然宕机」并重启，直观对比两种持久化方案的数据完整性与恢复速度。</p>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="btn-group" style="margin-bottom:0.75rem;">
+          <button class="btn btn-cyan" onclick="Mod4.writeData()">✍️ 写入数据 (SET / INCR)</button>
+          <button class="btn btn-green" onclick="Mod4.triggerBGSAVE()">📸 触发 BGSAVE (fork 子进程)</button>
+          <button class="btn btn-amber" onclick="Mod4.triggerRewrite()">🗜️ 触发 AOF 重写 (Rewrite)</button>
+          <button class="btn btn-primary" onclick="Mod4.simulateCrash()">💥 模拟突然宕机并重启恢复</button>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; font-size:0.85rem;">
+          <div>
+            <strong>当前内存数据 (RAM)：</strong>
+            <span id="m4-ram-status" style="color:var(--green);">运行中</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            <label for="m4-fsync" style="color:var(--text-secondary);">AOF 刷盘策略 (appendfsync)：</label>
+            <select id="m4-fsync" class="select" onchange="Mod4.changeFsync(this.value)">
+              <option value="always">always (每条同步刷盘 · 最安全)</option>
+              <option value="everysec" selected>everysec (每秒刷盘 · 默认折中)</option>
+              <option value="no">no (交由 OS 决定 · 最快但易丢)</option>
+            </select>
+          </div>
+        </div>
+        <div class="ram-kv-list" id="m4-ram-list" style="margin-top:0.6rem;"></div>
+      </div>
+
+      <div class="persist-split">
+        <!-- RDB 视图 -->
+        <div class="persist-box">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>📦 RDB 二进制快照 (dump.rdb)</span>
+            <span id="m4-rdb-badge" class="badge badge-green">已同步</span>
+          </div>
+          <div class="fork-banner" id="m4-fork-banner">
+            🔀 主进程 fork() 子进程中... 写时复制 (COW) 保护，主进程继续响应写请求！
+          </div>
+          <div class="disk-file" id="m4-rdb-file"></div>
+          <div style="font-size:0.8rem; color:var(--text-secondary);" id="m4-rdb-note">
+            特点：紧凑二进制文件，恢复极快；但两次快照之间的数据在宕机时会丢失。
+          </div>
+        </div>
+
+        <!-- AOF 视图 -->
+        <div class="persist-box">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>📜 AOF 追加日志 (appendonly.aof)</span>
+            <span id="m4-aof-badge" class="badge badge-cyan">everysec</span>
+          </div>
+          <div class="disk-file" id="m4-aof-file"></div>
+          <div style="font-size:0.8rem; color:var(--text-secondary);" id="m4-aof-note">
+            特点：记录每条写命令，数据丢失极少；文件较大，需通过 Rewrite 压缩冗余命令。
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-title">💡 核心要点总结</div>
+        <div class="summary-grid">
+          <div class="summary-item"><strong>RDB (BGSAVE)：</strong>通过 <code>fork()</code> 创建子进程异步落盘，利用操作系统 <strong>写时复制 (COW)</strong> 机制不阻塞主进程，适合全量备份与快速冷启。</div>
+          <div class="summary-item"><strong>AOF 重写 (Rewrite)：</strong>直接读取当前内存最终状态生成最简指令集（如将 5 次 <code>INCR</code> 压缩为 1 条 <code>SET</code>），大幅瘦身日志体积。</div>
+          <div class="summary-item"><strong>生产最佳实践：</strong>Redis 4.0+ 推荐开启 <strong>RDB + AOF 混合持久化</strong>，兼具 RDB 的快速加载与 AOF 的低数据丢失特性。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         模块五：过期删除与内存淘汰机制 (TTL & LRU)
+         ========================================================= -->
+    <section id="mod-5" class="module">
+      <div class="module-header">
+        <h1 class="module-title">⏳ 过期删除与内存淘汰机制<span class="badge badge-red">TTL & LRU 沙盒</span></h1>
+        <p class="module-subtitle">模拟容量上限为 5 个 Key 的内存池，直观体验「惰性删除」、「定期删除」以及内存满载时的「LRU 最近最少使用淘汰」。</p>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center; justify-content:space-between; margin-bottom:1rem;">
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+            <input type="text" id="m5-key" class="input" style="width:125px;" placeholder="Key (如 k6)" />
+            <input type="text" id="m5-val" class="input" style="width:110px;" placeholder="Value" />
+            <select id="m5-ttl" class="select">
+              <option value="8">TTL: 8 秒</option>
+              <option value="15">TTL: 15 秒</option>
+              <option value="-1">永不过期 (Persist)</option>
+            </select>
+            <button class="btn btn-primary" onclick="Mod5.addKey()">➕ 写入 Key (SET)</button>
+          </div>
+
+          <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+            <button class="btn btn-amber" onclick="Mod5.periodicSweep()">🧹 手动触发定期删除</button>
+            <label style="font-size:0.82rem; display:flex; align-items:center; gap:0.35rem; cursor:pointer; color:var(--text-secondary);">
+              <input type="checkbox" id="m5-auto-sweep" onchange="Mod5.toggleAutoSweep(this.checked)" />
+              开启自动定期抽查 (每4秒)
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; color:var(--text-secondary); margin-bottom:0.5rem;">
+          <span>内存槽位（按 LRU 活跃度从左到右排列：最左 = <strong style="color:var(--green);">MRU 最活跃</strong>，最右 = <strong style="color:var(--redis-red);">LRU 最久未用</strong>）</span>
+          <span id="m5-cap-badge" class="badge badge-cyan">已用 0 / 5</span>
+        </div>
+
+        <div class="lru-slots" id="m5-slots"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="font-size:0.9rem; margin-bottom:0.5rem;">淘汰与过期事件日志</div>
+        <div class="log-box" id="m5-logs"></div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-title">💡 核心要点总结</div>
+        <div class="summary-grid">
+          <div class="summary-item"><strong>1. 惰性删除 (Lazy)：</strong>Key 过期后不会立刻从内存消失，直到下次被 <code>GET</code> 访问时才检查并瞬间删除，极大节省 CPU。</div>
+          <div class="summary-item"><strong>2. 定期删除 (Periodic)：</strong>每隔一段时间随机抽取部分带 TTL 的 Key 检查并清理，防止大量过期 Key 长期不被访问导致内存泄漏。</div>
+          <div class="summary-item"><strong>3. 内存淘汰 (LRU)：</strong>当内存达到 <code>maxmemory</code> 上限时，按策略（如 <code>allkeys-lru</code>）优先淘汰最久未被访问的冷数据。</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script>
+    /* =========================================================
+       全局工具：Toast 提示、日志、导航切换
+       ========================================================= */
+    const Utils = {
+      toast(msg) {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      },
+      nowTime() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 8);
+      },
+      log(containerId, text, type = 'info') {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        const row = document.createElement('div');
+        row.className = 'log-entry';
+        row.innerHTML = `<span class="log-time">[${this.nowTime()}]</span><span class="log-${type}">${text}</span>`;
+        el.prepend(row);
+        if (el.children.length > 40) el.lastChild.remove();
+      }
+    };
+
+    // 导航切换逻辑
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+      });
+    });
+
+    /* =========================================================
+       模块一：为什么 Redis 这么快？
+       ========================================================= */
+    const Mod1 = {
+      total: 0,
+      hits: 0,
+      sendRequest(isHit) {
+        this.total++;
+        if (isHit) this.hits++;
+        this.updateStats(isHit);
+
+        const packets = document.getElementById('m1-packets');
+        const badge = document.getElementById('m1-status-badge');
+        const nodeRedis = document.getElementById('m1-node-redis');
+        const nodeMysql = document.getElementById('m1-node-mysql');
+
+        if (isHit) {
+          badge.className = 'badge badge-green';
+          badge.textContent = '缓存命中 (~0.1ms)';
+          this.animateDot(packets, 150, 275, '#10b981', 220, () => {
+            nodeRedis.classList.add('active-hit');
+            setTimeout(() => nodeRedis.classList.remove('active-hit'), 260);
+            this.animateDot(packets, 275, 150, '#10b981', 220);
+          });
+          Utils.log('m1-logs', 'GET product:88 -> Redis 内存直接命中！耗时 0.12 ms', 'ok');
+        } else {
+          badge.className = 'badge badge-amber';
+          badge.textContent = '缓存未命中 -> 磁盘回源 (~15ms)';
+          this.animateDot(packets, 150, 275, '#f59e0b', 220, () => {
+            nodeRedis.classList.add('active-miss');
+            setTimeout(() => nodeRedis.classList.remove('active-miss'), 260);
+            this.animateDot(packets, 425, 550, '#f59e0b', 420, () => {
+              nodeMysql.classList.add('active-red');
+              setTimeout(() => nodeMysql.classList.remove('active-red'), 450);
+              this.animateDot(packets, 550, 425, '#06b6d4', 420, () => {
+                this.animateDot(packets, 275, 150, '#06b6d4', 220);
+              });
+            });
+          });
+          Utils.log('m1-logs', 'GET order:992 -> Redis 未命中，回源 MySQL 磁盘 I/O 并回写缓存，耗时 15.4 ms', 'warn');
+        }
+      },
+      animateDot(parent, x1, x2, color, duration, onDone) {
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cy', '115');
+        dot.setAttribute('r', '7');
+        dot.setAttribute('fill', color);
+        parent.appendChild(dot);
+
+        const start = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - start) / duration);
+          const x = x1 + (x2 - x1) * t;
+          dot.setAttribute('cx', x);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            dot.remove();
+            if (onDone) onDone();
+          }
+        }
+        requestAnimationFrame(step);
+      },
+      stressTest() {
+        Utils.toast('🔥 启动 10x 并发压测（80% 缓存命中，20% 回源）');
+        for (let i = 0; i < 10; i++) {
+          setTimeout(() => {
+            this.sendRequest(Math.random() < 0.8);
+          }, i * 110);
+        }
+      },
+      updateStats(isHit) {
+        const latencyEl = document.getElementById('m1-last-latency');
+        latencyEl.textContent = isHit ? '0.12 ms' : '15.4 ms';
+        latencyEl.style.color = isHit ? 'var(--green)' : 'var(--amber)';
+        document.getElementById('m1-total-req').textContent = this.total;
+        const rate = this.total === 0 ? 100 : Math.round((this.hits / this.total) * 100);
+        document.getElementById('m1-hit-rate').textContent = rate + '%';
+      },
+      reset() {
+        this.total = 0;
+        this.hits = 0;
+        document.getElementById('m1-last-latency').textContent = '0.0 ms';
+        document.getElementById('m1-hit-rate').textContent = '100%';
+        document.getElementById('m1-total-req').textContent = '0';
+        document.getElementById('m1-logs').innerHTML = '';
+      }
+    };
+
+    /* =========================================================
+       模块二：单线程事件循环 & epoll
+       ========================================================= */
+    const Mod2 = {
+      queue: [],
+      processing: false,
+      speed: 450,
+      pv: 1024,
+      updateSpeed(val) {
+        this.speed = Number(val);
+        const label = val <= 300 ? '高速' : val >= 900 ? '慢动作观察' : '正常速度';
+        document.getElementById('m2-speed-label').textContent = `${label} (${val}ms/条)`;
+      },
+      enqueue(client, cmd, isSlow = false) {
+        this.queue.push({ client, cmd, isSlow });
+        this.renderQueue();
+        Utils.log('m2-logs', `${client} -> epoll 就绪队列: ${cmd}`, isSlow ? 'err' : 'info');
+        if (!this.processing) this.processNext();
+      },
+      burstRandom() {
+        const cmds = [
+          ['Client-1', 'GET user:101'],
+          ['Client-2', 'SET order:9 1'],
+          ['Client-3', 'INCR pv:home'],
+          ['Client-4', 'HGET cart:5 id']
+        ];
+        for (let i = 0; i < 6; i++) {
+          const pick = cmds[Math.floor(Math.random() * cmds.length)];
+          setTimeout(() => this.enqueue(pick[0], pick[1]), i * 100);
+        }
+      },
+      sendSlowQuery() {
+        Utils.toast('⚠️ 已发送 KEYS * 慢查询，观察单线程阻塞与队列积压！');
+        this.enqueue('Admin-CLI', 'KEYS * (全量遍历阻塞)', true);
+      },
+      renderQueue() {
+        const box = document.getElementById('m2-queue');
+        document.getElementById('m2-q-count').textContent = `${this.queue.length} 个排队`;
+        if (this.queue.length === 0) {
+          box.innerHTML = '<div style="color:var(--text-muted); font-size:0.8rem; text-align:center; margin:auto;">队列为空，等待客户端事件...</div>';
+          return;
+        }
+        box.innerHTML = this.queue.map(item => `
+          <div class="queue-item ${item.isSlow ? 'slow' : ''}">
+            <span>${item.cmd}</span>
+            <span style="opacity:0.7; font-size:0.7rem;">${item.client}</span>
+          </div>
+        `).join('');
+      },
+      processNext() {
+        if (this.queue.length === 0) {
+          this.processing = false;
+          this.setEngineState('idle', 'IDLE (等待事件)', '无锁竞争 · 零上下文切换');
+          return;
+        }
+        this.processing = true;
+        const job = this.queue.shift();
+        this.renderQueue();
+
+        const duration = job.isSlow ? 3200 : this.speed;
+        if (job.isSlow) {
+          this.setEngineState('blocked', '⚠️ 阻塞中: KEYS *', '主线程被占用 3.2s，后续请求全部排队！');
+          Utils.log('m2-logs', '主线程被 KEYS * 阻塞！所有客户端请求被迫等待...', 'err');
+        } else {
+          this.setEngineState('busy', `执行中: ${job.cmd}`, `来源: ${job.client}`);
+          if (job.cmd.startsWith('INCR')) {
+            this.pv++;
+            document.getElementById('m2-pv').textContent = this.pv;
+          }
+        }
+
+        setTimeout(() => {
+          Utils.log('m2-logs', `执行完成: ${job.cmd}`, job.isSlow ? 'warn' : 'ok');
+          this.processNext();
+        }, duration);
+      },
+      setEngineState(state, cmdText, descText) {
+        const eng = document.getElementById('m2-engine');
+        const badge = document.getElementById('m2-engine-badge');
+        eng.className = 'cpu-engine' + (state === 'busy' ? ' busy' : state === 'blocked' ? ' blocked' : '');
+        document.getElementById('m2-cpu-cmd').textContent = cmdText;
+        document.getElementById('m2-cpu-desc').textContent = descText;
+        document.getElementById('m2-cpu-icon').textContent = state === 'blocked' ? '🚨' : state === 'busy' ? '⚡' : '⚙️';
+        badge.className = 'badge ' + (state === 'blocked' ? 'badge-red' : state === 'busy' ? 'badge-cyan' : 'badge-green');
+        badge.textContent = state === 'blocked' ? '单线程阻塞!' : state === 'busy' ? '高速执行中' : '引擎空闲';
+      }
+    };
+
+    /* =========================================================
+       模块三：核心数据结构底层可视化 (SDS / List / Hash / SkipList)
+       ========================================================= */
+    const Mod3 = {
+      activeTab: 'sds',
+      sdsStr: 'Redis',
+      sdsAlloc: 10,
+      listData: ['Task-1', 'Task-2', 'Task-3'],
+      hashBuckets: [[{ k: 'name', v: 'Alice' }], [], [{ k: 'role', v: 'Admin' }, { k: 'city', v: 'SG' }], [], [{ k: 'age', v: '28' }]],
+      // 跳表数据（按 score 升序）
+      skipData: [
+        { score: 10, member: 'Tom', level: 2 },
+        { score: 25, member: 'Bob', level: 1 },
+        { score: 40, member: 'Eve', level: 3 },
+        { score: 55, member: 'Max', level: 1 },
+        { score: 70, member: 'Zoe', level: 2 },
+        { score: 90, member: 'Leo', level: 3 }
+      ],
+      slHighlights: {}, // { "level-score": "visited" | "found" }
+
+      init() {
+        this.render();
+      },
+      switchTab(tab, btnEl) {
+        this.activeTab = tab;
+        document.querySelectorAll('.ds-tab').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        this.slHighlights = {};
+        this.render();
+      },
+      render() {
+        const canvas = document.getElementById('m3-canvas');
+        const ctrl = document.getElementById('m3-controls');
+
+        if (this.activeTab === 'sds') {
+          const len = this.sdsStr.length;
+          const free = Math.max(0, this.sdsAlloc - len);
+          let cells = '';
+          for (let i = 0; i < len; i++) {
+            cells += `<div class="sds-cell used"><span>${this.sdsStr[i]}</span><span class="sds-idx">${i}</span></div>`;
+          }
+          cells += `<div class="sds-cell null-term"><span>\\0</span><span class="sds-idx">${len}</span></div>`;
+          for (let i = 0; i < free; i++) {
+            cells += `<div class="sds-cell free"><span>空</span><span class="sds-idx">${len + 1 + i}</span></div>`;
+          }
+          canvas.innerHTML = `
+            <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.85rem;">
+              <strong>SDS (Simple Dynamic String)</strong> 内存布局：预分配冗余空间 <code>free</code>，追加字符串时避免频繁触发内存重分配。
+            </div>
+            <div class="sds-header">
+              <div class="sds-meta-box">len = <strong style="color:var(--green);">${len}</strong></div>
+              <div class="sds-meta-box">free = <strong style="color:var(--amber);">${free}</strong></div>
+              <div class="sds-meta-box">alloc = <strong style="color:var(--cyan);">${this.sdsAlloc}</strong></div>
+            </div>
+            <div class="sds-bytes">${cells}</div>
+          `;
+          ctrl.innerHTML = `
+            <div class="btn-group">
+              <input type="text" id="m3-sds-in" class="input" style="width:130px;" placeholder="输入新字符串" value="Redis7" />
+              <button class="btn btn-cyan" onclick="Mod3.sdsSet()">SET 覆盖</button>
+              <button class="btn btn-green" onclick="Mod3.sdsAppend()">APPEND 追加 "!"</button>
+            </div>
+          `;
+        } else if (this.activeTab === 'list') {
+          const nodes = this.listData.length === 0
+            ? '<div style="color:var(--text-muted);">链表为空</div>'
+            : this.listData.map((v, i) => `
+                <div class="list-node">
+                  ${i === 0 ? '<span style="position:absolute;top:-18px;left:0;font-size:0.65rem;color:var(--green);">HEAD</span>' : ''}
+                  ${i === this.listData.length - 1 ? '<span style="position:absolute;bottom:-18px;right:0;font-size:0.65rem;color:var(--amber);">TAIL</span>' : ''}
+                  ${v}
+                </div>
+                ${i < this.listData.length - 1 ? '<span class="list-arrow">⇄</span>' : ''}
+              `).join('');
+          canvas.innerHTML = `
+            <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">
+              <strong>List (双向链表 / Quicklist)</strong>：两端操作 (LPUSH / RPUSH / LPOP / RPOP) 均为 <strong>O(1)</strong> 时间复杂度。
+            </div>
+            <div class="list-chain">${nodes}</div>
+          `;
+          ctrl.innerHTML = `
+            <div class="btn-group">
+              <button class="btn btn-green" onclick="Mod3.listOp('LPUSH')">LPUSH 头插</button>
+              <button class="btn btn-cyan" onclick="Mod3.listOp('RPUSH')">RPUSH 尾插</button>
+              <button class="btn btn-amber" onclick="Mod3.listOp('LPOP')">LPOP 头弹</button>
+              <button class="btn btn-primary" onclick="Mod3.listOp('RPOP')">RPOP 尾弹</button>
+            </div>
+          `;
+        } else if (this.activeTab === 'hash') {
+          const rows = this.hashBuckets.map((bucket, idx) => `
+            <div class="hash-row">
+              <div class="bucket-idx">槽位 [${idx}]</div>
+              <span style="color:var(--text-muted);">→</span>
+              <div class="bucket-chain">
+                ${bucket.length === 0
+                  ? '<span style="color:var(--text-muted); font-size:0.78rem;">NULL</span>'
+                  : bucket.map((e, i) => `<div class="hash-entry">${e.k}: ${e.v}</div>${i < bucket.length - 1 ? '<span style="color:var(--purple);">→</span>' : ''}`).join('')}
+              </div>
+            </div>
+          `).join('');
+          canvas.innerHTML = `
+            <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.85rem;">
+              <strong>Hash (字典与哈希桶)</strong>：通过 <code>Hash(key) % 5</code> 定位桶下标，哈希冲突时采用<strong>拉链法</strong>挂载到同一槽位。
+            </div>
+            <div class="hash-buckets">${rows}</div>
+          `;
+          ctrl.innerHTML = `
+            <div class="btn-group">
+              <input type="text" id="m3-hk" class="input" style="width:100px;" placeholder="Field" value="email" />
+              <input type="text" id="m3-hv" class="input" style="width:110px;" placeholder="Value" value="a@b.io" />
+              <button class="btn btn-cyan" onclick="Mod3.hashSet()">HSET 写入</button>
+            </div>
+          `;
+        } else if (this.activeTab === 'skiplist') {
+          const levels = [3, 2, 1];
+          const htmlLevels = levels.map(lv => {
+            const headKey = `${lv}-HEAD`;
+            const headCls = this.slHighlights[headKey] || '';
+            const slots = this.skipData.map(item => {
+              if (item.level >= lv) {
+                const k = `${lv}-${item.score}`;
+                const cls = this.slHighlights[k] || '';
+                return `<div class="sl-slot"><div class="sl-node ${cls}">${item.score}:${item.member}</div></div>`;
+              }
+              return `<div class="sl-slot"><div class="sl-line"></div></div>`;
+            }).join('');
+            return `
+              <div class="sl-level-row">
+                <div class="sl-level-tag">L${lv}</div>
+                <div class="sl-nodes-track">
+                  <div class="sl-slot"><div class="sl-node head ${headCls}">HEAD</div></div>
+                  ${slots}
+                </div>
+              </div>
+            `;
+          }).join('');
+          canvas.innerHTML = `
+            <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.9rem;">
+              <strong>ZSet 跳表 (SkipList)</strong>：查找时从最高层索引 (L3) 出发，若右侧节点分值 ≤ 目标值则向右“跳跃”，否则下降一层，实现 <strong>O(log N)</strong> 快速定位。
+            </div>
+            <div class="skiplist-grid">${htmlLevels}</div>
+          `;
+          ctrl.innerHTML = `
+            <div class="btn-group">
+              <input type="number" id="m3-zs" class="input" style="width:85px;" placeholder="分数" value="60" />
+              <input type="text" id="m3-zm" class="input" style="width:90px;" placeholder="成员" value="Kai" />
+              <button class="btn btn-cyan" onclick="Mod3.zadd()">ZADD 插入</button>
+            </div>
+            <div class="btn-group">
+              <input type="number" id="m3-ztarget" class="input" style="width:120px;" placeholder="查找目标分数" value="70" />
+              <button class="btn btn-primary" onclick="Mod3.zsearch()">🔍 演示跳表查找动画</button>
+            </div>
+          `;
+        }
+      },
+      sdsSet() {
+        const val = document.getElementById('m3-sds-in').value || 'Redis';
+        this.sdsStr = val;
+        this.sdsAlloc = val.length * 2;
+        this.cliPrint(`SET key "${val}" -> OK (空间预分配 alloc=${this.sdsAlloc})`);
+        this.render();
+      },
+      sdsAppend() {
+        this.sdsStr += '!';
+        if (this.sdsStr.length > this.sdsAlloc) {
+          this.sdsAlloc = this.sdsStr.length * 2;
+          Utils.toast('触发 SDS 扩容：空间加倍预分配！');
+        }
+        this.cliPrint(`APPEND key "!" -> (integer) ${this.sdsStr.length}`);
+        this.render();
+      },
+      listOp(op) {
+        if (op === 'LPUSH') this.listData.unshift('N-' + Math.floor(Math.random() * 90 + 10));
+        if (op === 'RPUSH') this.listData.push('N-' + Math.floor(Math.random() * 90 + 10));
+        if (op === 'LPOP') this.listData.shift();
+        if (op === 'RPOP') this.listData.pop();
+        this.cliPrint(`${op} mylist -> 当前长度 ${this.listData.length}`);
+        this.render();
+      },
+      hashSet(kIn, vIn) {
+        const k = kIn || document.getElementById('m3-hk').value.trim();
+        const v = vIn || document.getElementById('m3-hv').value.trim();
+        if (!k) return;
+        let hash = 0;
+        for (let i = 0; i < k.length; i++) hash += k.charCodeAt(i);
+        const idx = hash % 5;
+        const bucket = this.hashBuckets[idx];
+        const exist = bucket.find(e => e.k === k);
+        if (exist) exist.v = v;
+        else bucket.push({ k, v });
+        this.cliPrint(`HSET user ${k} ${v} -> 落入槽位 [${idx}]${bucket.length > 1 ? ' (触发拉链法解决冲突)' : ''}`);
+        this.render();
+      },
+      zadd(scoreIn, memberIn) {
+        const score = Number(scoreIn ?? document.getElementById('m3-zs').value);
+        const member = (memberIn || document.getElementById('m3-zm').value || 'User').trim();
+        if (isNaN(score)) return;
+        if (this.skipData.length >= 8) {
+          Utils.toast('演示画布最多展示 8 个节点');
+          return;
+        }
+        const lv = Math.random() < 0.25 ? 3 : Math.random() < 0.55 ? 2 : 1;
+        this.skipData = this.skipData.filter(d => d.score !== score);
+        this.skipData.push({ score, member, level: lv });
+        this.skipData.sort((a, b) => a.score - b.score);
+        this.slHighlights = {};
+        this.cliPrint(`ZADD rank ${score} ${member} -> 随机层高 L${lv}`);
+        this.render();
+      },
+      async zsearch(targetIn) {
+        const target = Number(targetIn ?? document.getElementById('m3-ztarget').value);
+        if (isNaN(target)) return;
+        this.slHighlights = {};
+        this.render();
+
+        const path = [];
+        let currIdx = -1; // -1 表示 HEAD
+        for (let lv = 3; lv >= 1; lv--) {
+          path.push({ lv, score: currIdx === -1 ? 'HEAD' : this.skipData[currIdx].score, type: 'visited' });
+          while (true) {
+            // 找当前层右侧下一个节点
+            let nextIdx = -1;
+            for (let i = currIdx + 1; i < this.skipData.length; i++) {
+              if (this.skipData[i].level >= lv) { nextIdx = i; break; }
+            }
+            if (nextIdx !== -1 && this.skipData[nextIdx].score <= target) {
+              currIdx = nextIdx;
+              const isHit = this.skipData[currIdx].score === target;
+              path.push({ lv, score: this.skipData[currIdx].score, type: isHit ? 'found' : 'visited' });
+              if (isHit) break;
+            } else {
+              break;
+            }
+          }
+        }
+
+        let found = false;
+        for (const step of path) {
+          this.slHighlights[`${step.lv}-${step.score}`] = step.type;
+          if (step.type === 'found') found = true;
+          this.render();
+          await new Promise(r => setTimeout(r, 380));
+        }
+        this.cliPrint(found ? `ZSEARCH ${target} -> 命中目标！(跳表步数: ${path.length})` : `ZSEARCH ${target} -> 未找到该分值`);
+      },
+      cliPrint(msg) {
+        const out = document.getElementById('m3-cli-out');
+        const div = document.createElement('div');
+        div.style.color = '#e2e8f0';
+        div.textContent = '> ' + msg;
+        out.appendChild(div);
+        out.scrollTop = out.scrollHeight;
+      },
+      runCLI() {
+        const input = document.getElementById('m3-cli-input');
+        const raw = input.value.trim();
+        if (!raw) return;
+        input.value = '';
+        const parts = raw.split(/\s+/);
+        const cmd = parts[0].toUpperCase();
+
+        if (cmd === 'SET' && parts[2]) {
+          this.switchTab('sds', document.querySelectorAll('.ds-tab')[0]);
+          this.sdsStr = parts[2];
+          this.sdsAlloc = parts[2].length * 2;
+          this.cliPrint(`SET ${parts[1]} ${parts[2]} -> OK`);
+          this.render();
+        } else if ((cmd === 'LPUSH' || cmd === 'RPUSH') && parts[2]) {
+          this.switchTab('list', document.querySelectorAll('.ds-tab')[1]);
+          if (cmd === 'LPUSH') this.listData.unshift(parts[2]);
+          else this.listData.push(parts[2]);
+          this.cliPrint(`${cmd} ${parts[1]} ${parts[2]} -> OK`);
+          this.render();
+        } else if (cmd === 'HSET' && parts[3]) {
+          this.switchTab('hash', document.querySelectorAll('.ds-tab')[2]);
+          this.hashSet(parts[2], parts[3]);
+        } else if (cmd === 'ZADD' && parts[3]) {
+          this.switchTab('skiplist', document.querySelectorAll('.ds-tab')[3]);
+          this.zadd(parts[2], parts[3]);
+        } else if (cmd === 'ZSEARCH' && parts[1]) {
+          this.switchTab('skiplist', document.querySelectorAll('.ds-tab')[3]);
+          this.zsearch(parts[1]);
+        } else {
+          this.cliPrint(`(error) 演示终端支持: SET / LPUSH / RPUSH / HSET / ZADD / ZSEARCH`);
+        }
+      }
+    };
+
+    /* =========================================================
+       模块四：持久化机制实验室 (RDB vs AOF)
+       ========================================================= */
+    const Mod4 = {
+      ram: { count: 1, user: 'Alice' },
+      rdbSnapshot: { count: 1, user: 'Alice' },
+      aofLog: ['SET user Alice', 'SET count 1'],
+      fsync: 'everysec',
+      writeStep: 0,
+
+      init() {
+        this.render();
+      },
+      writeData() {
+        this.writeStep++;
+        if (this.writeStep % 2 === 1) {
+          this.ram.count = (this.ram.count || 0) + 1;
+          this.aofLog.push('INCR count');
+        } else {
+          const k = 'k' + this.writeStep;
+          this.ram[k] = 'v' + this.writeStep;
+          this.aofLog.push(`SET ${k} v${this.writeStep}`);
+        }
+        document.getElementById('m4-rdb-badge').className = 'badge badge-amber';
+        document.getElementById('m4-rdb-badge').textContent = '有未快照数据';
+        this.render();
+      },
+      triggerBGSAVE() {
+        const banner = document.getElementById('m4-fork-banner');
+        banner.classList.add('show');
+        Utils.toast('📸 主进程 fork() 子进程，后台生成 dump.rdb...');
+        const copy = { ...this.ram };
+        setTimeout(() => {
+          this.rdbSnapshot = copy;
+          banner.classList.remove('show');
+          document.getElementById('m4-rdb-badge').className = 'badge badge-green';
+          document.getElementById('m4-rdb-badge').textContent = '快照已最新';
+          this.render();
+          Utils.toast('✅ dump.rdb 写入完成！');
+        }, 1100);
+      },
+      triggerRewrite() {
+        const before = this.aofLog.length;
+        const compressed = Object.entries(this.ram).map(([k, v]) => `SET ${k} ${v}`);
+        this.aofLog = compressed;
+        this.render();
+        Utils.toast(`🗜️ AOF 重写完成：日志从 ${before} 条压缩为 ${compressed.length} 条！`);
+      },
+      changeFsync(val) {
+        this.fsync = val;
+        document.getElementById('m4-aof-badge').textContent = val;
+      },
+      simulateCrash() {
+        Utils.toast('💥 模拟服务器突然断电！内存数据瞬间清空...');
+        document.getElementById('m4-ram-status').textContent = '💥 已宕机（内存清空，正在对比恢复...）';
+        document.getElementById('m4-ram-status').style.color = 'var(--redis-red)';
+        document.getElementById('m4-ram-list').innerHTML = '<span style="color:var(--redis-red); font-family:var(--font-mono);">[RAM EMPTY - POWER LOST]</span>';
+
+        setTimeout(() => {
+          const rdbKeys = Object.keys(this.rdbSnapshot).length;
+          const lostByRdb = Object.keys(this.ram).length - rdbKeys;
+          const aofLost = this.fsync === 'no' ? 1 : 0;
+
+          document.getElementById('m4-ram-status').textContent = '✅ 重启恢复完成（优先加载 AOF）';
+          document.getElementById('m4-ram-status').style.color = 'var(--green)';
+          if (aofLost && this.aofLog.length > 1) {
+            this.aofLog.pop();
+          }
+          document.getElementById('m4-rdb-note').innerHTML = `<strong style="color:var(--amber);">恢复对比：</strong>RDB 加载极快 (12ms)，但丢失了上次快照后的 ${Math.max(0, lostByRdb)} 个新 Key 变更。`;
+          document.getElementById('m4-aof-note').innerHTML = `<strong style="color:var(--green);">恢复对比：</strong>AOF 逐条重放 ${this.aofLog.length} 条指令 (耗时较慢)，策略 <code>${this.fsync}</code> ${aofLost ? '丢失最后 1 条未刷盘缓冲' : '完整恢复全部数据'}！`;
+          this.render();
+        }, 1200);
+      },
+      render() {
+        const ramBox = document.getElementById('m4-ram-list');
+        ramBox.innerHTML = Object.entries(this.ram).map(([k, v]) => {
+          const unsaved = this.rdbSnapshot[k] !== v;
+          return `<span class="kv-chip ${unsaved ? 'unsaved' : ''}">${k}=${v}${unsaved ? ' *' : ''}</span>`;
+        }).join('');
+
+        document.getElementById('m4-rdb-file').innerHTML =
+          `<div style="color:var(--green); margin-bottom:0.35rem;">[Binary Snapshot Header: REDIS0011]</div>` +
+          Object.entries(this.rdbSnapshot).map(([k, v]) => `<div>0x00 "${k}" => "${v}"</div>`).join('');
+
+        document.getElementById('m4-aof-file').innerHTML =
+          this.aofLog.map((line, i) => `<div><span style="color:var(--text-muted);">${i + 1}.</span> ${line}</div>`).join('');
+      }
+    };
+
+    /* =========================================================
+       模块五：TTL 过期删除 & LRU 淘汰
+       ========================================================= */
+    const Mod5 = {
+      maxCap: 5,
+      // 数组头部 = MRU (最近使用)，尾部 = LRU (最久未用)
+      items: [],
+      autoSweepTimer: null,
+
+      init() {
+        this.addPreset('session:1', 'Tom', 12);
+        this.addPreset('config:ui', 'dark', -1);
+        this.addPreset('token:9', 'xyz', 7);
+        this.render();
+        setInterval(() => this.tick(), 250);
+      },
+      addPreset(key, val, ttlSec) {
+        const now = Date.now();
+        this.items.unshift({
+          key, val,
+          ttlMax: ttlSec,
+          expireAt: ttlSec > 0 ? now + ttlSec * 1000 : null,
+          expired: false
+        });
+      },
+      addKey() {
+        const keyIn = document.getElementById('m5-key');
+        const valIn = document.getElementById('m5-val');
+        const ttl = Number(document.getElementById('m5-ttl').value);
+        const key = keyIn.value.trim() || ('key:' + Math.floor(Math.random() * 90 + 10));
+        const val = valIn.value.trim() || ('val_' + Math.floor(Math.random() * 99));
+        keyIn.value = '';
+        valIn.value = '';
+
+        // 若已存在则更新并移到头部
+        const existIdx = this.items.findIndex(i => i.key === key);
+        if (existIdx !== -1) this.items.splice(existIdx, 1);
+
+        // 内存满 -> 触发 LRU 淘汰尾部
+        if (this.items.length >= this.maxCap) {
+          const evicted = this.items.pop();
+          Utils.toast(`🚨 内存已满 (5/5)！LRU 淘汰最久未使用的 [${evicted.key}]`);
+          Utils.log('m5-logs', `内存触发 maxmemory 上限 -> LRU 淘汰最冷 Key: ${evicted.key}`, 'err');
+        }
+
+        const now = Date.now();
+        this.items.unshift({
+          key, val,
+          ttlMax: ttl,
+          expireAt: ttl > 0 ? now + ttl * 1000 : null,
+          expired: false
+        });
+        Utils.log('m5-logs', `SET ${key} = ${val} (${ttl > 0 ? 'TTL ' + ttl + 's' : '永不过期'})`, 'info');
+        this.render();
+      },
+      accessKey(key) {
+        const idx = this.items.findIndex(i => i.key === key);
+        if (idx === -1) return;
+        const item = this.items[idx];
+
+        // 惰性删除演示
+        if (item.expired) {
+          this.items.splice(idx, 1);
+          Utils.toast(`⚡ 触发「惰性删除」：[${key}] 已过期，访问时瞬间清理！`);
+          Utils.log('m5-logs', `GET ${key} -> 发现已过期，触发【惰性删除】并返回 (nil)`, 'warn');
+          this.render();
+          return;
+        }
+
+        // 命中并移至 MRU 头部
+        this.items.splice(idx, 1);
+        this.items.unshift(item);
+        Utils.log('m5-logs', `GET ${key} -> 命中！已移至 LRU 链表头部 (最活跃)`, 'ok');
+        this.render(key);
+      },
+      periodicSweep() {
+        const before = this.items.length;
+        const removed = [];
+        this.items = this.items.filter(item => {
+          if (item.expired) { removed.push(item.key); return false; }
+          return true;
+        });
+        if (removed.length > 0) {
+          Utils.toast(`🧹 定期删除清理了 ${removed.length} 个过期 Key`);
+          Utils.log('m5-logs', `【定期删除】抽查清理过期 Key: ${removed.join(', ')}`, 'warn');
+          this.render();
+        } else {
+          Utils.log('m5-logs', '【定期删除】本次随机抽查未发现过期 Key', 'info');
+        }
+      },
+      toggleAutoSweep(on) {
+        if (on) {
+          this.autoSweepTimer = setInterval(() => this.periodicSweep(), 4000);
+          Utils.toast('已开启自动定期抽查 (每 4 秒)');
+        } else {
+          clearInterval(this.autoSweepTimer);
+        }
+      },
+      tick() {
+        const now = Date.now();
+        let changed = false;
+        this.items.forEach(item => {
+          if (item.expireAt && now >= item.expireAt && !item.expired) {
+            item.expired = true;
+            changed = true;
+            Utils.log('m5-logs', `Key [${item.key}] TTL 归零！暂留内存等待惰性/定期删除`, 'warn');
+          }
+        });
+        if (document.getElementById('mod-5').classList.contains('active')) {
+          this.render();
+        }
+      },
+      render(flashKey = null) {
+        const box = document.getElementById('m5-slots');
+        document.getElementById('m5-cap-badge').textContent = `已用 ${this.items.length} / ${this.maxCap}`;
+        const now = Date.now();
+        let html = '';
+
+        for (let i = 0; i < this.maxCap; i++) {
+          const item = this.items[i];
+          if (!item) {
+            html += `<div class="lru-card empty">空闲内存槽位 #${i + 1}</div>`;
+            continue;
+          }
+          const isMRU = i === 0;
+          const isLRU = i === this.items.length - 1 && this.items.length > 1;
+          const rankLabel = isMRU ? 'MRU 最活跃' : isLRU ? 'LRU 待淘汰' : `活跃度 #${i + 1}`;
+          const rankCls = isMRU ? 'mru' : isLRU ? 'lru' : '';
+
+          let ttlText = '永不过期';
+          let pct = 100;
+          if (item.expireAt) {
+            const left = Math.max(0, (item.expireAt - now) / 1000);
+            ttlText = item.expired ? '已过期 (待清理)' : `TTL: ${left.toFixed(1)}s`;
+            pct = Math.max(0, (left / item.ttlMax) * 100);
+          }
+
+          html += `
+            <div class="lru-card ${item.expired ? 'expired' : ''} ${flashKey === item.key ? 'hit-flash' : ''}">
+              <span class="lru-rank ${rankCls}">${rankLabel}</span>
+              <div style="font-family:var(--font-mono); font-weight:700; font-size:0.95rem; color:#fff;">${item.key}</div>
+              <div style="font-family:var(--font-mono); font-size:0.78rem; color:var(--text-secondary);">val: "${item.val}"</div>
+              <div style="font-size:0.74rem; color:${item.expired ? 'var(--amber)' : 'var(--cyan)'}; font-family:var(--font-mono);">${ttlText}</div>
+              <div class="ttl-bar-bg"><div class="ttl-bar-fill ${pct < 30 ? 'danger' : ''}" style="width:${pct}%"></div></div>
+              <button class="btn btn-ghost" style="padding:0.35rem; font-size:0.76rem; margin-top:0.25rem;" onclick="Mod5.accessKey('${item.key}')">
+                ${item.expired ? 'GET (触发惰性删除)' : 'GET 访问 (刷新 LRU)'}
+              </button>
+            </div>
+          `;
+        }
+        box.innerHTML = html;
+      }
+    };
+
+    // 页面加载完成后初始化所有模块
+    window.onload = function () {
+      Mod3.init();
+      Mod4.init();
+      Mod5.init();
+    };
+  </script>
+</body>
+</html>

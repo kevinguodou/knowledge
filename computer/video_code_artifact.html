@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频工程实验室 · 交互式视频原理解析</title>
+  <!-- 加载 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 加载 Google Fonts: Inter 与 JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#090d16',
+              panel: '#111827',
+              card: '#161f32',
+              border: '#23314d',
+              cyan: '#06b6d4',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              rose: '#f43f5e'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 自定义滚动条与滑块样式，营造硬件示波器/调色台质感 */
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.06) 0%, transparent 45%);
+    }
+
+    /* 细微网格背景纹理 */
+    .bg-grid-pattern {
+      background-size: 28px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(35, 49, 77, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(35, 49, 77, 0.25) 1px, transparent 1px);
+    }
+
+    /* 自定义 Range 滑块 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #06b6d4;
+      border: 2px solid #cffafe;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #22d3ee;
+    }
+
+    /* 琥珀色滑块变体 */
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #f59e0b;
+      border-color: #fef3c7;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+    }
+    /* RGB 滑块变体 */
+    input[type="range"].red-slider::-webkit-slider-thumb { background: #ef4444; border-color: #fee2e2; box-shadow: 0 0 8px rgba(239,68,68,0.7); }
+    input[type="range"].green-slider::-webkit-slider-thumb { background: #22c55e; border-color: #dcfce7; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
+    input[type="range"].blue-slider::-webkit-slider-thumb { background: #3b82f6; border-color: #dbeafe; box-shadow: 0 0 8px rgba(59,130,246,0.7); }
+
+    /* 发光边框效果 */
+    .glow-cyan {
+      box-shadow: 0 0 20px -5px rgba(6, 182, 212, 0.25);
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #05080f;
+      border: 1px solid #23314d;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-grid-pattern antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-[#090d16]/85 border-b border-lab-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <!-- 实验室品牌标识 -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">视频工程实验室</h1>
+              <span class="px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 rounded-full">INTERACTIVE LAB</span>
+            </div>
+            <p class="text-xs text-slate-400">从静止画面到流畅影像：动手拆解数字视频的四大底层物理与编码原理</p>
+          </div>
+        </div>
+
+        <!-- 四大模块快捷标签导航 -->
+        <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar" id="tab-nav">
+          <button data-tab="mod-fps" class="tab-btn active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex items-center gap-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm">
+            <span class="font-mono text-xs opacity-75">01</span> 视觉暂留与帧率
+          </button>
+          <button data-tab="mod-pixel" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+            <span class="font-mono text-xs opacity-75">02</span> 像素与 RGB 合成
+          </button>
+          <button data-tab="mod-scan" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+            <span class="font-mono text-xs opacity-75">03</span> 隔行与逐行扫描
+          </button>
+          <button data-tab="mod-codec" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+            <span class="font-mono text-xs opacity-75">04</span> I帧/P帧压缩原理
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+
+    <!-- ===================================================================== -->
+    <!-- 模块 1：视觉暂留与帧率 (FPS & 运动幻觉)                                  -->
+    <!-- ===================================================================== -->
+    <section id="mod-fps" class="lab-module space-y-5">
+      <!-- 模块标题与通俗原理解析卡片 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-lab-border/80 pb-4 mb-5">
+          <div>
+            <div class="inline-flex items-center gap-2 text-cyan-400 font-mono text-xs font-semibold mb-1">
+              <span>EXPERIMENT 01</span>
+              <span>•</span>
+              <span>TEMPORAL SAMPLING (时间采样)</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">视觉暂留与帧率 (FPS)：大脑如何把“连环画”脑补成动作？</h2>
+          </div>
+          <!-- 实时遥测数据看板 -->
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">当前帧率 (FPS)</div>
+              <div class="font-mono text-lg font-bold text-cyan-400"><span id="fps-display-val">24</span> <span class="text-xs font-normal text-slate-400">帧/秒</span></div>
+            </div>
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">单帧停留间隔</div>
+              <div class="font-mono text-lg font-bold text-amber-400"><span id="fps-interval-val">41.7</span> <span class="text-xs font-normal text-slate-400">ms</span></div>
+            </div>
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">累计播放帧数</div>
+              <div class="font-mono text-lg font-bold text-emerald-400" id="fps-frame-counter">0</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-300 leading-relaxed mb-6">
+          <strong class="text-cyan-300">核心原理：</strong>视频本质上并不是连续流动的，而是一连串<strong class="text-white">完全静止的照片（帧，Frame）</strong>在快速翻页。当每秒翻过的照片达到 <span class="font-mono text-amber-300">12~24 张</span> 以上时，人眼的视神经残留与大脑的“似动现象”会自动填补画面之间的空隙，产生连贯运动的错觉。试着把帧率调低，或开启“洋葱皮残影”来戳穿这个视觉魔术！
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 左侧 Canvas 实验画布 -->
+          <div class="lg:col-span-7 space-y-3">
+            <div class="canvas-container aspect-[16/10] glow-cyan">
+              <canvas id="canvas-fps"></canvas>
+              <!-- 画布左上角实时状态角标 -->
+              <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+                <span id="fps-status-badge" class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 backdrop-blur-sm">
+                  ● RUNNING · 电影标准
+                </span>
+              </div>
+              <!-- 右下角提示 -->
+              <div class="absolute bottom-3 right-3 text-[11px] font-mono text-slate-400 bg-black/60 px-2.5 py-1 rounded-md backdrop-blur-sm pointer-events-none">
+                提示：暂停后可点击“单步下一帧”逐张观察静态画面
+              </div>
+            </div>
+
+            <!-- 底部播放与单步步进控制条 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-lab-card border border-lab-border rounded-xl p-3">
+              <div class="flex items-center gap-2">
+                <button id="btn-fps-playpause" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-md shadow-cyan-900/30">
+                  <span id="fps-play-icon">⏸</span> <span id="fps-play-text">暂停播放</span>
+                </button>
+                <button id="btn-fps-step" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+                  <span>⏭</span> 单步下一帧 (+1 Frame)
+                </button>
+              </div>
+              <button id="btn-fps-reset" class="px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                重置计数器
+              </button>
+            </div>
+          </div>
+
+          <!-- 右侧交互参数控制台 -->
+          <div class="lg:col-span-5 bg-lab-card border border-lab-border rounded-xl p-4 sm:p-5 space-y-5">
+            <!-- 1. 运动物体切换 -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">1. 选择观察实验对象</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-scene="both" class="fps-scene-btn active py-2 px-2.5 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+                  双物体对比
+                </button>
+                <button data-scene="ball" class="fps-scene-btn py-2 px-2.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+                  物理弹跳球
+                </button>
+                <button data-scene="wheel" class="fps-scene-btn py-2 px-2.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+                  高速旋转风车
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. 帧率滑块与预设 -->
+            <div>
+              <div class="flex justify-between items-center mb-2">
+                <label for="slider-fps" class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. 调节采集/播放帧率 (FPS)</label>
+                <span class="font-mono text-sm font-bold text-cyan-400" id="slider-fps-label">24 FPS</span>
+              </div>
+              <input id="slider-fps" type="range" min="1" max="60" value="24" class="w-full mb-3" />
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button data-fps="1" class="fps-preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">
+                  <div class="font-mono font-bold text-rose-400">1 FPS</div>
+                  <div class="text-[10px] text-slate-400">幻灯片卡顿</div>
+                </button>
+                <button data-fps="12" class="fps-preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">
+                  <div class="font-mono font-bold text-amber-400">12 FPS</div>
+                  <div class="text-[10px] text-slate-400">手绘动画一拍二</div>
+                </button>
+                <button data-fps="24" class="fps-preset-btn py-1.5 px-2 rounded-lg bg-cyan-500/20 border border-cyan-500/50 text-xs text-cyan-200 transition">
+                  <div class="font-mono font-bold text-cyan-300">24 FPS</div>
+                  <div class="text-[10px] text-cyan-200/70">电影工业标准</div>
+                </button>
+                <button data-fps="60" class="fps-preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">
+                  <div class="font-mono font-bold text-emerald-400">60 FPS</div>
+                  <div class="text-[10px] text-slate-400">丝滑高帧率</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 3. 视觉辅助工具（洋葱皮残影 & 频闪车轮效应） -->
+            <div class="space-y-3 pt-2 border-t border-lab-border">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">3. 物理现象实验室工具</label>
+              
+              <!-- 洋葱皮残影开关 -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-lab-bg border border-lab-border cursor-pointer hover:border-cyan-500/40 transition">
+                <div>
+                  <div class="text-sm font-medium text-white">开启“洋葱皮残影” (Onion Skin)</div>
+                  <div class="text-xs text-slate-400">保留前 4 帧的半透明轨迹，暴露帧与帧的离散跳跃</div>
+                </div>
+                <input type="checkbox" id="toggle-onion" checked class="w-5 h-5 accent-cyan-500 rounded cursor-pointer" />
+              </label>
+
+              <!-- 车轮效应一键演示 -->
+              <button id="btn-wagon-wheel" class="w-full p-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-left transition flex items-center justify-between group">
+                <div>
+                  <div class="text-sm font-semibold text-amber-300 flex items-center gap-1.5">
+                    <span>⚡</span> 触发“频闪/车轮倒转效应”演示
+                  </div>
+                  <div class="text-xs text-slate-300 mt-0.5">当车轮转速接近采样帧率时，视觉上会静止甚至倒转！</div>
+                </div>
+                <span class="text-xs font-mono px-2 py-1 rounded bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-slate-950 transition">体验</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 模块 2：像素矩阵与 RGB 三原色合成 (空间采样)                           -->
+    <!-- ===================================================================== -->
+    <section id="mod-pixel" class="lab-module space-y-5">
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-lab-border/80 pb-4 mb-5">
+          <div>
+            <div class="inline-flex items-center gap-2 text-cyan-400 font-mono text-xs font-semibold mb-1">
+              <span>EXPERIMENT 02</span>
+              <span>•</span>
+              <span>SPATIAL SAMPLING & ADDITIVE COLOR (空间采样与加色法)</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">像素矩阵与 RGB 三原色：屏幕是如何用红绿蓝“骗”出万物的？</h2>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">采样网格分辨率</div>
+              <div class="font-mono text-lg font-bold text-cyan-400" id="pixel-res-badge">32 × 32</div>
+            </div>
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">单帧总像素点数</div>
+              <div class="font-mono text-lg font-bold text-amber-400" id="pixel-total-badge">1,024 px</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-300 leading-relaxed mb-6">
+          <strong class="text-cyan-300">核心原理：</strong>每一帧画面在空间上都被切分成无数个微小的方格，叫做<strong class="text-white">像素 (Pixel)</strong>。而每一个像素内部，其实并没有白色或黄色发光体，而是由 <strong class="text-rose-400">红 (R)</strong>、<strong class="text-emerald-400">绿 (G)</strong>、<strong class="text-blue-400">蓝 (B)</strong> 三个微型子像素灯珠组成。通过调节这三盏灯的亮度（<span class="font-mono">0 ~ 255</span>），就能混合出 <span class="font-mono text-amber-300">256 × 256 × 256 = 1,677 万</span> 种色彩！
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 左侧：动态像素矩阵画布 -->
+          <div class="lg:col-span-7 space-y-3">
+            <div class="canvas-container aspect-square sm:aspect-[16/11] cursor-crosshair">
+              <canvas id="canvas-pixel"></canvas>
+              <div class="absolute top-3 left-3 bg-black/70 backdrop-blur-sm border border-slate-700/80 px-3 py-1.5 rounded-lg text-xs text-slate-200 pointer-events-none">
+                🔍 <span class="text-cyan-300 font-medium">移动鼠标或点击画面</span>，用放大镜解剖任意像素的 RGB 子灯珠
+              </div>
+              <div class="absolute bottom-3 left-3 font-mono text-xs bg-black/70 px-2.5 py-1 rounded text-amber-300 pointer-events-none" id="pixel-coord-hud">
+                锁定像素坐标: (16, 16)
+              </div>
+            </div>
+
+            <!-- 分辨率切换栏 -->
+            <div class="bg-lab-card border border-lab-border rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-300">网格清晰度（空间采样率）：</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button data-res="8" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition">8×8 (马赛克)</button>
+                <button data-res="16" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition">16×16</button>
+                <button data-res="32" class="res-btn active px-3 py-1.5 rounded-lg text-xs font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 transition">32×32</button>
+                <button data-res="64" class="res-btn px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition">64×64 (细腻)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：RGB 亚像素显微镜 + 手动调色台 -->
+          <div class="lg:col-span-5 bg-lab-card border border-lab-border rounded-xl p-4 sm:p-5 space-y-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                RGB 亚像素硬件显微镜
+              </h3>
+              <span id="rgb-mode-tag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                实时取样模式
+              </span>
+            </div>
+
+            <!-- 亚像素灯珠物理模拟区 + 最终合成色对比 -->
+            <div class="grid grid-cols-2 gap-4 items-center bg-lab-bg p-4 rounded-xl border border-lab-border">
+              <!-- 模拟放大镜下的三色子像素发光条 -->
+              <div class="flex flex-col items-center">
+                <div class="w-28 h-28 rounded-xl bg-black border-2 border-slate-700 p-2 grid grid-cols-3 gap-1.5 shadow-inner relative overflow-hidden">
+                  <div id="subpixel-r" class="rounded-md transition-colors duration-75" style="background-color: rgb(255,0,0); box-shadow: 0 0 12px rgba(255,0,0,0.6);"></div>
+                  <div id="subpixel-g" class="rounded-md transition-colors duration-75" style="background-color: rgb(0,200,0); box-shadow: 0 0 12px rgba(0,200,0,0.6);"></div>
+                  <div id="subpixel-b" class="rounded-md transition-colors duration-75" style="background-color: rgb(0,120,255); box-shadow: 0 0 12px rgba(0,120,255,0.6);"></div>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-2">显微镜下子像素灯珠</span>
+              </div>
+
+              <!-- 远看人眼融合后的颜色 -->
+              <div class="flex flex-col items-center">
+                <div id="mixed-color-preview" class="w-28 h-28 rounded-xl border-2 border-white/20 shadow-lg transition-colors duration-75 flex items-end justify-center p-2" style="background-color: rgb(255, 200, 120);">
+                  <span id="hex-code-display" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-black/60 text-white backdrop-blur-sm">#FFC878</span>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-2">人眼远看混合纯色</span>
+              </div>
+            </div>
+
+            <!-- 手动拖动 R / G / B 滑块实验 -->
+            <div class="space-y-3.5 pt-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-300">手动调节三原色通道亮度 (0 - 255)：</span>
+                <button id="btn-resume-sampling" class="hidden text-xs text-cyan-400 hover:text-cyan-300 underline">恢复画布取样</button>
+              </div>
+
+              <!-- R 滑块 -->
+              <div>
+                <div class="flex justify-between text-xs font-mono mb-1">
+                  <span class="text-rose-400 font-semibold">R · 红色通道 (Red)</span>
+                  <span id="val-r" class="text-white font-bold">255</span>
+                </div>
+                <input id="slider-r" type="range" min="0" max="255" value="255" class="w-full red-slider" />
+              </div>
+
+              <!-- G 滑块 -->
+              <div>
+                <div class="flex justify-between text-xs font-mono mb-1">
+                  <span class="text-emerald-400 font-semibold">G · 绿色通道 (Green)</span>
+                  <span id="val-g" class="text-white font-bold">200</span>
+                </div>
+                <input id="slider-g" type="range" min="0" max="255" value="200" class="w-full green-slider" />
+              </div>
+
+              <!-- B 滑块 -->
+              <div>
+                <div class="flex justify-between text-xs font-mono mb-1">
+                  <span class="text-blue-400 font-semibold">B · 蓝色通道 (Blue)</span>
+                  <span id="val-b" class="text-white font-bold">120</span>
+                </div>
+                <input id="slider-b" type="range" min="0" max="255" value="120" class="w-full blue-slider" />
+              </div>
+
+              <!-- 快捷混色实验预设 -->
+              <div class="pt-2 flex flex-wrap gap-1.5">
+                <span class="text-[11px] text-slate-400 self-center mr-1">混色考考你：</span>
+                <button data-rgb="255,255,0" class="rgb-preset px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-yellow-300 border border-slate-700">红+绿 = 黄</button>
+                <button data-rgb="0,255,255" class="rgb-preset px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700">绿+蓝 = 青</button>
+                <button data-rgb="255,0,255" class="rgb-preset px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-fuchsia-300 border border-slate-700">红+蓝 = 品红</button>
+                <button data-rgb="255,255,255" class="rgb-preset px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white border border-slate-700">全满 = 纯白</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 模块 3：扫描方式：隔行扫描 vs 逐行扫描 (Interlaced vs Progressive)      -->
+    <!-- ===================================================================== -->
+    <section id="mod-scan" class="lab-module space-y-5">
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-lab-border/80 pb-4 mb-5">
+          <div>
+            <div class="inline-flex items-center gap-2 text-amber-400 font-mono text-xs font-semibold mb-1">
+              <span>EXPERIMENT 03</span>
+              <span>•</span>
+              <span>RASTER SCANNING (光栅扫描机制)</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">隔行扫描 (1080i) vs 逐行扫描 (1080p)：为什么老电视看球赛会有“拉丝锯齿”？</h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-mono text-amber-300">
+              i = Interlaced (隔行) &nbsp;|&nbsp; p = Progressive (逐行)
+            </span>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-300 leading-relaxed mb-6">
+          <strong class="text-amber-300">核心原理：</strong>早期模拟电视带宽有限，为了在不增加数据量的前提下让画面看起来不闪烁，工程师发明了<strong class="text-white">隔行扫描</strong>：每次只刷新一半的扫描线（先扫 <span class="text-cyan-300 font-mono">1, 3, 5...</span> 奇数行组成“顶场”，再扫 <span class="text-amber-300 font-mono">2, 4, 6...</span> 偶数行组成“底场”）。但当物体快速移动时，奇数行和偶数行拍到的是物体在不同时刻的位置，合在一起就会产生明显的<strong class="text-rose-400">梳状锯齿伪影 (Combing Artifact)</strong>！
+        </p>
+
+        <!-- 双屏实时对比画布 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+          <!-- 左侧：隔行扫描 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                隔行扫描 (Interlaced · 奇偶分场)
+              </span>
+              <span id="scan-interlace-field" class="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                当前扫描：奇数场 (Odd)
+              </span>
+            </div>
+            <div class="canvas-container aspect-[16/10]">
+              <canvas id="canvas-scan-interlaced"></canvas>
+            </div>
+            <p class="text-xs text-slate-400 px-1">观察高速移动的方块边缘：由于奇偶行刷新存在时间差，边缘出现明显的“百叶窗”拉丝错位。</p>
+          </div>
+
+          <!-- 右侧：逐行扫描 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-sm font-bold text-cyan-400 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+                逐行扫描 (Progressive · 从上到下完整刷新)
+              </span>
+              <span class="font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                现代标准 (720p / 1080p / 4K)
+              </span>
+            </div>
+            <div class="canvas-container aspect-[16/10]">
+              <canvas id="canvas-scan-progressive"></canvas>
+            </div>
+            <p class="text-xs text-slate-400 px-1">每一帧从第 1 行连续依次扫描到最后一行，整个画面处于同一时间点，运动边缘锐利清晰。</p>
+          </div>
+        </div>
+
+        <!-- 扫描速度与物体运动速度控制器 -->
+        <div class="bg-lab-card border border-lab-border rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1.5">
+              <span class="text-slate-300">电子枪扫描光束速度（慢动作放大镜）</span>
+              <span id="scan-speed-label" class="font-mono text-cyan-400">中速演示</span>
+            </div>
+            <input id="slider-scan-speed" type="range" min="1" max="10" value="4" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1.5">
+              <span class="text-slate-300">画面中物体水平移动速度</span>
+              <span id="obj-speed-label" class="font-mono text-amber-400">高速运动</span>
+            </div>
+            <input id="slider-obj-speed" type="range" min="0" max="10" value="7" class="w-full amber-slider" />
+          </div>
+
+          <div class="flex items-center justify-end gap-2">
+            <button id="btn-scan-freeze" class="w-full md:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-semibold text-white transition flex items-center justify-center gap-2">
+              <span>🔍</span> <span id="scan-freeze-text">定格抓拍对比锯齿</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 模块 4：视频压缩原理：I帧、P帧与帧间差异 (时间冗余压缩)                  -->
+    <!-- ===================================================================== -->
+    <section id="mod-codec" class="lab-module space-y-5">
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-lab-border/80 pb-4 mb-5">
+          <div>
+            <div class="inline-flex items-center gap-2 text-emerald-400 font-mono text-xs font-semibold mb-1">
+              <span>EXPERIMENT 04</span>
+              <span>•</span>
+              <span>INTER-FRAME COMPRESSION (时间冗余与 GOP 编码)</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">I帧、P帧与帧间压缩：为什么 2 小时的 4K 电影只需要几个 GB？</h2>
+          </div>
+          <!-- 实时压缩比计算卡片 -->
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <div class="bg-lab-bg border border-lab-border rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">未压缩原始码率 (1080p60)</div>
+              <div class="font-mono text-base sm:text-lg font-bold text-rose-400 line-through opacity-80">3.0 Gbps</div>
+            </div>
+            <div class="bg-lab-bg border border-emerald-500/40 rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-slate-400">H.264/H.265 压缩后估算</div>
+              <div class="font-mono text-base sm:text-lg font-bold text-emerald-400"><span id="compressed-bitrate">18.5</span> Mbps</div>
+            </div>
+            <div class="bg-emerald-500/15 border border-emerald-500/40 rounded-xl px-3.5 py-2">
+              <div class="text-[11px] text-emerald-300">体积压缩比</div>
+              <div class="font-mono text-base sm:text-lg font-bold text-white" id="compression-ratio">162 : 1</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-300 leading-relaxed mb-6">
+          <strong class="text-emerald-300">核心原理：</strong>如果把 1080p 60帧视频的每一帧都原封不动存下来，1 分钟就要占掉 <strong class="text-rose-400">22 GB</strong> 硬盘！聪明如 H.264/H.265 编码器发现：<strong class="text-white">相邻两帧之间 90% 以上的背景根本没动</strong>。因此它每隔一段才存一张完整照片（<strong class="text-amber-400">I帧 · 关键帧</strong>），中间的帧只记录“相比上一帧哪里发生了变化”（<strong class="text-cyan-400">P帧 · 预测帧</strong>）。切换到下方<strong class="text-cyan-300">“帧间差异视图”</strong>，看看编码器眼里的世界！
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 左侧：正常渲染 vs 帧间差异残差视图 -->
+          <div class="lg:col-span-7 space-y-3">
+            <div class="canvas-container aspect-[16/10]">
+              <canvas id="canvas-codec"></canvas>
+              <!-- 帧类型动态标签 -->
+              <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+                <span id="current-frame-type-badge" class="px-3 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500 text-slate-950 shadow-lg">
+                  I-FRAME (关键帧 · 完整画面)
+                </span>
+                <span id="codec-view-badge" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-black/70 text-slate-300 border border-slate-700 backdrop-blur-sm">
+                  人眼观看视角
+                </span>
+              </div>
+            </div>
+
+            <!-- 视图模式切换按钮组 -->
+            <div class="grid grid-cols-2 gap-3">
+              <button id="btn-view-normal" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 transition flex items-center justify-center gap-2">
+                <span>👁️</span> 正常渲染画面（解码后）
+              </button>
+              <button id="btn-view-diff" class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-lab-card hover:bg-slate-800 text-slate-300 border border-lab-border transition flex items-center justify-center gap-2">
+                <span>🧬</span> 帧间差异视图 (P帧残差视角)
+              </button>
+            </div>
+          </div>
+
+          <!-- 右侧：GOP 结构时间轴与编码参数台 -->
+          <div class="lg:col-span-5 bg-lab-card border border-lab-border rounded-xl p-4 sm:p-5 space-y-5">
+            <!-- GOP 关键帧间隔调节 -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="slider-gop" class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. 调节关键帧间隔 (GOP 长度)</label>
+                <span class="font-mono text-sm font-bold text-amber-400">每 <span id="gop-val-label">12</span> 帧插入 1 个 I帧</span>
+              </div>
+              <input id="slider-gop" type="range" min="2" max="30" value="12" class="w-full amber-slider mb-2" />
+              <p class="text-xs text-slate-400">
+                GOP 越长，完整 I帧越少，文件体积越小；但拖动视频进度条时，播放器必须回溯找到最近的 I帧才能解码。
+              </p>
+            </div>
+
+            <!-- 实时编码数据流码率柱状图（可视化 I帧 高峰 vs P帧 低谷） -->
+            <div class="bg-lab-bg border border-lab-border rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-300">实时 GOP 码流数据包大小监控</span>
+                <div class="flex items-center gap-3 font-mono text-[11px]">
+                  <span class="flex items-center gap-1 text-amber-400"><i class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></i> I帧(全图)</span>
+                  <span class="flex items-center gap-1 text-cyan-400"><i class="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block"></i> P帧(仅差异)</span>
+                </div>
+              </div>
+              
+              <!-- 动态柱状条容器 -->
+              <div id="gop-bars-container" class="h-28 flex items-end gap-1 pt-4 px-1 border-b border-slate-800">
+                <!-- 由 JS 动态生成当前帧序列的数据体积柱 -->
+              </div>
+              <div class="flex justify-between text-[11px] font-mono text-slate-500">
+                <span>← 较早帧</span>
+                <span id="current-packet-size" class="text-slate-300">当前帧数据包: 145 KB</span>
+                <span>最新编码帧 →</span>
+              </div>
+            </div>
+
+            <!-- 画面运动复杂度调节 -->
+            <div class="pt-1 border-t border-lab-border">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-xs font-semibold text-slate-300">2. 模拟画面动态复杂度（影响 P帧大小）</label>
+                <span id="motion-complexity-label" class="font-mono text-xs text-cyan-400">单物体移动 (低码率)</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-motion-low" class="py-2 px-3 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+                  静止背景 + 单飞船 (省流量)
+                </button>
+                <button id="btn-motion-high" class="py-2 px-3 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+                  流星雨爆发 (画面剧变)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 页脚实验室总结 -->
+  <footer class="border-t border-lab-border bg-[#070a12] py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div>
+        <span class="text-slate-300 font-semibold">视频工程实验室</span> · 探索时间采样、空间像素、光栅扫描与时空冗余压缩的交互式科普平台
+      </div>
+      <div class="font-mono">
+        HTML5 Canvas 2D Real-time Engine · 100% Client-side
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- 核心交互与实时 Canvas 渲染引擎脚本                                       -->
+  <!-- ======================================================================= -->
+  <script>
+    /**
+     * 工具函数：适配高分屏 (Retina / HiDPI) 的响应式 Canvas 尺寸设置
+     */
+    function resizeCanvasToDisplaySize(canvas) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.floor(rect.width * dpr);
+      const height = Math.floor(rect.height * dpr);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * 顶部导航平滑滚动与高亮状态同步
+     */
+    function initNavigation() {
+      const buttons = document.querySelectorAll('.tab-btn');
+      const sections = document.querySelectorAll('.lab-module');
+
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-tab');
+          const targetEl = document.getElementById(targetId);
+          if (targetEl) {
+            const headerOffset = 84;
+            const elementPosition = targetEl.getBoundingClientRect().top;
+            const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+            window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+          }
+        });
+      });
+
+      // 滚动监听自动切换当前激活标签
+      window.addEventListener('scroll', () => {
+        let currentId = 'mod-fps';
+        sections.forEach(sec => {
+          const top = sec.offsetTop - 140;
+          if (window.scrollY >= top) {
+            currentId = sec.id;
+          }
+        });
+        buttons.forEach(btn => {
+          const isMatch = btn.getAttribute('data-tab') === currentId;
+          btn.classList.toggle('bg-cyan-500/20', isMatch);
+          btn.classList.toggle('text-cyan-300', isMatch);
+          btn.classList.toggle('border-cyan-500/40', isMatch);
+          btn.classList.toggle('text-slate-400', !isMatch);
+          btn.classList.toggle('border-transparent', !isMatch);
+        });
+      }, { passive: true });
+    }
+
+    /* =========================================================================
+       实验室 01：视觉暂留与帧率 (FPS & 运动幻觉)
+       ========================================================================= */
+    const FpsLab = (() => {
+      const canvas = document.getElementById('canvas-fps');
+      const ctx = canvas.getContext('2d');
+
+      // 实验状态
+      let targetFps = 24;
+      let isPlaying = true;
+      let showOnionSkin = true;
+      let sceneMode = 'both'; // 'both' | 'ball' | 'wheel'
+      let wheelSpeedMultiplier = 1.0; // 正常转速，点击车轮效应时会调整为同步频闪转速
+      let wagonWheelActive = false;
+
+      // 物理时间与采样帧历史
+      let simTime = 0; // 连续物理世界时间（秒）
+      let lastRenderTimestamp = 0;
+      let accumulator = 0;
+      let frameCount = 0;
+      let frameHistory = []; // 存储最近几帧的物理快照用于洋葱皮残影
+
+      // DOM 元素引用
+      const elDisplayFps = document.getElementById('fps-display-val');
+      const elInterval = document.getElementById('fps-interval-val');
+      const elCounter = document.getElementById('fps-frame-counter');
+      const elSlider = document.getElementById('slider-fps');
+      const elSliderLabel = document.getElementById('slider-fps-label');
+      const elStatusBadge = document.getElementById('fps-status-badge');
+
+      // 计算给定物理时间 t 下的物体状态
+      function computeWorldState(t) {
+        // 1. 弹跳小球（带水平往复与抛物线重力挤压形变）
+        const period = 1.6; // 单次弹跳周期（秒）
+        const localT = (t % period) / period; // 0 ~ 1
+        // 抛物线高度：4 * u * (1 - u)
+        const bounceHeight = 4 * localT * (1 - localT);
+        // 触地瞬间挤压形变
+        let squashX = 1, squashY = 1;
+        if (localT < 0.08) {
+          const factor = 1 - (localT / 0.08);
+          squashX = 1 + 0.35 * factor;
+          squashY = 1 - 0.32 * factor;
+        } else if (localT > 0.92) {
+          const factor = (localT - 0.92) / 0.08;
+          squashX = 1 + 0.35 * factor;
+          squashY = 1 - 0.32 * factor;
+        }
+        // 水平位置在 0.15 ~ 0.85 之间三角波往复
+        const cycle = (t * 0.25) % 2;
+        const normX = cycle <= 1 ? cycle : 2 - cycle;
+
+        // 2. 旋转风车/车轮（8根辐条，其中1根高亮为红色基准辐条）
+        // 如果开启车轮效应，设定转速略低于 24Hz 的 1/8 周期（产生明显倒转幻觉）
+        const angularVel = wagonWheelActive ? (Math.PI * 2 * 2.82) : (Math.PI * 2 * 1.15 * wheelSpeedMultiplier);
+        const wheelAngle = t * angularVel;
+
+        return { bounceHeight, squashX, squashY, normX, wheelAngle, t };
+      }
+
+      // 捕获一帧新画面并推入历史栈
+      function captureDiscreteFrame() {
+        const snapshot = computeWorldState(simTime);
+        frameHistory.push(snapshot);
+        if (frameHistory.length > 5) {
+          frameHistory.shift();
+        }
+        frameCount++;
+        elCounter.textContent = frameCount;
+      }
+
+      // 绘制单个快照（支持不同透明度用于洋葱皮）
+      function drawSnapshot(snap, alpha, isCurrent) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // 绘制弹跳小球
+        if (sceneMode === 'both' || sceneMode === 'ball') {
+          const areaLeft = sceneMode === 'both' ? w * 0.06 : w * 0.12;
+          const areaWidth = sceneMode === 'both' ? w * 0.44 : w * 0.76;
+          const groundY = h * 0.82;
+          const maxJump = h * 0.56;
+          const baseRadius = Math.min(w, h) * 0.055;
+
+          const ballX = areaLeft + snap.normX * areaWidth;
+          const ballY = groundY - snap.bounceHeight * maxJump - baseRadius * snap.squashY;
+
+          // 地面投影（仅当前帧绘制）
+          if (isCurrent) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
+            const shadowScale = 1 - snap.bounceHeight * 0.55;
+            ctx.beginPath();
+            ctx.ellipse(ballX, groundY + 4, baseRadius * 1.2 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(ballX, ballY);
+          ctx.scale(snap.squashX, snap.squashY);
+
+          const grad = ctx.createRadialGradient(-baseRadius * 0.3, -baseRadius * 0.3, baseRadius * 0.1, 0, 0, baseRadius);
+          grad.addColorStop(0, isCurrent ? '#67e8f9' : '#0891b2');
+          grad.addColorStop(0.7, isCurrent ? '#06b6d4' : '#164e63');
+          grad.addColorStop(1, '#083344');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (isCurrent) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#cffafe';
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 绘制带标记辐条的车轮/风车
+        if (sceneMode === 'both' || sceneMode === 'wheel') {
+          const centerX = sceneMode === 'both' ? w * 0.74 : w * 0.5;
+          const centerY = h * 0.48;
+          const radius = Math.min(w, h) * (sceneMode === 'both' ? 0.26 : 0.33);
+
+          ctx.save();
+          ctx.translate(centerX, centerY);
+          ctx.rotate(snap.wheelAngle);
+
+          // 外轮毂
+          ctx.strokeStyle = isCurrent ? '#94a3b8' : '#475569';
+          ctx.lineWidth = isCurrent ? 6 : 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // 8 根辐条（第 0 根为醒目琥珀/红色标记，方便识别真实旋转方向）
+          const spokes = 8;
+          for (let i = 0; i < spokes; i++) {
+            const a = (i * Math.PI * 2) / spokes;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * (radius - 3), Math.sin(a) * (radius - 3));
+            if (i === 0) {
+              ctx.strokeStyle = isCurrent ? '#f43f5e' : '#9f1239';
+              ctx.lineWidth = isCurrent ? 5 : 2.5;
+            } else {
+              ctx.strokeStyle = isCurrent ? '#38bdf8' : '#0369a1';
+              ctx.lineWidth = isCurrent ? 3 : 1.5;
+            }
+            ctx.stroke();
+          }
+
+          // 中心轴承
+          ctx.fillStyle = isCurrent ? '#f8fafc' : '#64748b';
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // 渲染整个画布
+      function renderCanvas() {
+        resizeCanvasToDisplaySize(canvas);
+        const w = canvas.width;
+        const h = canvas.height;
+
+        // 清空背景
+        ctx.fillStyle = '#060a13';
+        ctx.fillRect(0, 0, w, h);
+
+        // 背景刻度网格
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+        ctx.lineWidth = 1;
+        const step = 36;
+        for (let x = 0; x < w; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // 地面参考线
+        if (sceneMode === 'both' || sceneMode === 'ball') {
+          const groundY = h * 0.82 + 4;
+          ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.04, groundY);
+          ctx.lineTo(sceneMode === 'both' ? w * 0.52 : w * 0.96, groundY);
+          ctx.stroke();
+        }
+
+        // 双物体模式下的分隔虚线
+        if (sceneMode === 'both') {
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+          ctx.beginPath();
+          ctx.moveTo(w * 0.53, h * 0.12);
+          ctx.lineTo(w * 0.53, h * 0.88);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 绘制洋葱皮残影（历史帧）
+        if (frameHistory.length > 0) {
+          if (showOnionSkin && frameHistory.length > 1) {
+            for (let i = 0; i < frameHistory.length - 1; i++) {
+              const ratio = (i + 1) / frameHistory.length;
+              drawSnapshot(frameHistory[i], ratio * 0.28, false);
+            }
+          }
+          // 绘制最新一帧
+          drawSnapshot(frameHistory[frameHistory.length - 1], 1.0, true);
+        }
+
+        // 如果开启了车轮效应提示文字
+        if (wagonWheelActive && (sceneMode === 'both' || sceneMode === 'wheel')) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.9)';
+          ctx.font = `600 ${Math.max(12, Math.floor(w * 0.018))}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          const labelX = sceneMode === 'both' ? w * 0.74 : w * 0.5;
+          ctx.fillText('注意红色辐条：实际顺时针高速旋转，视觉却在缓慢倒转！', labelX, h * 0.91);
+        }
+      }
+
+      // 更新帧率 UI 与内部参数
+      function setFps(newFps) {
+        targetFps = Math.max(1, Math.min(60, parseInt(newFps, 10)));
+        elSlider.value = targetFps;
+        elDisplayFps.textContent = targetFps;
+        elSliderLabel.textContent = `${targetFps} FPS`;
+        elInterval.textContent = (1000 / targetFps).toFixed(1);
+
+        // 更新状态描述徽章
+        let desc = '流畅视频';
+        if (targetFps <= 3) desc = '幻灯片卡顿';
+        else if (targetFps <= 14) desc = '传统手绘动画';
+        else if (targetFps <= 25) desc = '电影标准';
+        else if (targetFps >= 50) desc = '丝滑高帧率';
+
+        elStatusBadge.textContent = `${isPlaying ? '● RUNNING' : '❚❚ PAUSED'} · ${desc}`;
+
+        // 高亮匹配的预设按钮
+        document.querySelectorAll('.fps-preset-btn').forEach(btn => {
+          const val = parseInt(btn.getAttribute('data-fps'), 10);
+          const active = val === targetFps;
+          btn.classList.toggle('bg-cyan-500/20', active);
+          btn.classList.toggle('border-cyan-500/50', active);
+          btn.classList.toggle('bg-slate-800', !active);
+          btn.classList.toggle('border-slate-700', !active);
+        });
+      }
+
+      // 绑定交互事件
+      function bindEvents() {
+        elSlider.addEventListener('input', (e) => {
+          wagonWheelActive = false;
+          setFps(e.target.value);
+        });
+
+        document.querySelectorAll('.fps-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            wagonWheelActive = false;
+            setFps(btn.getAttribute('data-fps'));
+          });
+        });
+
+        document.querySelectorAll('.fps-scene-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sceneMode = btn.getAttribute('data-scene');
+            document.querySelectorAll('.fps-scene-btn').forEach(b => {
+              const active = b === btn;
+              b.classList.toggle('bg-cyan-500/20', active);
+              b.classList.toggle('text-cyan-300', active);
+              b.classList.toggle('border-cyan-500/40', active);
+              b.classList.toggle('bg-slate-800/80', !active);
+              b.classList.toggle('text-slate-300', !active);
+              b.classList.toggle('border-slate-700', !active);
+            });
+            renderCanvas();
+          });
+        });
+
+        document.getElementById('toggle-onion').addEventListener('change', (e) => {
+          showOnionSkin = e.target.checked;
+          renderCanvas();
+        });
+
+        // 播放/暂停按钮
+        const btnPlayPause = document.getElementById('btn-fps-playpause');
+        btnPlayPause.addEventListener('click', () => {
+          isPlaying = !isPlaying;
+          document.getElementById('fps-play-icon').textContent = isPlaying ? '⏸' : '▶';
+          document.getElementById('fps-play-text').textContent = isPlaying ? '暂停播放' : '继续播放';
+          setFps(targetFps);
+        });
+
+        // 单步下一帧按钮
+        document.getElementById('btn-fps-step').addEventListener('click', () => {
+          if (isPlaying) {
+            isPlaying = false;
+            document.getElementById('fps-play-icon').textContent = '▶';
+            document.getElementById('fps-play-text').textContent = '继续播放';
+            setFps(targetFps);
+          }
+          // 推进一个精确的帧间隔时间
+          simTime += 1 / targetFps;
+          captureDiscreteFrame();
+          renderCanvas();
+        });
+
+        // 重置计数器
+        document.getElementById('btn-fps-reset').addEventListener('click', () => {
+          frameCount = 0;
+          frameHistory = [];
+          simTime = 0;
+          captureDiscreteFrame();
+          renderCanvas();
+        });
+
+        // 车轮效应一键体验
+        document.getElementById('btn-wagon-wheel').addEventListener('click', () => {
+          wagonWheelActive = true;
+          isPlaying = true;
+          document.getElementById('fps-play-icon').textContent = '⏸';
+          document.getElementById('fps-play-text').textContent = '暂停播放';
+          setFps(24);
+          // 切换到双物体或风车模式
+          if (sceneMode === 'ball') {
+            document.querySelector('.fps-scene-btn[data-scene="wheel"]').click();
+          }
+        });
+      }
+
+      // 主循环 tick
+      function update(timestamp) {
+        if (!lastRenderTimestamp) lastRenderTimestamp = timestamp;
+        const deltaSec = Math.min((timestamp - lastRenderTimestamp) / 1000, 0.1);
+        lastRenderTimestamp = timestamp;
+
+        if (isPlaying) {
+          simTime += deltaSec;
+          accumulator += deltaSec;
+          const frameDuration = 1 / targetFps;
+          if (accumulator >= frameDuration) {
+            // 消耗累积时间并采样新帧
+            accumulator %= frameDuration;
+            captureDiscreteFrame();
+          }
+        }
+        renderCanvas();
+      }
+
+      function init() {
+        bindEvents();
+        setFps(24);
+        captureDiscreteFrame();
+      }
+
+      return { init, update };
+    })();
+
+
+    /* =========================================================================
+       实验室 02：像素矩阵与 RGB 三原色合成 (空间采样)
+       ========================================================================= */
+    const PixelLab = (() => {
+      const canvas = document.getElementById('canvas-pixel');
+      const ctx = canvas.getContext('2d');
+
+      let gridSize = 32; // 8, 16, 32, 64
+      let selectedCell = { gx: 16, gy: 16 };
+      let manualOverride = false; // 用户是否正在手动拖动 RGB 滑块
+      let currentRGB = { r: 255, g: 200, b: 120 };
+      let gridColors = []; // 存储当前帧每个网格的 RGB 值
+
+      // DOM 引用
+      const elSubR = document.getElementById('subpixel-r');
+      const elSubG = document.getElementById('subpixel-g');
+      const elSubB = document.getElementById('subpixel-b');
+      const elMixed = document.getElementById('mixed-color-preview');
+      const elHex = document.getElementById('hex-code-display');
+      const sliderR = document.getElementById('slider-r');
+      const sliderG = document.getElementById('slider-g');
+      const sliderB = document.getElementById('slider-b');
+      const valR = document.getElementById('val-r');
+      const valG = document.getElementById('val-g');
+      const valB = document.getElementById('val-b');
+      const modeTag = document.getElementById('rgb-mode-tag');
+      const btnResume = document.getElementById('btn-resume-sampling');
+
+      // 同步刷新显微镜 UI 显示
+      function updateMicroscopeUI(r, g, b) {
+        currentRGB = { r, g, b };
+        elSubR.style.backgroundColor = `rgb(${r}, 0, 0)`;
+        elSubR.style.boxShadow = r > 20 ? `0 0 ${Math.round(r / 15)}px rgba(255, 30, 30, 0.8)` : 'none';
+
+        elSubG.style.backgroundColor = `rgb(0, ${g}, 0)`;
+        elSubG.style.boxShadow = g > 20 ? `0 0 ${Math.round(g / 15)}px rgba(30, 255, 30, 0.8)` : 'none';
+
+        elSubB.style.backgroundColor = `rgb(0, 0, ${b})`;
+        elSubB.style.boxShadow = b > 20 ? `0 0 ${Math.round(b / 15)}px rgba(50, 120, 255, 0.8)` : 'none';
+
+        elMixed.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+        const toHex = (n) => n.toString(16).padStart(2, '0').toUpperCase();
+        const hexStr = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        elHex.textContent = hexStr;
+
+        sliderR.value = r; valR.textContent = r;
+        sliderG.value = g; valG.textContent = g;
+        sliderB.value = b; valB.textContent = b;
+      }
+
+      // 生成动态彩虹渐变与移动光球采样图
+      function computePixelMatrix(timeSec) {
+        gridColors = new Array(gridSize);
+        const orbX = 0.5 + 0.28 * Math.cos(timeSec * 1.1);
+        const orbY = 0.5 + 0.28 * Math.sin(timeSec * 1.4);
+
+        for (let y = 0; y < gridSize; y++) {
+          gridColors[y] = new Array(gridSize);
+          const ny = (y + 0.5) / gridSize;
+          for (let x = 0; x < gridSize; x++) {
+            const nx = (x + 0.5) / gridSize;
+
+            // 动态等离子色彩波纹 + 太阳光斑
+            const wave1 = Math.sin(nx * 5 + timeSec * 1.5);
+            const wave2 = Math.cos(ny * 5 - timeSec * 1.2);
+            const distOrb = Math.hypot(nx - orbX, ny - orbY);
+
+            let r = Math.floor(128 + 115 * Math.sin(nx * 3.5 + timeSec));
+            let g = Math.floor(128 + 115 * Math.sin(ny * 3.5 + timeSec * 0.8 + 2.0));
+            let b = Math.floor(128 + 115 * Math.cos((nx + ny) * 3.0 - timeSec * 1.2));
+
+            // 叠加明亮的暖白光球（高亮区域方便观察 R+G+B 接近满载）
+            if (distOrb < 0.24) {
+              const boost = Math.pow(1 - distOrb / 0.24, 1.5);
+              r = Math.min(255, Math.floor(r + (255 - r) * boost * 0.92));
+              g = Math.min(255, Math.floor(g + (245 - g) * boost * 0.92));
+              b = Math.min(255, Math.floor(b + (210 - b) * boost * 0.92));
+            } else {
+              // 轻微波纹调制
+              const mod = (wave1 + wave2) * 14;
+              r = Math.max(0, Math.min(255, r + mod));
+              g = Math.max(0, Math.min(255, g - mod));
+            }
+
+            gridColors[y][x] = { r: Math.round(r), g: Math.round(g), b: Math.round(b) };
+          }
+        }
+      }
+
+      // 绘制像素网格画布
+      function renderCanvas() {
+        resizeCanvasToDisplaySize(canvas);
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.fillStyle = '#05080f';
+        ctx.fillRect(0, 0, w, h);
+
+        // 让像素矩阵居中呈现正方形区域
+        const boardSize = Math.min(w, h) * 0.92;
+        const offsetX = (w - boardSize) / 2;
+        const offsetY = (h - boardSize) / 2;
+        const cellSize = boardSize / gridSize;
+        const gap = gridSize <= 16 ? 2 : (gridSize <= 32 ? 1 : 0.4);
+
+        for (let y = 0; y < gridSize; y++) {
+          for (let x = 0; x < gridSize; x++) {
+            const c = gridColors[y][x];
+            ctx.fillStyle = `rgb(${c.r}, ${c.g}, ${c.b})`;
+            ctx.fillRect(
+              offsetX + x * cellSize + gap * 0.5,
+              offsetY + y * cellSize + gap * 0.5,
+              Math.max(1, cellSize - gap),
+              Math.max(1, cellSize - gap)
+            );
+          }
+        }
+
+        // 高亮当前选中的采样像素框
+        const sx = Math.min(gridSize - 1, selectedCell.gx);
+        const sy = Math.min(gridSize - 1, selectedCell.gy);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, cellSize * 0.12);
+        ctx.strokeRect(
+          offsetX + sx * cellSize,
+          offsetY + sy * cellSize,
+          cellSize,
+          cellSize
+        );
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          offsetX + sx * cellSize - 1,
+          offsetY + sy * cellSize - 1,
+          cellSize + 2,
+          cellSize + 2
+        );
+
+        // 如果未开启手动滑块覆写，同步更新显微镜为当前选中像素的颜色
+        if (!manualOverride && gridColors[sy] && gridColors[sy][sx]) {
+          const picked = gridColors[sy][sx];
+          updateMicroscopeUI(picked.r, picked.g, picked.b);
+        }
+      }
+
+      // 将画布指针位置映射为网格坐标
+      function handlePointerPick(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = canvas.width / rect.width;
+        const px = (clientX - rect.left) * dpr;
+        const py = (clientY - rect.top) * dpr;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        const boardSize = Math.min(w, h) * 0.92;
+        const offsetX = (w - boardSize) / 2;
+        const offsetY = (h - boardSize) / 2;
+
+        const gx = Math.floor(((px - offsetX) / boardSize) * gridSize);
+        const gy = Math.floor(((py - offsetY) / boardSize) * gridSize);
+
+        if (gx >= 0 && gx < gridSize && gy >= 0 && gy < gridSize) {
+          selectedCell = { gx, gy };
+          document.getElementById('pixel-coord-hud').textContent = `锁定像素坐标: (${gx}, ${gy})`;
+          if (manualOverride) {
+            setManualMode(false);
+          }
+        }
+      }
+
+      function setManualMode(isManual) {
+        manualOverride = isManual;
+        if (isManual) {
+          modeTag.textContent = '手动调色模式';
+          modeTag.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          btnResume.classList.remove('hidden');
+        } else {
+          modeTag.textContent = '实时取样模式';
+          modeTag.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+          btnResume.classList.add('hidden');
+        }
+      }
+
+      function bindEvents() {
+        // 鼠标移动与触摸点选采样
+        canvas.addEventListener('mousemove', (e) => handlePointerPick(e.clientX, e.clientY));
+        canvas.addEventListener('click', (e) => handlePointerPick(e.clientX, e.clientY));
+        canvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length > 0) {
+            handlePointerPick(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches.length > 0) {
+            handlePointerPick(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+
+        // 分辨率按钮切换
+        document.querySelectorAll('.res-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gridSize = parseInt(btn.getAttribute('data-res'), 10);
+            selectedCell = { gx: Math.floor(gridSize / 2), gy: Math.floor(gridSize / 2) };
+            document.getElementById('pixel-res-badge').textContent = `${gridSize} × ${gridSize}`;
+            document.getElementById('pixel-total-badge').textContent = `${(gridSize * gridSize).toLocaleString()} px`;
+            document.getElementById('pixel-coord-hud').textContent = `锁定像素坐标: (${selectedCell.gx}, ${selectedCell.gy})`;
+
+            document.querySelectorAll('.res-btn').forEach(b => {
+              const active = b === btn;
+              b.classList.toggle('bg-cyan-500/20', active);
+              b.classList.toggle('text-cyan-300', active);
+              b.classList.toggle('border-cyan-500/50', active);
+              b.classList.toggle('bg-slate-800', !active);
+              b.classList.toggle('text-slate-300', !active);
+              b.classList.toggle('border-slate-700', !active);
+            });
+          });
+        });
+
+        // RGB 手动滑块事件
+        [sliderR, sliderG, sliderB].forEach(sl => {
+          sl.addEventListener('input', () => {
+            setManualMode(true);
+            updateMicroscopeUI(
+              parseInt(sliderR.value, 10),
+              parseInt(sliderG.value, 10),
+              parseInt(sliderB.value, 10)
+            );
+          });
+        });
+
+        // 混色预设按钮
+        document.querySelectorAll('.rgb-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const [r, g, b] = btn.getAttribute('data-rgb').split(',').map(Number);
+            setManualMode(true);
+            updateMicroscopeUI(r, g, b);
+          });
+        });
+
+        btnResume.addEventListener('click', () => setManualMode(false));
+      }
+
+      function update(timestamp) {
+        const timeSec = timestamp / 1000;
+        computePixelMatrix(timeSec);
+        renderCanvas();
+      }
+
+      function init() {
+        bindEvents();
+      }
+
+      return { init, update };
+    })();
+
+
+    /* =========================================================================
+       实验室 03：扫描方式：隔行扫描 vs 逐行扫描 (Interlaced vs Progressive)
+       ========================================================================= */
+    const ScanLab = (() => {
+      const canvasInterlaced = document.getElementById('canvas-scan-interlaced');
+      const ctxI = canvasInterlaced.getContext('2d');
+      const canvasProgressive = document.getElementById('canvas-scan-progressive');
+      const ctxP = canvasProgressive.getContext('2d');
+
+      const totalLines = 28; // 模拟电视的水平扫描线总数（偶数）
+      let scanSpeed = 4; // 1 ~ 10
+      let objSpeed = 7;  // 0 ~ 10
+      let isFrozen = false;
+
+      // 隔行扫描缓冲：每一行记录该行被刷新瞬间物体的 X 坐标
+      let interlacedLineObjX = new Array(totalLines).fill(0.5);
+      let interlaceField = 0; // 0 = 奇数行场 (0,2,4...), 1 = 偶数行场 (1,3,5...)
+      let interlaceBeamCursor = 0; // 当前场内的行索引 (0 ~ totalLines/2 - 1)
+
+      // 逐行扫描缓冲：每一行记录该行被刷新瞬间物体的 X 坐标
+      let progressiveLineObjX = new Array(totalLines).fill(0.5);
+      let progressiveBeamLine = 0; // 0 ~ totalLines - 1
+
+      let simPhase = 0;
+      let lastTime = 0;
+      const elFieldTag = document.getElementById('scan-interlace-field');
+
+      // 计算当前时刻移动物体的归一化水平位置 (0.18 ~ 0.82)
+      function getMovingObjectX(phase) {
+        return 0.5 + 0.32 * Math.sin(phase);
+      }
+
+      // 绘制通用扫描画面渲染器
+      function drawRasterScreen(ctx, canvas, lineObjXArray, activeLineIdx, isInterlacedMode) {
+        resizeCanvasToDisplaySize(canvas);
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.fillStyle = '#05080f';
+        ctx.fillRect(0, 0, w, h);
+
+        const lineHeight = h / totalLines;
+        const boxWidth = w * 0.22;
+        const boxTopLine = Math.floor(totalLines * 0.22);
+        const boxBottomLine = Math.floor(totalLines * 0.78);
+
+        for (let line = 0; line < totalLines; line++) {
+          const y = line * lineHeight;
+          const objNormX = lineObjXArray[line];
+          const objCenterX = objNormX * w;
+
+          // 1. 绘制微弱的扫描线背景槽
+          ctx.fillStyle = line % 2 === 0 ? 'rgba(15, 23, 42, 0.85)' : 'rgba(9, 13, 22, 0.95)';
+          ctx.fillRect(0, y, w, lineHeight - 1);
+
+          // 2. 如果当前行在垂直矩形高度范围内，绘制该行采样到的物体切片
+          if (line >= boxTopLine && line <= boxBottomLine) {
+            // 隔行扫描奇偶行赋予微妙色差以增强“场”的辨识度
+            if (isInterlacedMode) {
+              ctx.fillStyle = line % 2 === 0 ? '#f59e0b' : '#fbbf24';
+            } else {
+              ctx.fillStyle = '#06b6d4';
+            }
+            ctx.fillRect(objCenterX - boxWidth / 2, y + 0.5, boxWidth, Math.max(1, lineHeight - 1.5));
+
+            // 内部中心竖线标记（更容易看出锯齿错位）
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(objCenterX - 2, y + 0.5, 4, Math.max(1, lineHeight - 1.5));
+          }
+
+          // 3. 绘制正在扫描的电子枪高亮光束
+          if (line === activeLineIdx) {
+            ctx.fillStyle = isInterlacedMode ? 'rgba(251, 191, 36, 0.35)' : 'rgba(34, 211, 238, 0.35)';
+            ctx.fillRect(0, y, w, lineHeight);
+            // 激光扫描点
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, y, w, 2);
+          }
+        }
+      }
+
+      function bindEvents() {
+        const sScan = document.getElementById('slider-scan-speed');
+        const sObj = document.getElementById('slider-obj-speed');
+        const btnFreeze = document.getElementById('btn-scan-freeze');
+
+        sScan.addEventListener('input', (e) => {
+          scanSpeed = parseInt(e.target.value, 10);
+          const labels = ['', '极慢', '慢速', '较慢', '中速演示', '标准', '较快', '快速', '高速', '极速', '接近实时'];
+          document.getElementById('scan-speed-label').textContent = labels[scanSpeed] || '中速';
+        });
+
+        sObj.addEventListener('input', (e) => {
+          objSpeed = parseInt(e.target.value, 10);
+          document.getElementById('obj-speed-label').textContent = objSpeed === 0 ? '静止状态' : (objSpeed >= 6 ? '高速运动' : '中速移动');
+        });
+
+        btnFreeze.addEventListener('click', () => {
+          isFrozen = !isFrozen;
+          document.getElementById('scan-freeze-text').textContent = isFrozen ? '恢复扫描演示' : '定格抓拍对比锯齿';
+          btnFreeze.classList.toggle('bg-amber-500', isFrozen);
+          btnFreeze.classList.toggle('text-slate-950', isFrozen);
+          btnFreeze.classList.toggle('bg-slate-800', !isFrozen);
+          btnFreeze.classList.toggle('text-white', !isFrozen);
+        });
+      }
+
+      let beamStepAccumulator = 0;
+      function update(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+        lastTime = timestamp;
+
+        if (!isFrozen) {
+          // 推进物体位置
+          simPhase += dt * (objSpeed * 0.65);
+          const currentObjX = getMovingObjectX(simPhase);
+
+          // 推进扫描光束行进
+          const linesPerSec = scanSpeed * 18;
+          beamStepAccumulator += dt * linesPerSec;
+
+          while (beamStepAccumulator >= 1) {
+            beamStepAccumulator -= 1;
+
+            // 1. 隔行扫描步进：先扫完所有偶数索引行(0,2,4...)，再扫所有奇数索引行(1,3,5...)
+            const actualInterlaceLine = interlaceBeamCursor * 2 + interlaceField;
+            interlacedLineObjX[actualInterlaceLine] = currentObjX;
+
+            interlaceBeamCursor++;
+            if (interlaceBeamCursor >= totalLines / 2) {
+              interlaceBeamCursor = 0;
+              interlaceField = 1 - interlaceField; // 切换奇偶场
+              elFieldTag.textContent = interlaceField === 0 ? '当前扫描：奇数场 (Odd)' : '当前扫描：偶数场 (Even)';
+            }
+
+            // 2. 逐行扫描步进：0 -> 1 -> 2 -> ... -> totalLines - 1
+            progressiveLineObjX[progressiveBeamLine] = currentObjX;
+            progressiveBeamLine = (progressiveBeamLine + 1) % totalLines;
+          }
+        }
+
+        const activeILine = interlaceBeamCursor * 2 + interlaceField;
+        drawRasterScreen(ctxI, canvasInterlaced, interlacedLineObjX, activeILine, true);
+        drawRasterScreen(ctxP, canvasProgressive, progressiveLineObjX, progressiveBeamLine, false);
+      }
+
+      function init() {
+        bindEvents();
+      }
+
+      return { init, update };
+    })();
+
+
+    /* =========================================================================
+       实验室 04：视频压缩原理：I帧、P帧与帧间差异 (时间冗余压缩)
+       ========================================================================= */
+    const CodecLab = (() => {
+      const canvas = document.getElementById('canvas-codec');
+      const ctx = canvas.getContext('2d');
+
+      // 离屏缓冲用于计算当前帧与上一帧的像素级差值 (Frame Differencing)
+      const offPrev = document.createElement('canvas');
+      const ctxPrev = offPrev.getContext('2d', { willReadFrequently: true });
+      const offCurr = document.createElement('canvas');
+      const ctxCurr = offCurr.getContext('2d', { willReadFrequently: true });
+
+      let gopLength = 12; // 每 N 帧一个 I 帧
+      let viewMode = 'normal'; // 'normal' | 'diff'
+      let highMotion = false; // 是否开启流星雨爆发
+      let frameIndex = 0;
+      let lastEncodeTime = 0;
+      let packetHistory = []; // 记录最近 24 帧的类型与数据包大小
+
+      // 静态星空背景种子（保证每帧背景完全一致，演示时间冗余）
+      const stars = Array.from({ length: 45 }, (_, i) => ({
+        x: ((i * 73) % 100) / 100,
+        y: ((i * 41) % 100) / 100,
+        r: (i % 3) + 1
+      }));
+
+      // 流星粒子数组
+      const meteors = Array.from({ length: 14 }, (_, i) => ({
+        offsetX: (i * 0.19) % 1,
+        offsetY: (i * 0.27) % 1,
+        speed: 0.6 + (i % 4) * 0.25
+      }));
+
+      // 在指定上下文上绘制原始未压缩画面
+      function renderSceneToContext(targetCtx, w, h, fIdx) {
+        // 深邃静态夜空与远山轮廓（完全静止的背景）
+        const bgGrad = targetCtx.createLinearGradient(0, 0, 0, h);
+        bgGrad.addColorStop(0, '#070b14');
+        bgGrad.addColorStop(1, '#0f172a');
+        targetCtx.fillStyle = bgGrad;
+        targetCtx.fillRect(0, 0, w, h);
+
+        // 静止星星
+        targetCtx.fillStyle = '#cbd5e1';
+        stars.forEach(s => {
+          targetCtx.beginPath();
+          targetCtx.arc(s.x * w, s.y * h * 0.72, s.r, 0, Math.PI * 2);
+          targetCtx.fill();
+        });
+
+        // 静止剪影山脉
+        targetCtx.fillStyle = '#1e293b';
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, h);
+        targetCtx.lineTo(0, h * 0.75);
+        targetCtx.lineTo(w * 0.22, h * 0.58);
+        targetCtx.lineTo(w * 0.48, h * 0.78);
+        targetCtx.lineTo(w * 0.76, h * 0.54);
+        targetCtx.lineTo(w, h * 0.72);
+        targetCtx.lineTo(w, h);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        // 静止月球
+        targetCtx.fillStyle = '#fef3c7';
+        targetCtx.beginPath();
+        targetCtx.arc(w * 0.82, h * 0.22, Math.min(w, h) * 0.065, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // ---- 以下为前景运动物体（会产生帧间差异） ----
+        const t = fIdx * 0.08;
+        // 巡航探测飞船
+        const shipX = ((t * 0.18) % 1.2 - 0.1) * w;
+        const shipY = h * 0.36 + Math.sin(t * 2.2) * (h * 0.04);
+
+        targetCtx.save();
+        targetCtx.translate(shipX, shipY);
+        // 引擎尾焰
+        targetCtx.fillStyle = '#f59e0b';
+        targetCtx.beginPath();
+        targetCtx.moveTo(-26, 0);
+        targetCtx.lineTo(-12, -5);
+        targetCtx.lineTo(-12, 5);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        // 飞船主体
+        targetCtx.fillStyle = '#06b6d4';
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, 20, 8, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.fillStyle = '#e0f2fe';
+        targetCtx.beginPath();
+        targetCtx.arc(6, -2, 4, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // 如果开启高动态复杂度：流星雨爆发
+        if (highMotion) {
+          targetCtx.strokeStyle = '#38bdf8';
+          targetCtx.lineWidth = 2.5;
+          meteors.forEach(m => {
+            const mx = ((m.offsetX + t * m.speed * 0.35) % 1.2 - 0.1) * w;
+            const my = ((m.offsetY + t * m.speed * 0.25) % 1.1 - 0.05) * h * 0.85;
+            targetCtx.beginPath();
+            targetCtx.moveTo(mx, my);
+            targetCtx.lineTo(mx - 24, my - 14);
+            targetCtx.stroke();
+          });
+        }
+      }
+
+      // 步进编码一帧（每 ~120ms 模拟一次编码采样，方便肉眼看清 GOP 节奏）
+      function encodeNextFrame() {
+        resizeCanvasToDisplaySize(canvas);
+        const w = canvas.width;
+        const h = canvas.height;
+        if (w === 0 || h === 0) return;
+
+        // 同步离屏画布尺寸（使用较低采样分辨率计算残差保证极高帧率与流畅度）
+        const sampleW = 320;
+        const sampleH = Math.max(180, Math.round((320 * h) / w));
+        if (offCurr.width !== sampleW || offCurr.height !== sampleH) {
+          offCurr.width = sampleW;
+          offCurr.height = sampleH;
+          offPrev.width = sampleW;
+          offPrev.height = sampleH;
+          renderSceneToContext(ctxPrev, sampleW, sampleH, frameIndex);
+        }
+
+        // 渲染当前帧到 offCurr
+        renderSceneToContext(ctxCurr, sampleW, sampleH, frameIndex);
+
+        const isIFrame = (frameIndex % gopLength === 0);
+
+        // 计算帧间像素差异比例
+        const currData = ctxCurr.getImageData(0, 0, sampleW, sampleH);
+        const prevData = ctxPrev.getImageData(0, 0, sampleW, sampleH);
+        const diffImg = ctxCurr.createImageData(sampleW, sampleH);
+
+        let changedPixels = 0;
+        const totalPixels = sampleW * sampleH;
+
+        for (let i = 0; i < currData.data.length; i += 4) {
+          const dr = Math.abs(currData.data[i] - prevData.data[i]);
+          const dg = Math.abs(currData.data[i + 1] - prevData.data[i + 1]);
+          const db = Math.abs(currData.data[i + 2] - prevData.data[i + 2]);
+          const diff = (dr + dg + db) / 3;
+
+          if (diff > 8) {
+            changedPixels++;
+            // 在差异视图中高亮显示运动变化轮廓（放大残差信号便于观察）
+            diffImg.data[i] = Math.min(255, dr * 3 + 40);
+            diffImg.data[i + 1] = Math.min(255, dg * 3 + 220);
+            diffImg.data[i + 2] = Math.min(255, db * 3 + 255);
+            diffImg.data[i + 3] = 255;
+          } else {
+            // 静止背景部分完全丢弃（纯黑 = 无需存储！）
+            diffImg.data[i] = 4;
+            diffImg.data[i + 1] = 8;
+            diffImg.data[i + 2] = 16;
+            diffImg.data[i + 3] = 255;
+          }
+        }
+
+        // 估算数据包体积 (KB)
+        // 原始未压缩 1080p RGB 帧约 6,220 KB；I帧经帧内压缩约 140 KB；P帧仅记录变化像素约 8 ~ 45 KB
+        const changeRatio = changedPixels / totalPixels;
+        const packetKB = isIFrame
+          ? 145
+          : Math.max(6, Math.round(6 + changeRatio * 480));
+
+        packetHistory.push({ isIFrame, sizeKB: packetKB });
+        if (packetHistory.length > 24) {
+          packetHistory.shift();
+        }
+
+        // 将画面绘制到主可见 Canvas
+        if (viewMode === 'normal') {
+          renderSceneToContext(ctx, w, h, frameIndex);
+        } else {
+          // 帧间差异视图：如果是 I 帧，闪烁提示完整快照；如果是 P 帧，展示纯黑背景 + 运动残差
+          if (isIFrame) {
+            renderSceneToContext(ctx, w, h, frameIndex);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+            ctx.fillRect(0, 0, w, h);
+          } else {
+            // 将离屏差异图放大绘制到主画布
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = sampleW;
+            tempCanvas.height = sampleH;
+            tempCanvas.getContext('2d').putImageData(diffImg, 0, 0);
+            ctx.drawImage(tempCanvas, 0, 0, w, h);
+
+            // 叠加解释水印
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.85)';
+            ctx.font = `600 ${Math.max(12, Math.floor(w * 0.018))}px Inter, sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.fillText(`纯黑区域 = 背景静止 (0 字节传输)  |  亮青色 = 仅编码移动像素 (${(changeRatio * 100).toFixed(1)}%)`, 16, h - 16);
+          }
+        }
+
+        // 更新 UI 徽章与统计面板
+        updateCodecDashboard(isIFrame, packetKB);
+
+        // 将当前帧存为下一帧的参考帧
+        ctxPrev.putImageData(currData, 0, 0);
+        frameIndex++;
+      }
+
+      function updateCodecDashboard(isIFrame, packetKB) {
+        const typeBadge = document.getElementById('current-frame-type-badge');
+        if (isIFrame) {
+          typeBadge.textContent = 'I-FRAME (关键帧 · 完整图像)';
+          typeBadge.className = 'px-3 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500 text-slate-950 shadow-lg';
+        } else {
+          typeBadge.textContent = 'P-FRAME (预测帧 · 仅存差异)';
+          typeBadge.className = 'px-3 py-1 rounded-lg text-xs font-mono font-bold bg-cyan-500 text-slate-950 shadow-lg';
+        }
+
+        document.getElementById('current-packet-size').textContent = `当前帧体积: ${packetKB} KB`;
+
+        // 绘制 GOP 码流柱状图
+        const container = document.getElementById('gop-bars-container');
+        container.innerHTML = '';
+        let sumKB = 0;
+        packetHistory.forEach((pkt, idx) => {
+          sumKB += pkt.sizeKB;
+          const heightPct = Math.min(100, Math.max(8, (pkt.sizeKB / 150) * 100));
+          const bar = document.createElement('div');
+          bar.className = `flex-1 rounded-t transition-all duration-150 ${
+            pkt.isIFrame ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]' : 'bg-cyan-500/80'
+          } ${idx === packetHistory.length - 1 ? 'ring-1 ring-white' : 'opacity-85'}`;
+          bar.style.height = `${heightPct}%`;
+          bar.title = `${pkt.isIFrame ? 'I帧' : 'P帧'}: ${pkt.sizeKB} KB`;
+          container.appendChild(bar);
+        });
+
+        // 计算平均压缩后码率 (按 60fps 换算 Mbps)与压缩比
+        if (packetHistory.length > 0) {
+          const avgKBPerFrame = sumKB / packetHistory.length;
+          const mbps = ((avgKBPerFrame * 8 * 60) / 1000).toFixed(1);
+          const ratio = Math.round(3000 / Math.max(1, parseFloat(mbps)));
+          document.getElementById('compressed-bitrate').textContent = mbps;
+          document.getElementById('compression-ratio').textContent = `${ratio} : 1`;
+        }
+      }
+
+      function bindEvents() {
+        const btnNormal = document.getElementById('btn-view-normal');
+        const btnDiff = document.getElementById('btn-view-diff');
+        const viewBadge = document.getElementById('codec-view-badge');
+
+        btnNormal.addEventListener('click', () => {
+          viewMode = 'normal';
+          viewBadge.textContent = '人眼观看视角';
+          btnNormal.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 transition flex items-center justify-center gap-2';
+          btnDiff.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-lab-card hover:bg-slate-800 text-slate-300 border border-lab-border transition flex items-center justify-center gap-2';
+        });
+
+        btnDiff.addEventListener('click', () => {
+          viewMode = 'diff';
+          viewBadge.textContent = '编码器残差 Diff 视角';
+          btnDiff.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 transition flex items-center justify-center gap-2';
+          btnNormal.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-lab-card hover:bg-slate-800 text-slate-300 border border-lab-border transition flex items-center justify-center gap-2';
+        });
+
+        document.getElementById('slider-gop').addEventListener('input', (e) => {
+          gopLength = parseInt(e.target.value, 10);
+          document.getElementById('gop-val-label').textContent = gopLength;
+        });
+
+        const btnLow = document.getElementById('btn-motion-low');
+        const btnHigh = document.getElementById('btn-motion-high');
+        const labelMotion = document.getElementById('motion-complexity-label');
+
+        btnLow.addEventListener('click', () => {
+          highMotion = false;
+          labelMotion.textContent = '单物体移动 (低码率)';
+          btnLow.className = 'py-2 px-3 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition';
+          btnHigh.className = 'py-2 px-3 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition';
+        });
+
+        btnHigh.addEventListener('click', () => {
+          highMotion = true;
+          labelMotion.textContent = '全屏流星雨 (P帧增大)';
+          btnHigh.className = 'py-2 px-3 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition';
+          btnLow.className = 'py-2 px-3 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition';
+        });
+      }
+
+      function update(timestamp) {
+        if (timestamp - lastEncodeTime >= 110) {
+          lastEncodeTime = timestamp;
+          encodeNextFrame();
+        }
+      }
+
+      function init() {
+        bindEvents();
+      }
+
+      return { init, update };
+    })();
+
+
+    /* =========================================================================
+       全局主调度引擎：窗口加载完成后启动四个实验室的实时循环
+       ========================================================================= */
+    window.onload = function () {
+      initNavigation();
+      FpsLab.init();
+      PixelLab.init();
+      ScanLab.init();
+      CodecLab.init();
+
+      function masterAnimationLoop(timestamp) {
+        FpsLab.update(timestamp);
+        PixelLab.update(timestamp);
+        ScanLab.update(timestamp);
+        CodecLab.update(timestamp);
+        requestAnimationFrame(masterAnimationLoop);
+      }
+
+      requestAnimationFrame(masterAnimationLoop);
+    };
+  </script>
+</body>
+</html>

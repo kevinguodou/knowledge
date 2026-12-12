@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux 系统原理交互式全景实验室</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0f17',
+            card: '#131a26',
+            cardHover: '#192233',
+            borderSubtle: '#233044',
+            userBlue: '#38bdf8',
+            kernelAmber: '#f59e0b',
+            hwEmerald: '#10b981',
+            irqRose: '#f43f5e',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #233044;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* SVG glow & path animations */
+    .glow-blue {
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7));
+    }
+    .glow-amber {
+      filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.75));
+    }
+    .glow-emerald {
+      filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.75));
+    }
+    .glow-rose {
+      filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.8));
+    }
+    .svg-node {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .svg-path {
+      transition: stroke 0.3s ease, stroke-width 0.3s ease, opacity 0.3s ease;
+    }
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .path-active {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 0.7s linear infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.9; }
+    }
+    .pulse-indicator {
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+
+    /* Range slider custom styling */
+    input[type=range] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      margin-top: -6px;
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-slate-200 selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation & Global Controls -->
+  <header class="sticky top-0 z-50 bg-[#0b0f17]/95 backdrop-blur-md border-b border-borderSubtle">
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500/20 via-amber-500/20 to-emerald-500/20 border border-borderSubtle flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <path d="M9 9h6v6H9z" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-slate-100">Linux 系统原理交互式全景实验室</h1>
+            <span class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-borderSubtle">Kernel 6.x x86_64</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden md:block">实时可视化内核态切换、CFS 调度、MMU 页表映射与 VFS 文件描述符机制</p>
+        </div>
+      </div>
+
+      <!-- Module Tabs -->
+      <nav id="module-tabs" class="flex items-center gap-1.5 bg-card p-1 rounded-xl border border-borderSubtle overflow-x-auto max-w-full">
+        <button data-tab="arch" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-sm">
+          1. 全景架构与系统调用
+        </button>
+        <button data-tab="cfs" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all whitespace-nowrap border border-transparent">
+          2. 进程与 CFS 调度器
+        </button>
+        <button data-tab="vm" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all whitespace-nowrap border border-transparent">
+          3. 虚拟内存与页表映射
+        </button>
+        <button data-tab="vfs" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all whitespace-nowrap border border-transparent">
+          4. VFS 与 Inode 机制
+        </button>
+      </nav>
+
+      <!-- Global Execution Controls & Privilege Ring Indicator -->
+      <div class="flex items-center gap-2.5 ml-auto lg:ml-0">
+        <!-- Ring Status Badge -->
+        <div id="ring-indicator" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-card border border-sky-500/40 transition-all duration-300">
+          <span id="ring-dot" class="w-2.5 h-2.5 rounded-full bg-userBlue pulse-indicator"></span>
+          <div class="flex flex-col">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 leading-none">CPU 特权级</span>
+            <span id="ring-text" class="text-xs font-mono font-bold text-userBlue leading-tight mt-0.5">Ring 3 用户态</span>
+          </div>
+        </div>
+
+        <!-- Playback Controls -->
+        <div class="flex items-center gap-1 bg-card p-1 rounded-xl border border-borderSubtle">
+          <button id="btn-auto" title="自动演示当前流程" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-all">
+            <svg id="icon-play" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span id="text-auto">自动演示</span>
+          </button>
+          <button id="btn-step" title="单步推进下一个执行阶段" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            <span>单步推进</span>
+          </button>
+          <button id="btn-reset" title="重置当前实验状态" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-all">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>重置</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Color Legend Bar -->
+    <div class="bg-[#0e131d] border-t border-borderSubtle/70 px-4 py-1 text-[11px] text-slate-400">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-userBlue"></span>用户空间 User Space (Ring 3)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-kernelAmber"></span>内核空间 Kernel Space (Ring 0)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-hwEmerald"></span>硬件层 Hardware</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-irqRose"></span>异常 / 中断 / 缺页 (Trap & IRQ)</span>
+        </div>
+        <div id="global-step-counter" class="font-mono text-slate-400">
+          就绪 • 请选择场景或交互操作
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left / Center Visualization Stage (8 cols on lg) -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 1: ARCHITECTURE & SYSCALL TRACING                              -->
+      <!-- ===================================================================== -->
+      <div id="view-arch" class="module-view flex flex-col gap-4">
+        <!-- Scenario Control Bar -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+              选择系统调用追踪场景 (Syscall Trace Scenarios)
+            </span>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 bg-obsidian px-2.5 py-1 rounded-lg border border-borderSubtle">
+                <input type="checkbox" id="arch-cache-miss" class="accent-rose-500 rounded" />
+                <span>模拟 Page Cache 未命中 (触发磁盘 DMA + IRQ)</span>
+              </label>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+            <button data-scenario="read" class="arch-scen-btn active text-left p-2.5 rounded-lg border border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-sky-300">1. read(fd, buf, len)</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">VFS 读取与 Page Cache / 磁盘 DMA</div>
+            </button>
+            <button data-scenario="fork_exec" class="arch-scen-btn text-left p-2.5 rounded-lg border border-borderSubtle bg-obsidian/70 hover:bg-cardHover transition-all">
+              <div class="font-mono text-xs font-bold text-amber-300">2. fork() + execve()</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">写时复制 COW 与 ELF 可执行文件加载</div>
+            </button>
+            <button data-scenario="socket_send" class="arch-scen-btn text-left p-2.5 rounded-lg border border-borderSubtle bg-obsidian/70 hover:bg-cardHover transition-all">
+              <div class="font-mono text-xs font-bold text-emerald-300">3. socket() + send()</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Socket 缓冲区到 TCP/IP 协议栈与网卡</div>
+            </button>
+            <button data-scenario="malloc" class="arch-scen-btn text-left p-2.5 rounded-lg border border-borderSubtle bg-obsidian/70 hover:bg-cardHover transition-all">
+              <div class="font-mono text-xs font-bold text-rose-300">4. malloc() 延迟分配</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">brk/mmap 虚拟地址扩张与缺页异常</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Layer Architecture SVG Diagram -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3 shadow-lg relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <h2 class="text-sm font-semibold text-slate-200">Linux 四层架构全景与系统调用数据通路</h2>
+            <span id="arch-step-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-borderSubtle">步骤 0 / 6</span>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <svg id="arch-svg" viewBox="0 0 860 530" class="w-full h-auto min-w-[680px] select-none">
+              <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+                </marker>
+                <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
+                </marker>
+              </defs>
+
+              <!-- Layer 1: User Space -->
+              <rect x="14" y="10" width="832" height="106" rx="12" fill="#0d1726" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5" />
+              <text x="28" y="32" fill="#38bdf8" font-size="12" font-weight="700" font-family="Inter, sans-serif">用户空间 USER SPACE (Ring 3 — 受限非特权模式，隔离虚拟地址)</text>
+
+              <!-- App Node -->
+              <g id="node-app" class="svg-node">
+                <rect x="60" y="45" width="230" height="56" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="175" y="68" text-anchor="middle" fill="#e0f2fe" font-size="13" font-weight="600">应用程序 (Shell / App)</text>
+                <text x="175" y="87" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="JetBrains Mono">用户进程 PID 2048</text>
+              </g>
+
+              <!-- glibc Node -->
+              <g id="node-glibc" class="svg-node">
+                <rect x="440" y="45" width="270" height="56" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="575" y="68" text-anchor="middle" fill="#e0f2fe" font-size="13" font-weight="600">C 标准库 (glibc 封装层)</text>
+                <text x="575" y="87" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="JetBrains Mono">封装 syscall 参数 -> 触发 SYSCALL</text>
+              </g>
+
+              <!-- Layer 2: Syscall Interface Gate -->
+              <g id="node-gate" class="svg-node">
+                <rect x="14" y="128" width="832" height="44" rx="8" fill="#1c1917" stroke="#f59e0b" stroke-dasharray="6 4" stroke-width="1.5" />
+                <text x="430" y="155" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700" font-family="JetBrains Mono">
+                  ⚡ 系统调用接口边界 (SCI) — x86_64 SYSCALL / SYSRET 指令 • 切换内核栈与 CS/SS 特权级 (Ring 3 ⇄ Ring 0)
+                </text>
+              </g>
+
+              <!-- Layer 3: Kernel Space -->
+              <rect x="14" y="184" width="832" height="196" rx="12" fill="#191510" stroke="#f59e0b" stroke-opacity="0.4" stroke-width="1.5" />
+              <text x="28" y="206" fill="#f59e0b" font-size="12" font-weight="700">内核空间 KERNEL SPACE (Ring 0 — 最高硬件特权级，访问全部物理内存与 I/O 端口)</text>
+
+              <!-- Syscall Table -->
+              <g id="node-systable" class="svg-node">
+                <rect x="315" y="216" width="230" height="40" rx="7" fill="#291f14" stroke="#f59e0b" stroke-width="1.5" />
+                <text x="430" y="240" text-anchor="middle" fill="#fef3c7" font-size="12" font-weight="600" font-family="JetBrains Mono">sys_call_table[RAX] 分发器</text>
+              </g>
+
+              <!-- 5 Kernel Subsystems -->
+              <g id="node-sched" class="svg-node">
+                <rect x="32" y="274" width="146" height="88" rx="8" fill="#261d12" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="105" y="298" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">进程调度 (CFS)</text>
+                <text x="105" y="317" text-anchor="middle" fill="#d97706" font-size="10" font-family="JetBrains Mono">task_struct</text>
+                <text x="105" y="333" text-anchor="middle" fill="#94a3b8" font-size="10">fork / exec / 睡眠唤醒</text>
+                <text x="105" y="349" text-anchor="middle" fill="#94a3b8" font-size="10">红黑树 vruntime</text>
+              </g>
+
+              <g id="node-mm" class="svg-node">
+                <rect x="194" y="274" width="146" height="88" rx="8" fill="#261d12" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="267" y="298" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">虚拟内存 (MMU)</text>
+                <text x="267" y="317" text-anchor="middle" fill="#d97706" font-size="10" font-family="JetBrains Mono">mm_struct / VMA</text>
+                <text x="267" y="333" text-anchor="middle" fill="#94a3b8" font-size="10">四级页表 / COW</text>
+                <text x="267" y="349" text-anchor="middle" fill="#94a3b8" font-size="10">缺页异常 do_page_fault</text>
+              </g>
+
+              <g id="node-vfs" class="svg-node">
+                <rect x="356" y="274" width="148" height="88" rx="8" fill="#261d12" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="430" y="298" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">虚拟文件系统 VFS</text>
+                <text x="430" y="317" text-anchor="middle" fill="#d97706" font-size="10" font-family="JetBrains Mono">Page Cache / Inode</text>
+                <text x="430" y="333" text-anchor="middle" fill="#94a3b8" font-size="10">ext4 / XFS 通用抽象</text>
+                <text x="430" y="349" text-anchor="middle" fill="#94a3b8" font-size="10">块设备通用层 Block</text>
+              </g>
+
+              <g id="node-net" class="svg-node">
+                <rect x="520" y="274" width="146" height="88" rx="8" fill="#261d12" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="593" y="298" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">网络协议栈</text>
+                <text x="593" y="317" text-anchor="middle" fill="#d97706" font-size="10" font-family="JetBrains Mono">sk_buff (SKB)</text>
+                <text x="593" y="333" text-anchor="middle" fill="#94a3b8" font-size="10">Socket -> TCP -> IP</text>
+                <text x="593" y="349" text-anchor="middle" fill="#94a3b8" font-size="10">Netfilter / 软中断</text>
+              </g>
+
+              <g id="node-drv" class="svg-node">
+                <rect x="682" y="274" width="146" height="88" rx="8" fill="#261d12" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="755" y="298" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">设备驱动 & IRQ</text>
+                <text x="755" y="317" text-anchor="middle" fill="#d97706" font-size="10" font-family="JetBrains Mono">NVMe / NIC Driver</text>
+                <text x="755" y="333" text-anchor="middle" fill="#94a3b8" font-size="10">DMA 描述符环形队列</text>
+                <text x="755" y="349" text-anchor="middle" fill="#94a3b8" font-size="10">硬件中断处理程序</text>
+              </g>
+
+              <!-- Layer 4: Hardware Layer -->
+              <rect x="14" y="394" width="832" height="122" rx="12" fill="#0b1a16" stroke="#10b981" stroke-opacity="0.4" stroke-width="1.5" />
+              <text x="28" y="416" fill="#10b981" font-size="12" font-weight="700">物理硬件层 HARDWARE LAYER (实际执行指令、存储数据与收发电信号)</text>
+
+              <g id="node-cpu" class="svg-node">
+                <rect x="42" y="430" width="175" height="70" rx="8" fill="#0f2922" stroke="#10b981" stroke-width="1.5" />
+                <text x="129" y="455" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="700">多核 CPU & 寄存器</text>
+                <text x="129" y="474" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono">RIP / RSP / CR3 / APIC</text>
+                <text x="129" y="490" text-anchor="middle" fill="#94a3b8" font-size="10">ALU / L1-L3 Cache / TLB</text>
+              </g>
+
+              <g id="node-ram" class="svg-node">
+                <rect x="242" y="430" width="175" height="70" rx="8" fill="#0f2922" stroke="#10b981" stroke-width="1.5" />
+                <text x="329" y="455" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="700">物理内存 (DRAM)</text>
+                <text x="329" y="474" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono">4KB Page Frames</text>
+                <text x="329" y="490" text-anchor="middle" fill="#94a3b8" font-size="10">内核页表 / Page Cache</text>
+              </g>
+
+              <g id="node-disk" class="svg-node">
+                <rect x="442" y="430" width="175" height="70" rx="8" fill="#0f2922" stroke="#10b981" stroke-width="1.5" />
+                <text x="529" y="455" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="700">NVMe 固态磁盘</text>
+                <text x="529" y="474" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono">PCIe 4.0 / DMA 引擎</text>
+                <text x="529" y="490" text-anchor="middle" fill="#94a3b8" font-size="10">非易失性块存储介质</text>
+              </g>
+
+              <g id="node-nic" class="svg-node">
+                <rect x="642" y="430" width="175" height="70" rx="8" fill="#0f2922" stroke="#10b981" stroke-width="1.5" />
+                <text x="729" y="455" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="700">物理网卡 (NIC)</text>
+                <text x="729" y="474" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="JetBrains Mono">TX/RX Ring • MAC/PHY</text>
+                <text x="729" y="490" text-anchor="middle" fill="#94a3b8" font-size="10">以太网帧收发与 MSI-X 中断</text>
+              </g>
+
+              <!-- Dynamic Connection Paths -->
+              <g id="arch-links" fill="none" stroke-width="2.5">
+                <!-- App -> glibc -->
+                <path id="link-app-glibc" d="M 290 73 L 434 73" stroke="#334155" class="svg-path" />
+                <!-- glibc -> Gate -> systable -->
+                <path id="link-glibc-sys" d="M 550 101 L 550 150 L 430 150 L 430 212" stroke="#334155" class="svg-path" />
+                <!-- systable -> subsystems -->
+                <path id="link-sys-sched" d="M 350 256 L 105 272" stroke="#334155" class="svg-path" />
+                <path id="link-sys-mm" d="M 385 256 L 267 272" stroke="#334155" class="svg-path" />
+                <path id="link-sys-vfs" d="M 430 256 L 430 272" stroke="#334155" class="svg-path" />
+                <path id="link-sys-net" d="M 475 256 L 593 272" stroke="#334155" class="svg-path" />
+                <!-- subsystems -> hw / driver -->
+                <path id="link-vfs-ram" d="M 400 362 L 329 426" stroke="#334155" class="svg-path" />
+                <path id="link-vfs-drv" d="M 504 318 L 678 318" stroke="#334155" class="svg-path" />
+                <path id="link-net-drv" d="M 666 318 L 678 318" stroke="#334155" class="svg-path" />
+                <path id="link-mm-ram" d="M 267 362 L 315 426" stroke="#334155" class="svg-path" />
+                <path id="link-mm-cpu" d="M 225 362 L 145 426" stroke="#334155" class="svg-path" />
+                <path id="link-sched-cpu" d="M 105 362 L 125 426" stroke="#334155" class="svg-path" />
+                <path id="link-drv-disk" d="M 720 362 L 545 426" stroke="#334155" class="svg-path" />
+                <path id="link-drv-nic" d="M 755 362 L 735 426" stroke="#334155" class="svg-path" />
+                <!-- DMA & IRQ paths -->
+                <path id="link-disk-ram" d="M 442 465 L 421 465" stroke="#334155" class="svg-path" />
+                <path id="link-irq-cpu" d="M 755 362 C 755 415, 220 390, 175 426" stroke="#334155" class="svg-path" />
+                <!-- Return path to app -->
+                <path id="link-ret-app" d="M 350 216 L 350 150 L 175 150 L 175 105" stroke="#334155" class="svg-path" />
+              </g>
+
+              <!-- Glowing Packet Indicator -->
+              <g id="arch-packet" style="display:none; transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);">
+                <circle cx="0" cy="0" r="10" fill="#38bdf8" fill-opacity="0.35" class="pulse-indicator" />
+                <circle cx="0" cy="0" r="5.5" fill="#ffffff" stroke="#38bdf8" stroke-width="2.5" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 2: PROCESS LIFECYCLE & CFS SCHEDULER                           -->
+      <!-- ===================================================================== -->
+      <div id="view-cfs" class="module-view hidden flex flex-col gap-4">
+        <!-- Upper Part: Process State Machine -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-200">Linux 进程生命周期状态机 (task_struct->__state)</h2>
+              <p class="text-xs text-slate-400">当前目标进程：<span class="font-mono text-sky-300">worker_task (PID 3104)</span> — 当前状态：<span id="proc-current-state-label" class="font-mono font-bold text-emerald-400">TASK_RUNNING (就绪/运行中)</span></p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="triggerProcAction('fork')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/35 hover:bg-sky-500/25 transition-all">创建进程 fork()</button>
+              <button onclick="triggerProcAction('disk_io')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25 transition-all">发起磁盘 I/O (D状态)</button>
+              <button onclick="triggerProcAction('sleep_int')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition-all">等待事件/SIGSTOP (S状态)</button>
+              <button onclick="triggerProcAction('wakeup')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 transition-all">事件唤醒 / SIGCONT</button>
+              <button onclick="triggerProcAction('exit_zombie')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 transition-all">子进程 exit() 未 wait()</button>
+              <button onclick="triggerProcAction('wait_reap')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-700/60 text-slate-200 border border-slate-600 hover:bg-slate-700 transition-all">父进程 wait() 回收</button>
+            </div>
+          </div>
+
+          <!-- State Machine SVG -->
+          <div class="w-full overflow-x-auto bg-obsidian/60 rounded-lg border border-borderSubtle p-2">
+            <svg id="proc-fsm-svg" viewBox="0 0 840 215" class="w-full h-auto min-w-[650px] select-none">
+              <defs>
+                <marker id="fsm-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+                <marker id="fsm-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+              </defs>
+
+              <!-- Edges -->
+              <path id="edge-new-run" d="M 135 105 L 228 105" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+              <text x="180" y="96" text-anchor="middle" fill="#64748b" font-size="10" font-family="JetBrains Mono">wake_up_new</text>
+
+              <!-- Running <-> Interruptible -->
+              <path id="edge-run-int" d="M 355 75 Q 430 22 505 55" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+              <text x="430" y="34" text-anchor="middle" fill="#64748b" font-size="10">等待信号/Socket/SIGSTOP</text>
+              <path id="edge-int-run" d="M 505 72 Q 430 92 365 88" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+
+              <!-- Running <-> Uninterruptible -->
+              <path id="edge-run-unint" d="M 355 135 Q 430 188 505 155" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+              <text x="430" y="185" text-anchor="middle" fill="#64748b" font-size="10">块设备同步 I/O (不响应信号)</text>
+              <path id="edge-unint-run" d="M 505 138 Q 430 118 365 122" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+
+              <!-- Running -> Zombie -> Dead -->
+              <path id="edge-run-zombie" d="M 365 105 L 650 105" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+              <text x="580" y="98" text-anchor="middle" fill="#64748b" font-size="10" font-family="JetBrains Mono">do_exit()</text>
+
+              <path id="edge-zombie-dead" d="M 730 132 L 730 165" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#fsm-arrow)" />
+              <text x="780" y="153" text-anchor="middle" fill="#64748b" font-size="10" font-family="JetBrains Mono">wait4()</text>
+
+              <!-- Nodes -->
+              <!-- NEW -->
+              <g id="fsm-node-NEW" class="svg-node">
+                <rect x="20" y="78" width="115" height="54" rx="8" fill="#131a26" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="77" y="101" text-anchor="middle" fill="#e0f2fe" font-size="12" font-weight="700">创建 NEW</text>
+                <text x="77" y="118" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="JetBrains Mono">copy_process</text>
+              </g>
+
+              <!-- TASK_RUNNING -->
+              <g id="fsm-node-RUNNING" class="svg-node">
+                <rect x="232" y="72" width="132" height="66" rx="10" fill="#0f2922" stroke="#10b981" stroke-width="2.5" />
+                <text x="298" y="96" text-anchor="middle" fill="#d1fae5" font-size="12" font-weight="700">TASK_RUNNING</text>
+                <text x="298" y="113" text-anchor="middle" fill="#6ee7b7" font-size="10">就绪队列 / 正在执行</text>
+                <text x="298" y="128" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="JetBrains Mono">状态码: R</text>
+              </g>
+
+              <!-- TASK_INTERRUPTIBLE -->
+              <g id="fsm-node-INTERRUPTIBLE" class="svg-node">
+                <rect x="508" y="32" width="142" height="54" rx="8" fill="#131a26" stroke="#6366f1" stroke-width="1.5" />
+                <text x="579" y="55" text-anchor="middle" fill="#e0e7ff" font-size="11.5" font-weight="700">可中断睡眠 / 暂停</text>
+                <text x="579" y="72" text-anchor="middle" fill="#a5b4fc" font-size="9.5" font-family="JetBrains Mono">TASK_INTERRUPTIBLE (S/T)</text>
+              </g>
+
+              <!-- TASK_UNINTERRUPTIBLE -->
+              <g id="fsm-node-UNINTERRUPTIBLE" class="svg-node">
+                <rect x="508" y="128" width="142" height="54" rx="8" fill="#131a26" stroke="#f59e0b" stroke-width="1.5" />
+                <text x="579" y="151" text-anchor="middle" fill="#fef3c7" font-size="11.5" font-weight="700">不可中断睡眠</text>
+                <text x="579" y="168" text-anchor="middle" fill="#fcd34d" font-size="9.5" font-family="JetBrains Mono">TASK_UNINTERRUPTIBLE (D)</text>
+              </g>
+
+              <!-- EXIT_ZOMBIE -->
+              <g id="fsm-node-ZOMBIE" class="svg-node">
+                <rect x="655" y="78" width="155" height="54" rx="8" fill="#131a26" stroke="#f43f5e" stroke-width="1.5" />
+                <text x="732" y="101" text-anchor="middle" fill="#ffe4e6" font-size="12" font-weight="700">僵尸态 EXIT_ZOMBIE</text>
+                <text x="732" y="118" text-anchor="middle" fill="#fda4af" font-size="9.5" font-family="JetBrains Mono">保留退出码待父进程回收 (Z)</text>
+              </g>
+
+              <!-- DEAD -->
+              <g id="fsm-node-DEAD" class="svg-node">
+                <rect x="665" y="168" width="135" height="38" rx="7" fill="#131a26" stroke="#64748b" stroke-width="1.5" />
+                <text x="732" y="191" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">彻底销毁 EXIT_DEAD</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Lower Part: CFS Red-Black Tree & vruntime Simulator -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-200">CFS 完全公平调度器 — 红黑树与虚拟运行时间 (vruntime)</h2>
+              <p class="text-xs text-slate-400">公式：<span class="font-mono text-amber-300">Δvruntime = Δexec_time × (NICE_0_LOAD / weight)</span> • 调度器永远挑选红黑树最左节点（<span class="text-emerald-400 font-semibold">vruntime 最小</span>）运行</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono px-2.5 py-1 rounded bg-obsidian border border-borderSubtle text-slate-300">
+                调度时钟周期: <strong id="cfs-tick-count" class="text-amber-400">0</strong> ticks
+              </span>
+              <button onclick="stepCfsTick()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition-all">
+                ⏱ 推进 1 个 CPU Tick (4ms)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+            <!-- Process Sliders & vruntime Bars -->
+            <div id="cfs-process-list" class="xl:col-span-7 flex flex-col gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Dynamic Red-Black Tree SVG -->
+            <div class="xl:col-span-5 bg-obsidian/70 rounded-xl border border-borderSubtle p-3 flex flex-col items-center">
+              <div class="w-full flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                <span>cfs_rq 红黑树 (按 vruntime 排序)</span>
+                <span class="font-mono text-emerald-400">rb_leftmost → 下一运行</span>
+              </div>
+              <svg id="cfs-rbtree-svg" viewBox="0 0 360 210" class="w-full h-auto max-w-[360px]">
+                <!-- Populated dynamically by JS -->
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 3: VIRTUAL MEMORY & PAGE TABLE MAPPING                         -->
+      <!-- ===================================================================== -->
+      <div id="view-vm" class="module-view hidden flex flex-col gap-4">
+        <!-- Control Actions -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">内存访问与 MMU 地址翻译实验</span>
+            <span class="text-xs font-mono text-slate-400">页大小: <span class="text-sky-300">4 KB (0x1000)</span> • CR3 页目录基址: <span class="text-amber-300">0x1a4000</span></span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+            <button onclick="runVmScenario('tlb_hit')" class="vm-btn text-left p-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-emerald-300">1. 访问 0x00401080</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">TLB 快表命中 (Hit • ~1ns)</div>
+            </button>
+            <button onclick="runVmScenario('tlb_miss')" class="vm-btn text-left p-2.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-sky-300">2. 访问 0x00602010</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">TLB 未命中 → 遍历四级页表</div>
+            </button>
+            <button onclick="runVmScenario('page_fault')" class="vm-btn text-left p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-rose-300">3. 访问 0x00805000 (Heap)</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">Present=0 → 缺页异常分配物理帧</div>
+            </button>
+            <button onclick="runVmScenario('cow')" class="vm-btn text-left p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-amber-300">4. 写入 0x7fff1000 (COW)</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">fork 后只读共享页触发写时复制</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Column Visual Diagram: Virtual Address Space -> MMU (TLB + Page Table) -> Physical RAM -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+
+            <!-- Left: Process Virtual Address Space -->
+            <div class="md:col-span-3 bg-obsidian/80 border border-sky-500/30 rounded-xl p-3 flex flex-col justify-between">
+              <div>
+                <div class="text-xs font-bold text-sky-300 flex items-center justify-between mb-2">
+                  <span>进程虚拟地址空间</span>
+                  <span class="font-mono text-[10px] text-slate-400">48-bit VA</span>
+                </div>
+                <div class="flex flex-col gap-1.5 font-mono text-[11px]">
+                  <div class="p-2 rounded bg-slate-900/90 border border-slate-700/70 text-slate-400">
+                    <div class="flex justify-between"><span>内核空间</span><span>0xffff8000...</span></div>
+                  </div>
+                  <div id="vma-stack" class="vma-block p-2 rounded bg-sky-950/40 border border-sky-500/40 transition-all">
+                    <div class="flex justify-between font-semibold text-sky-200"><span>Stack (栈)</span><span>0x7fff1000</span></div>
+                    <div class="text-[10px] text-sky-400/80 mt-0.5">fork 共享只读页 (COW 演示)</div>
+                  </div>
+                  <div class="p-2 rounded bg-slate-900/60 border border-slate-800 text-slate-400">
+                    <div class="flex justify-between"><span>mmap 映射区</span><span>0x7f10a000</span></div>
+                    <div class="text-[10px] text-slate-500">libc.so 动态库</div>
+                  </div>
+                  <div id="vma-heap" class="vma-block p-2 rounded bg-sky-950/40 border border-sky-500/40 transition-all">
+                    <div class="flex justify-between font-semibold text-sky-200"><span>Heap (堆)</span><span>0x00805000</span></div>
+                    <div id="vma-heap-status" class="text-[10px] text-rose-400 mt-0.5">已申请 VMA，未映射物理帧</div>
+                  </div>
+                  <div id="vma-data" class="vma-block p-2 rounded bg-sky-950/40 border border-sky-500/40 transition-all">
+                    <div class="flex justify-between font-semibold text-sky-200"><span>Data (全局数据)</span><span>0x00602010</span></div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">已映射至 Frame #0x12</div>
+                  </div>
+                  <div id="vma-text" class="vma-block p-2 rounded bg-sky-950/40 border border-sky-500/40 transition-all">
+                    <div class="flex justify-between font-semibold text-sky-200"><span>Text (代码段)</span><span>0x00401080</span></div>
+                    <div class="text-[10px] text-emerald-400 mt-0.5">已缓存于 TLB • Frame #0x05</div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3 pt-2 border-t border-slate-800 text-[10px] text-slate-400 font-mono">
+                VA = VPN (36位) + Offset (12位)
+              </div>
+            </div>
+
+            <!-- Middle: MMU (TLB + Page Table Entries) -->
+            <div class="md:col-span-5 bg-obsidian/80 border border-amber-500/35 rounded-xl p-3 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-300">硬件 MMU (内存管理单元)</span>
+                <span id="mmu-status-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">待机中</span>
+              </div>
+
+              <!-- TLB Cache Box -->
+              <div id="mmu-tlb-box" class="rounded-lg border border-borderSubtle bg-card/80 p-2.5 transition-all">
+                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                  <span class="font-semibold text-amber-200">TLB 快表 (Translation Lookaside Buffer)</span>
+                  <span class="font-mono text-[10px] text-slate-400">全相联硬件缓存</span>
+                </div>
+                <table class="w-full text-[11px] font-mono text-left">
+                  <thead>
+                    <tr class="text-slate-400 border-b border-slate-800">
+                      <th class="py-1">虚拟页号 VPN</th>
+                      <th class="py-1">物理页框 PFN</th>
+                      <th class="py-1">权限标志</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tlb-table-body">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- 4-Level Page Table (PTE) -->
+              <div id="mmu-pt-box" class="rounded-lg border border-borderSubtle bg-card/80 p-2.5 flex-1 transition-all">
+                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                  <span class="font-semibold text-amber-200">进程页表项 (PGD → P4D → PUD → PMD → PTE)</span>
+                  <span class="font-mono text-[10px] text-slate-400">P / R/W / Dirty</span>
+                </div>
+                <table class="w-full text-[11px] font-mono text-left">
+                  <thead>
+                    <tr class="text-slate-400 border-b border-slate-800">
+                      <th class="py-1">VPN</th>
+                      <th class="py-1">PFN</th>
+                      <th class="py-1">P (有效)</th>
+                      <th class="py-1">R/W</th>
+                      <th class="py-1">Dirty</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pte-table-body">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: Physical Memory Frames & Swap -->
+            <div class="md:col-span-4 bg-obsidian/80 border border-emerald-500/35 rounded-xl p-3 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between text-xs font-bold text-emerald-300 mb-2">
+                  <span>物理内存页框 (DRAM Frames)</span>
+                  <span class="font-mono text-[10px] text-slate-400">PA = PFN + Offset</span>
+                </div>
+                <div id="phys-frames-grid" class="grid grid-cols-1 gap-2 font-mono text-[11px]">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <!-- Disk / Swap Backing Store -->
+              <div id="vm-disk-box" class="mt-3 p-2.5 rounded-lg bg-slate-900/90 border border-slate-700/80 transition-all">
+                <div class="flex items-center justify-between text-[11px] font-semibold text-slate-300">
+                  <span>磁盘后备存储 / 匿名零页池</span>
+                  <span class="font-mono text-[10px] text-emerald-400">Buddy Allocator</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1">
+                  当 PTE.Present == 0 时触发 <span class="text-rose-400 font-mono">#PF (Vector 14)</span>，内核伙伴系统分配空闲物理页框并建立映射。
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 4: VFS & INODE MECHANISM                                       -->
+      <!-- ===================================================================== -->
+      <div id="view-vfs" class="module-view hidden flex flex-col gap-4">
+        <!-- VFS Action Buttons -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Linux“一切皆文件”三层内核数据结构实验</span>
+            <span class="text-xs font-mono text-slate-400">进程 PID 2048 <span class="text-sky-300">files_struct</span> → 系统 <span class="text-amber-300">struct file</span> → <span class="text-emerald-300">struct inode</span></span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <button onclick="runVfsAction('open')" class="text-left p-2.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-sky-300">1. open("app.log")</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">分配空闲 FD 3 与打开文件表项</div>
+            </button>
+            <button onclick="runVfsAction('read')" class="text-left p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-amber-300">2. read(3, buf, 128)</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">读取数据并推进 file->f_pos</div>
+            </button>
+            <button onclick="runVfsAction('dup2')" class="text-left p-2.5 rounded-lg border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-purple-300">3. dup2(3, 1)</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">STDOUT 重定向共享 struct file</div>
+            </button>
+            <button onclick="runVfsAction('hardlink')" class="text-left p-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-emerald-300">4. ln 创建硬链接</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">新目录项指向同 Inode (nlink+1)</div>
+            </button>
+            <button onclick="runVfsAction('symlink')" class="text-left p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 transition-all">
+              <div class="font-mono text-xs font-bold text-rose-300">5. ln -s 创建软链接</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">新建独立 Inode 存储目标路径</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- VFS Interactive SVG + Table Visualizer -->
+        <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+          <div class="w-full overflow-x-auto">
+            <svg id="vfs-svg" viewBox="0 0 860 410" class="w-full h-auto min-w-[700px] select-none">
+              <!-- Column Headers -->
+              <rect x="12" y="10" width="215" height="385" rx="10" fill="#0d1726" stroke="#38bdf8" stroke-opacity="0.35" />
+              <text x="119" y="34" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">1. 进程文件描述符表 (FD Table)</text>
+              <text x="119" y="50" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="JetBrains Mono">task->files->fd_array[]</text>
+
+              <rect x="255" y="10" width="235" height="385" rx="10" fill="#191510" stroke="#f59e0b" stroke-opacity="0.35" />
+              <text x="372" y="34" text-anchor="middle" fill="#f59e0b" font-size="12" font-weight="700">2. 系统打开文件表 (Open File)</text>
+              <text x="372" y="50" text-anchor="middle" fill="#fcd34d" font-size="10" font-family="JetBrains Mono">struct file (内核全局)</text>
+
+              <rect x="518" y="10" width="330" height="385" rx="10" fill="#0b1a16" stroke="#10b981" stroke-opacity="0.35" />
+              <text x="683" y="34" text-anchor="middle" fill="#10b981" font-size="12" font-weight="700">3. 目录项 (Dentry) & VFS Inode / 磁盘块</text>
+              <text x="683" y="50" text-anchor="middle" fill="#6ee7b7" font-size="10" font-family="JetBrains Mono">struct inode & Data Blocks</text>
+
+              <!-- Dynamic VFS content rendered by JS -->
+              <g id="vfs-dynamic-layer"></g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Inspector Panel: Kernel Logs, Registers & C/Syscall Pseudocode (4 cols on lg) -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- CPU Registers / Kernel Context Box -->
+      <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+            CPU 寄存器与内核上下文快照
+          </h3>
+          <span id="ctx-syscall-num" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">SYS_READ (#0)</span>
+        </div>
+        <div id="register-grid" class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">RAX (调用号/返回):</span>
+            <span id="reg-rax" class="text-amber-300 font-semibold">0x00</span>
+          </div>
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">RDI (参数 1):</span>
+            <span id="reg-rdi" class="text-sky-300">0x03 (fd)</span>
+          </div>
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">RSI (参数 2):</span>
+            <span id="reg-rsi" class="text-sky-300">0x7ffd1a00</span>
+          </div>
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">RDX (参数 3):</span>
+            <span id="reg-rdx" class="text-sky-300">0x1000 (4KB)</span>
+          </div>
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">CR3 (页表基址):</span>
+            <span id="reg-cr3" class="text-emerald-300">0x1a4000</span>
+          </div>
+          <div class="bg-obsidian/90 px-2.5 py-1.5 rounded border border-borderSubtle flex justify-between">
+            <span class="text-slate-400">CS.CPL (特权级):</span>
+            <span id="reg-cpl" class="text-userBlue font-bold">3 (User)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- C / Kernel Pseudocode Comparison -->
+      <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            用户态 C 代码 ⇄ 内核源码执行对照
+          </h3>
+          <span class="text-[10px] font-mono text-slate-400">高亮当前执行行</span>
+        </div>
+        <pre id="code-viewer" class="bg-obsidian border border-borderSubtle rounded-lg p-2.5 font-mono text-[11.5px] leading-relaxed overflow-x-auto text-slate-300"></pre>
+      </div>
+
+      <!-- Real-time Kernel Principle Step-by-Step Log -->
+      <div class="bg-card border border-borderSubtle rounded-xl p-3.5 shadow-lg flex-1 flex flex-col min-h-[260px]">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            内核原理分步解析日志 (Kernel Trace Log)
+          </h3>
+          <button onclick="clearKernelLogs()" class="text-[11px] text-slate-400 hover:text-slate-200 underline">清空日志</button>
+        </div>
+        <div id="kernel-log-list" class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[340px]">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // GLOBAL STATE & UTILITIES
+    // =========================================================================
+    const state = {
+      activeTab: 'arch',
+      autoPlayTimer: null,
+      // Module 1: Architecture & Syscalls
+      archScenario: 'read',
+      archStep: 0,
+      // Module 2: Process & CFS
+      procState: 'RUNNING',
+      cfsTick: 0,
+      cfsProcesses: [
+        { pid: 1024, name: 'nginx', nice: -5, vruntime: 120, color: '#38bdf8' },
+        { pid: 2048, name: 'python3', nice: 0, vruntime: 135, color: '#10b981' },
+        { pid: 3072, name: 'gcc', nice: 10, vruntime: 150, color: '#f59e0b' },
+        { pid: 4096, name: 'redis-server', nice: 0, vruntime: 142, color: '#a855f7' }
+      ],
+      // Module 3: Virtual Memory
+      vmStepIndex: 0,
+      vmCurrentScenario: 'tlb_hit',
+      tlbEntries: [
+        { vpn: '0x00401', pfn: '0x05', flags: 'R-X (User)' }
+      ],
+      ptEntries: [
+        { vpn: '0x00401', pfn: '0x05', present: 1, rw: 'RO', dirty: 0, desc: 'Text 代码段' },
+        { vpn: '0x00602', pfn: '0x12', present: 1, rw: 'RW', dirty: 0, desc: 'Data 数据段' },
+        { vpn: '0x00805', pfn: '----', present: 0, rw: 'RW', dirty: 0, desc: 'Heap 堆区 (未分配)' },
+        { vpn: '0x7fff1', pfn: '0x19', present: 1, rw: 'RO (COW)', dirty: 0, desc: 'Stack 栈 (fork 共享)' }
+      ],
+      physFrames: [
+        { pfn: '0x05', owner: 'PID 2048 (Text)', tag: '只读代码页', status: 'mapped' },
+        { pfn: '0x12', owner: 'PID 2048 (Data)', tag: '可读写数据页', status: 'mapped' },
+        { pfn: '0x19', owner: 'PID 2048 & Child', tag: 'COW 共享只读页 (ref=2)', status: 'cow' },
+        { pfn: '0x2A', owner: 'Free List (空闲)', tag: '伙伴系统空闲页框', status: 'free' }
+      ],
+      // Module 4: VFS & Inode
+      vfsState: {
+        fd3Open: false,
+        dup2Done: false,
+        hardLinkCreated: false,
+        symLinkCreated: false,
+        offset: 0,
+        nlink: 1,
+        activeHighlight: null
+      }
+    };
+
+    // Set CPU Privilege Ring Indicator in Top Header
+    function setPrivilegeRing(mode) {
+      const indicator = document.getElementById('ring-indicator');
+      const dot = document.getElementById('ring-dot');
+      const text = document.getElementById('ring-text');
+      const regCpl = document.getElementById('reg-cpl');
+
+      indicator.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-card border transition-all duration-300';
+      dot.className = 'w-2.5 h-2.5 rounded-full pulse-indicator';
+
+      if (mode === 'kernel') {
+        indicator.classList.add('border-amber-500/60', 'bg-amber-500/10');
+        dot.classList.add('bg-kernelAmber');
+        text.className = 'text-xs font-mono font-bold text-kernelAmber leading-tight mt-0.5';
+        text.textContent = 'Ring 0 内核态';
+        if (regCpl) { regCpl.textContent = '0 (Kernel)'; regCpl.className = 'text-amber-400 font-bold'; }
+      } else if (mode === 'irq') {
+        indicator.classList.add('border-rose-500/60', 'bg-rose-500/10');
+        dot.classList.add('bg-irqRose');
+        text.className = 'text-xs font-mono font-bold text-irqRose leading-tight mt-0.5';
+        text.textContent = 'Ring 0 异常/中断';
+        if (regCpl) { regCpl.textContent = '0 (IRQ/Trap)'; regCpl.className = 'text-rose-400 font-bold'; }
+      } else if (mode === 'hw') {
+        indicator.classList.add('border-emerald-500/60', 'bg-emerald-500/10');
+        dot.classList.add('bg-hwEmerald');
+        text.className = 'text-xs font-mono font-bold text-hwEmerald leading-tight mt-0.5';
+        text.textContent = 'Hardware DMA 硬件执行';
+        if (regCpl) { regCpl.textContent = 'DMA / Bus'; regCpl.className = 'text-emerald-400 font-bold'; }
+      } else {
+        indicator.classList.add('border-sky-500/40');
+        dot.classList.add('bg-userBlue');
+        text.className = 'text-xs font-mono font-bold text-userBlue leading-tight mt-0.5';
+        text.textContent = 'Ring 3 用户态';
+        if (regCpl) { regCpl.textContent = '3 (User)'; regCpl.className = 'text-userBlue font-bold'; }
+      }
+    }
+
+    // Update Register Panel & Code Viewer
+    function updateInspector({ syscallTag, rax, rdi, rsi, rdx, cr3, codeLines, activeLine }) {
+      if (syscallTag) document.getElementById('ctx-syscall-num').textContent = syscallTag;
+      if (rax) document.getElementById('reg-rax').textContent = rax;
+      if (rdi) document.getElementById('reg-rdi').textContent = rdi;
+      if (rsi) document.getElementById('reg-rsi').textContent = rsi;
+      if (rdx) document.getElementById('reg-rdx').textContent = rdx;
+      if (cr3) document.getElementById('reg-cr3').textContent = cr3;
+
+      if (codeLines) {
+        const viewer = document.getElementById('code-viewer');
+        viewer.innerHTML = codeLines.map((line, idx) => {
+          const isCurrent = idx === activeLine;
+          const lineClass = isCurrent
+            ? 'bg-amber-500/20 text-amber-200 border-l-2 border-amber-400 pl-2 -ml-2 block rounded-r'
+            : 'text-slate-400 block';
+          return `<span class="${lineClass}"><span class="text-slate-600 select-none mr-2">${String(idx + 1).padStart(2, '0')}</span>${escapeHtml(line)}</span>`;
+        }).join('');
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Append Kernel Principle Log
+    function addKernelLog(tag, title, detail, type = 'user') {
+      const list = document.getElementById('kernel-log-list');
+      const colorMap = {
+        user: 'border-sky-500/40 bg-sky-500/5 text-sky-300',
+        kernel: 'border-amber-500/40 bg-amber-500/5 text-amber-300',
+        hw: 'border-emerald-500/40 bg-emerald-500/5 text-emerald-300',
+        irq: 'border-rose-500/40 bg-rose-500/5 text-rose-300',
+      };
+      const badgeMap = {
+        user: 'bg-sky-500/20 text-sky-300',
+        kernel: 'bg-amber-500/20 text-amber-300',
+        hw: 'bg-emerald-500/20 text-emerald-300',
+        irq: 'bg-rose-500/20 text-rose-300',
+      };
+
+      const item = document.createElement('div');
+      item.className = `p-2.5 rounded-lg border ${colorMap[type] || colorMap.user} text-xs transition-all`;
+      item.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="font-semibold text-slate-100">${title}</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded ${badgeMap[type] || badgeMap.user}">${tag}</span>
+        </div>
+        <p class="text-[11.5px] text-slate-300 leading-relaxed">${detail}</p>
+      `;
+      list.prepend(item);
+    }
+
+    function clearKernelLogs() {
+      document.getElementById('kernel-log-list').innerHTML = '';
+    }
+
+    // Stop auto play helper
+    function stopAutoPlay() {
+      if (state.autoPlayTimer) {
+        clearInterval(state.autoPlayTimer);
+        state.autoPlayTimer = null;
+      }
+      document.getElementById('text-auto').textContent = '自动演示';
+      document.getElementById('btn-auto').classList.remove('bg-rose-500/20', 'text-rose-300', 'border-rose-500/40');
+      document.getElementById('btn-auto').classList.add('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/30');
+    }
+
+    // =========================================================================
+    // MODULE 1: ARCHITECTURE & SYSCALL TRACING LOGIC
+    // =========================================================================
+    function getArchSteps(scenario, isCacheMiss) {
+      if (scenario === 'read') {
+        const codeLines = [
+          '// [User Space - Ring 3]',
+          'ssize_t n = read(fd, user_buf, 4096);',
+          '// glibc 内部封装：mov eax, 0 (SYS_read); syscall',
+          '// ---------------- Ring 3 -> Ring 0 ----------------',
+          'SYSCALL_DEFINE3(read, fd, buf, count) {',
+          '  struct fd f = fdget_pos(fd);',
+          '  ret = vfs_read(f.file, buf, count, &pos);',
+          '  // Page Cache 查找 -> 缺页则提交 bio DMA 读盘',
+          '  copy_to_user(user_buf, kernel_page, 4096);',
+          '}'
+        ];
+        if (!isCacheMiss) {
+          return [
+            {
+              ring: 'user', node: 'node-app', link: 'link-app-glibc', pkt: [175, 73],
+              title: '1. 用户程序调用 read(fd, buf, 4096)',
+              tag: 'Ring 3 用户态',
+              detail: '进程在用户空间发起标准库 I/O 调用，准备读取 4KB 文件数据到用户态缓冲区 user_buf。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00', rdi: '0x03 (fd)', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 1 }
+            },
+            {
+              ring: 'user', node: 'node-glibc', link: 'link-glibc-sys', pkt: [575, 73],
+              title: '2. glibc 封装参数并执行 SYSCALL 指令',
+              tag: 'glibc 封装层',
+              detail: 'glibc 将系统调用号 0 放入 RAX，参数依次放入 RDI、RSI、RDX，随后执行 x86_64 专用指令 SYSCALL 陷入内核。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00 (SYS_read)', rdi: '0x03', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 2 }
+            },
+            {
+              ring: 'kernel', node: 'node-systable', link: 'link-sys-vfs', pkt: [430, 236],
+              title: '3. 切换内核栈并查询 sys_call_table[0]',
+              tag: 'Ring 0 陷阱门',
+              detail: 'CPU 从 MSR_LSTAR 加载内核入口地址，特权级从 CPL=3 提升为 CPL=0，查找系统调用表跳转至 ksys_read()。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00', rdi: '0x03', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 4 }
+            },
+            {
+              ring: 'kernel', node: 'node-vfs', link: 'link-vfs-ram', pkt: [430, 318],
+              title: '4. VFS 查询内核 Page Cache (命中！)',
+              tag: 'VFS Page Cache',
+              detail: 'vfs_read() 在内核基数树 (XArray) 中发现目标文件页已缓存在物理内存 Page Cache 中，无需访问慢速磁盘！',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00', rdi: 'struct file*', rsi: 'PageCache#42', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 6 }
+            },
+            {
+              ring: 'hw', node: 'node-ram', link: 'link-ret-app', pkt: [329, 465],
+              title: '5. copy_to_user() 拷贝物理页至用户缓冲区',
+              tag: 'DRAM 内存拷贝',
+              detail: '内核关闭 SMAP 保护后，将数据从内核 Page Cache 物理页帧拷贝到用户虚拟地址 0x7ffd1a00，并更新 file->f_pos += 4096。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x1000 (4096B)', rdi: '0x7ffd1a00', rsi: '0xffff8880...', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 8 }
+            },
+            {
+              ring: 'user', node: 'node-app', link: null, pkt: [175, 73],
+              title: '6. SYSRET 返回用户态，read() 返回 4096',
+              tag: 'Ring 3 恢复执行',
+              detail: 'CPU 执行 SYSRET 恢复用户态 RIP 与 RSP 寄存器，特权级降回 Ring 3，RAX 携带实际读取字节数 4096。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x1000 (4096)', rdi: '0x03', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 1 }
+            }
+          ];
+        } else {
+          // Page Cache Miss -> Disk DMA + IRQ
+          return [
+            {
+              ring: 'user', node: 'node-app', link: 'link-app-glibc', pkt: [175, 73],
+              title: '1. 用户程序调用 read() 读取冷数据',
+              tag: 'Ring 3 用户态',
+              detail: '应用程序请求读取尚未加载到内存的冷文件内容，调用 glibc read() 函数。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00', rdi: '0x03', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 1 }
+            },
+            {
+              ring: 'kernel', node: 'node-vfs', link: 'link-vfs-drv', pkt: [430, 318],
+              title: '2. Page Cache 未命中，构造 bio 块请求',
+              tag: 'Ring 0 VFS/Block',
+              detail: 'VFS 在 Page Cache 中未找到对应缓存页，分配新物理页帧并将当前进程置为 TASK_UNINTERRUPTIBLE 睡眠状态，让出 CPU。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x00', rdi: 'bio_submit', rsi: 'LBA 0x4800', rdx: '8 sectors', cr3: '0x1a4000', codeLines, activeLine: 7 }
+            },
+            {
+              ring: 'kernel', node: 'node-drv', link: 'link-drv-disk', pkt: [755, 318],
+              title: '3. NVMe 驱动写入提交队列 (Submission Queue)',
+              tag: 'NVMe Driver',
+              detail: '块设备驱动填充 DMA 描述符 (PRP)，写 Doorbell 寄存器通知 NVMe 控制器直接向物理内存传输数据。',
+              ctx: { syscallTag: 'NVMe DMA', rax: '0x00', rdi: 'SQ Tail++', rsi: 'PRP1=0x2a000', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 7 }
+            },
+            {
+              ring: 'hw', node: 'node-disk', link: 'link-disk-ram', pkt: [529, 465],
+              title: '4. NVMe 磁盘通过 PCIe DMA 直接写入 DRAM',
+              tag: 'Hardware DMA',
+              detail: '无需 CPU 搬运字节！NVMe 控制器通过 PCIe 总线总线主控 DMA 直接将 4KB 扇区数据写入物理内存 Page Cache 页框。',
+              ctx: { syscallTag: 'PCIe DMA', rax: 'DMA_XFER', rdi: 'NVMe NAND', rsi: 'DRAM 0x2a000', rdx: '4096B', cr3: '0x1a4000', codeLines, activeLine: 7 }
+            },
+            {
+              ring: 'irq', node: 'node-cpu', link: 'link-irq-cpu', pkt: [129, 465],
+              title: '5. 磁盘触发 MSI-X 硬件中断 (IRQ) 唤醒进程',
+              tag: 'Hardware IRQ',
+              detail: 'DMA 完成后 NVMe 向 CPU APIC 发送硬件中断，内核中断处理程序标记页为 Uptodate 并唤醒等待队列中的进程。',
+              ctx: { syscallTag: 'IRQ #34 (NVMe)', rax: 'IRQ_HANDLED', rdi: 'wake_up()', rsi: 'PID 2048', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 8 }
+            },
+            {
+              ring: 'user', node: 'node-app', link: 'link-ret-app', pkt: [175, 73],
+              title: '6. copy_to_user 完成并返回用户态',
+              tag: 'Ring 3 恢复执行',
+              detail: '进程重新获得 CPU 调度，将刚读入 Page Cache 的数据拷贝至用户空间，SYSRET 返回 4096 字节。',
+              ctx: { syscallTag: 'SYS_READ (#0)', rax: '0x1000 (4096)', rdi: '0x03', rsi: '0x7ffd1a00', rdx: '0x1000', cr3: '0x1a4000', codeLines, activeLine: 9 }
+            }
+          ];
+        }
+      }
+
+      if (scenario === 'fork_exec') {
+        const codeLines = [
+          '// [User Space - Shell 创建并运行新程序]',
+          'pid_t pid = fork(); // SYS_clone (#56)',
+          'if (pid == 0) {',
+          '  // 子进程调用 execve 加载新 ELF 二进制',
+          '  execve("/bin/ls", argv, envp); // SYS_execve (#59)',
+          '}',
+          '// ---------------- Kernel Space (Ring 0) ----------------',
+          '// 1. kernel_clone(): 复制 task_struct 与页表，标记只读 COW',
+          '// 2. do_execveat_common(): 清空旧 mm_struct，映射新 ELF 段'
+        ];
+        return [
+          {
+            ring: 'user', node: 'node-app', link: 'link-app-glibc', pkt: [175, 73],
+            title: '1. 父进程 (Shell) 调用 fork()',
+            tag: 'Ring 3 用户态',
+            detail: 'Shell 进程需要派生一个子进程来执行新命令，调用 glibc fork()（底层调用 clone 系统调用）。',
+            ctx: { syscallTag: 'SYS_CLONE (#56)', rax: '0x38 (56)', rdi: 'SIGCHLD', rsi: '0x0', rdx: '0x0', cr3: '0x1a4000', codeLines, activeLine: 1 }
+          },
+          {
+            ring: 'kernel', node: 'node-sched', link: 'link-sys-sched', pkt: [105, 318],
+            title: '2. 内核 copy_process() 克隆进程描述符',
+            tag: 'Ring 0 进程管理',
+            detail: '内核为子进程分配全新的 task_struct 与内核栈，分配新 PID 2049，并将其加入 CFS 就绪队列。',
+            ctx: { syscallTag: 'SYS_CLONE (#56)', rax: '0x00', rdi: 'PID 2049', rsi: 'task_struct', rdx: 'CLONE_VM=0', cr3: '0x1a4000', codeLines, activeLine: 7 }
+          },
+          {
+            ring: 'kernel', node: 'node-mm', link: 'link-mm-ram', pkt: [267, 318],
+            title: '3. 写时复制 (COW)：共享物理页帧，页表标为只读',
+            tag: 'MMU Copy-On-Write',
+            detail: 'fork() 并不立即拷贝父进程全部物理内存！而是复制页表项并将所有可写页置为 Read-Only，大幅加速进程创建。',
+            ctx: { syscallTag: 'COW Setup', rax: '0x00', rdi: 'Parent CR3', rsi: 'Child CR3', rdx: 'PTE_RW=0', cr3: '0x2b8000', codeLines, activeLine: 7 }
+          },
+          {
+            ring: 'user', node: 'node-app', link: 'link-glibc-sys', pkt: [175, 73],
+            title: '4. 子进程返回 0，随即调用 execve("/bin/ls")',
+            tag: 'Ring 3 子进程',
+            detail: '子进程在用户态发现 fork() 返回值为 0，立即调用 execve() 替换当前地址空间以加载 /bin/ls。',
+            ctx: { syscallTag: 'SYS_EXECVE (#59)', rax: '0x3b (59)', rdi: '"/bin/ls"', rsi: 'argv', rdx: 'envp', cr3: '0x2b8000', codeLines, activeLine: 4 }
+          },
+          {
+            ring: 'kernel', node: 'node-vfs', link: 'link-sys-vfs', pkt: [430, 318],
+            title: '5. VFS 读取 ELF 文件头并重建虚拟地址空间',
+            tag: 'ELF BinFmt 加载器',
+            detail: 'load_elf_binary() 解析 ELF Header，释放旧页表，为新程序的 .text/.data/stack 建立全新 VMA，并将 RIP 指向 _start 入口。',
+            ctx: { syscallTag: 'SYS_EXECVE (#59)', rax: '0x00', rdi: 'ELF64', rsi: 'RIP=0x401000', rdx: 'RSP=0x7fff...', cr3: '0x3c1000', codeLines, activeLine: 8 }
+          }
+        ];
+      }
+
+      if (scenario === 'socket_send') {
+        const codeLines = [
+          '// [User Space - 网络发送数据]',
+          'int sockfd = socket(AF_INET, SOCK_STREAM, 0);',
+          'send(sockfd, payload, 1400, 0); // SYS_sendto (#44)',
+          '// ---------------- Kernel Space (Ring 0) ----------------',
+          'SYSCALL_DEFINE6(sendto, fd, buff, len, flags, addr, addr_len) {',
+          '  skb = alloc_skb(MAX_TCP_HEADER + len);',
+          '  copy_from_user(skb_put(skb, len), buff, len);',
+          '  tcp_sendmsg() -> ip_queue_xmit() -> dev_queue_xmit();',
+          '  // 网卡驱动放入 TX Ring Buffer 并触发 NIC DMA 发送',
+          '}'
+        ];
+        return [
+          {
+            ring: 'user', node: 'node-app', link: 'link-app-glibc', pkt: [175, 73],
+            title: '1. 应用程序调用 send(sockfd, payload, 1400)',
+            tag: 'Ring 3 用户态',
+            detail: '应用准备通过已建立的 TCP 连接发送 1400 字节业务报文，进入 glibc send() 函数。',
+            ctx: { syscallTag: 'SYS_SENDTO (#44)', rax: '0x2c (44)', rdi: '0x04 (sock)', rsi: '0x7ffd2200', rdx: '0x578 (1400)', cr3: '0x1a4000', codeLines, activeLine: 2 }
+          },
+          {
+            ring: 'kernel', node: 'node-systable', link: 'link-sys-net', pkt: [430, 236],
+            title: '2. 陷入内核分配 sk_buff (SKB) 套接字缓冲区',
+            tag: 'Ring 0 Socket 层',
+            detail: '内核在 Socket 发送缓冲区分配 sk_buff 结构体，并通过 copy_from_user() 将用户数据拷贝进内核线性数据区。',
+            ctx: { syscallTag: 'SYS_SENDTO (#44)', rax: '0x2c', rdi: 'struct sock*', rsi: 'sk_buff', rdx: '1400B', cr3: '0x1a4000', codeLines, activeLine: 5 }
+          },
+          {
+            ring: 'kernel', node: 'node-net', link: 'link-net-drv', pkt: [593, 318],
+            title: '3. TCP/IP 协议栈逐层封装协议头 (Header Push)',
+            tag: 'TCP/IP 协议栈',
+            detail: '协议栈无需再次拷贝载荷，仅移动 skb->data 指针向前依次压入 20B TCP 首部、20B IPv4 首部及 14B 以太网帧头。',
+            ctx: { syscallTag: 'TCP/IP Stack', rax: '0x00', rdi: 'TCP+IP+ETH', rsi: 'skb->head', rdx: '1454B', cr3: '0x1a4000', codeLines, activeLine: 7 }
+          },
+          {
+            ring: 'kernel', node: 'node-drv', link: 'link-drv-nic', pkt: [755, 318],
+            title: '4. 网卡驱动将 SKB 物理地址填入 TX Ring Buffer',
+            tag: 'NIC Driver 环形队列',
+            detail: '网络设备驱动映射 sk_buff 的 DMA 物理地址，放入发送环形描述符队列 (TX Ring)，写 MMIO 寄存器通知网卡。',
+            ctx: { syscallTag: 'ndo_start_xmit', rax: 'NETDEV_TX_OK', rdi: 'TX_RING[18]', rsi: 'DMA_ADDR', rdx: '1454B', cr3: '0x1a4000', codeLines, activeLine: 8 }
+          },
+          {
+            ring: 'hw', node: 'node-nic', link: null, pkt: [729, 465],
+            title: '5. 物理网卡 DMA 拉取数据帧并调制发送至网线',
+            tag: 'Hardware NIC TX',
+            detail: '网卡硬件通过 PCIe DMA 读取 sk_buff 内存，由 PHY 芯片转为电/光信号发出，随后触发 MSI-X 中断释放 SKB 内存。',
+            ctx: { syscallTag: 'NIC Hardware', rax: '1400 (Sent)', rdi: 'PHY TX', rsi: 'CRC32 OK', rdx: '1454B', cr3: '0x1a4000', codeLines, activeLine: 2 }
+          }
+        ];
+      }
+
+      // scenario === 'malloc'
+      const codeLines = [
+        '// [User Space - 动态堆内存分配与延迟物理映射]',
+        'char *ptr = (char *)malloc(64 * 1024);',
+        '// glibc ptmalloc 堆不足 -> 调用 brk() 或 mmap()',
+        '// ---------------- Kernel Space (Ring 0) ----------------',
+        '// 1. do_brk_flags() / vm_mmap(): 仅扩展虚拟内存区间 VMA！',
+        'ptr[0] = \'A\'; // 首次写入触发 CPU 缺页异常 (#PF Vector 14)',
+        '// 2. handle_mm_fault() -> alloc_page() 分配真实 4KB 物理帧',
+        '// 3. 更新 PTE 页表项 (Present=1, R/W=1)，返回重试指令'
+      ];
+      return [
+        {
+          ring: 'user', node: 'node-app', link: 'link-app-glibc', pkt: [175, 73],
+          title: '1. 应用程序调用 malloc(64KB)',
+          tag: 'Ring 3 用户态',
+          detail: '程序请求分配 64KB 动态内存。若 glibc 内存池空闲块不足，将向内核申请扩张虚拟地址空间。',
+          ctx: { syscallTag: 'SYS_BRK (#12)', rax: '0x0c (12)', rdi: '0x00815000', rsi: '0x0', rdx: '0x0', cr3: '0x1a4000', codeLines, activeLine: 1 }
+        },
+        {
+          ring: 'kernel', node: 'node-mm', link: 'link-sys-mm', pkt: [267, 318],
+          title: '2. 内核仅扩张虚拟内存区域 (VMA)，不分配物理内存！',
+          tag: 'Demand Paging 延迟分配',
+          detail: 'Linux 采用乐观内存分配策略：brk/mmap 仅修改进程 mm_struct 的堆边界与红黑树 VMA，此时并未消耗任何物理 RAM。',
+          ctx: { syscallTag: 'SYS_BRK (#12)', rax: '0x00815000', rdi: 'mm->brk', rsi: 'VMA_WRITE', rdx: '0KB Phys', cr3: '0x1a4000', codeLines, activeLine: 4 }
+        },
+        {
+          ring: 'irq', node: 'node-cpu', link: 'link-mm-cpu', pkt: [129, 465],
+          title: '3. 首次写入 ptr[0] = \'A\'，硬件 MMU 触发缺页异常 (#PF)',
+          tag: 'CPU Page Fault (#14)',
+          detail: 'CPU 访问新虚拟地址时发现页表项 Present=0，硬件立即触发 14 号缺页异常，将出错虚拟地址存入 CR2 寄存器并陷入内核。',
+          ctx: { syscallTag: 'TRAP #14 (#PF)', rax: 'ERR_WRITE', rdi: 'CR2=0x805000', rsi: 'Present=0', rdx: 'User Write', cr3: '0x1a4000', codeLines, activeLine: 5 }
+        },
+        {
+          ring: 'hw', node: 'node-ram', link: 'link-mm-ram', pkt: [329, 465],
+          title: '4. 缺页处理程序分配 4KB 物理页帧并填充 PTE',
+          tag: 'Buddy Allocator 分配',
+          detail: 'do_page_fault() 确认虚拟地址位于合法 VMA 内，从伙伴系统分配空闲物理页帧清零，填入页表并置 Present=1, R/W=1。',
+          ctx: { syscallTag: 'handle_mm_fault', rax: '0x00', rdi: 'PFN 0x2A', rsi: 'PTE_PRESENT', rdx: '4096B', cr3: '0x1a4000', codeLines, activeLine: 6 }
+        },
+        {
+          ring: 'user', node: 'node-app', link: 'link-ret-app', pkt: [175, 73],
+          title: '5. IRET 返回用户态，CPU 重新执行 ptr[0] = \'A\' 成功！',
+          tag: 'Ring 3 透明恢复',
+          detail: '异常返回后，CPU 重新执行刚才触发缺页的那条写指令，此时 MMU 顺利完成虚拟地址到物理页帧的转换，程序完全无感知。',
+          ctx: { syscallTag: 'IRET Resume', rax: '0x41 (\'A\')', rdi: 'VA 0x805000', rsi: 'PA 0x2a000', rdx: 'Success', cr3: '0x1a4000', codeLines, activeLine: 5 }
+        }
+      ];
+    }
+
+    function renderArchStep() {
+      const isCacheMiss = document.getElementById('arch-cache-miss').checked;
+      const steps = getArchSteps(state.archScenario, isCacheMiss);
+      const total = steps.length;
+      if (state.archStep >= total) state.archStep = 0;
+
+      const current = steps[state.archStep];
+      document.getElementById('arch-step-badge').textContent = `步骤 ${state.archStep + 1} / ${total}`;
+      document.getElementById('global-step-counter').textContent = `[架构追踪] ${current.title}`;
+
+      // Reset all nodes & links
+      document.querySelectorAll('#arch-svg .svg-node rect').forEach(r => {
+        r.style.filter = 'none';
+        r.setAttribute('stroke-width', '1.4');
+      });
+      document.querySelectorAll('#arch-links .svg-path').forEach(p => {
+        p.setAttribute('stroke', '#334155');
+        p.setAttribute('stroke-width', '2');
+        p.classList.remove('path-active');
+        p.removeAttribute('marker-end');
+      });
+
+      // Highlight active node
+      const activeNode = document.getElementById(current.node);
+      if (activeNode) {
+        const rect = activeNode.querySelector('rect');
+        const glowMap = { user: 'glow-blue', kernel: 'glow-amber', hw: 'glow-emerald', irq: 'glow-rose' };
+        rect.style.filter = `var(--tw-drop-shadow)`;
+        rect.classList.add(glowMap[current.ring] || 'glow-blue');
+        rect.setAttribute('stroke-width', '3');
+      }
+
+      // Highlight active link
+      if (current.link) {
+        const activeLink = document.getElementById(current.link);
+        if (activeLink) {
+          const colorMap = { user: '#38bdf8', kernel: '#f59e0b', hw: '#10b981', irq: '#f43f5e' };
+          const markerMap = { user: 'url(#arrow-blue)', kernel: 'url(#arrow-amber)', hw: 'url(#arrow-emerald)', irq: 'url(#arrow-rose)' };
+          activeLink.setAttribute('stroke', colorMap[current.ring]);
+          activeLink.setAttribute('stroke-width', '3.5');
+          activeLink.setAttribute('marker-end', markerMap[current.ring]);
+          activeLink.classList.add('path-active');
+        }
+      }
+
+      // Move glowing packet
+      const pkt = document.getElementById('arch-packet');
+      if (current.pkt) {
+        pkt.style.display = 'block';
+        pkt.setAttribute('transform', `translate(${current.pkt[0]}, ${current.pkt[1]})`);
+        const colorMap = { user: '#38bdf8', kernel: '#f59e0b', hw: '#10b981', irq: '#f43f5e' };
+        pkt.querySelectorAll('circle')[0].setAttribute('fill', colorMap[current.ring]);
+        pkt.querySelectorAll('circle')[1].setAttribute('stroke', colorMap[current.ring]);
+      }
+
+      setPrivilegeRing(current.ring);
+      updateInspector(current.ctx);
+      addKernelLog(current.tag, current.title, current.detail, current.ring);
+    }
+
+    // =========================================================================
+    // MODULE 2: PROCESS STATE MACHINE & CFS SCHEDULER LOGIC
+    // =========================================================================
+    function triggerProcAction(action) {
+      let targetState = state.procState;
+      let edgeId = null;
+      let logTitle = '';
+      let logDetail = '';
+      let ring = 'kernel';
+
+      if (action === 'fork') {
+        targetState = 'NEW';
+        edgeId = 'edge-new-run';
+        logTitle = 'fork() 创建新进程 -> 经 NEW 进入 TASK_RUNNING';
+        logDetail = '父进程调用 fork() 分配 task_struct 并初始化资源（NEW），随后 wake_up_new_task() 将其置入 CFS 就绪队列变为 TASK_RUNNING。';
+        setTimeout(() => {
+          state.procState = 'RUNNING';
+          updateProcFsmVisual('edge-new-run');
+        }, 450);
+      } else if (action === 'disk_io') {
+        targetState = 'UNINTERRUPTIBLE';
+        edgeId = 'edge-run-unint';
+        logTitle = '发起同步磁盘 I/O -> 进入 TASK_UNINTERRUPTIBLE (D 状态)';
+        logDetail = '进程等待块设备硬件响应，进入不可中断睡眠（ps 显示为 D 状态）。此时进程不响应任何异步信号（包括 SIGKILL），防止硬件 DMA 过程中释放数据结构导致内核崩溃。';
+      } else if (action === 'sleep_int') {
+        targetState = 'INTERRUPTIBLE';
+        edgeId = 'edge-run-int';
+        logTitle = '等待网络包/事件 -> 进入 TASK_INTERRUPTIBLE (S 状态)';
+        logDetail = '进程调用 epoll_wait / read(socket) 无数据时主动让出 CPU，加入等待队列并置为可中断睡眠（S 状态），可随时被数据到达或信号唤醒。';
+      } else if (action === 'wakeup') {
+        if (state.procState === 'ZOMBIE' || state.procState === 'DEAD') {
+          addKernelLog('警告', '僵尸/已销毁进程无法被唤醒', '处于 EXIT_ZOMBIE 的进程已经释放了地址空间和打开文件，只能等待父进程调用 wait() 回收。', 'irq');
+          return;
+        }
+        edgeId = state.procState === 'UNINTERRUPTIBLE' ? 'edge-unint-run' : 'edge-int-run';
+        targetState = 'RUNNING';
+        logTitle = '中断事件完成 / 收到信号 -> 唤醒回 TASK_RUNNING';
+        logDetail = 'try_to_wake_up() 将进程重新放入 CPU 的 cfs_rq 红黑树就绪队列，等待调度器分配时间片运行。';
+      } else if (action === 'exit_zombie') {
+        targetState = 'ZOMBIE';
+        edgeId = 'edge-run-zombie';
+        ring = 'irq';
+        logTitle = '子进程调用 exit() 但父进程未 wait() -> 沦为僵尸进程 (Z)';
+        logDetail = 'do_exit() 释放了子进程的内存、文件描述符等绝大部分资源，但必须保留 task_struct 中的退出状态码 (exit_code) 与 CPU 统计信息，直到父进程收尸。';
+      } else if (action === 'wait_reap') {
+        if (state.procState !== 'ZOMBIE') {
+          addKernelLog('提示', '当前进程并非僵尸状态', '请先点击“子进程 exit() 未 wait()”使其进入 EXIT_ZOMBIE 状态，再模拟父进程回收。', 'kernel');
+          return;
+        }
+        targetState = 'DEAD';
+        edgeId = 'edge-zombie-dead';
+        logTitle = '父进程调用 waitpid() -> 回收残留描述符 (EXIT_DEAD)';
+        logDetail = '父进程读取子进程退出码后，release_task() 彻底释放其 task_struct 与内核栈并归还 PID 号码。';
+      }
+
+      state.procState = targetState;
+      updateProcFsmVisual(edgeId);
+      setPrivilegeRing(ring);
+      addKernelLog(`状态: ${targetState}`, logTitle, logDetail, ring);
+    }
+
+    function updateProcFsmVisual(activeEdgeId) {
+      const labelMap = {
+        NEW: 'NEW (正在创建初始化)',
+        RUNNING: 'TASK_RUNNING (R • 就绪/正在 CPU 运行)',
+        INTERRUPTIBLE: 'TASK_INTERRUPTIBLE (S • 可中断睡眠)',
+        UNINTERRUPTIBLE: 'TASK_UNINTERRUPTIBLE (D • 不可中断睡眠)',
+        ZOMBIE: 'EXIT_ZOMBIE (Z • 僵尸进程)',
+        DEAD: 'EXIT_DEAD (X • 已销毁回收)'
+      };
+      document.getElementById('proc-current-state-label').textContent = labelMap[state.procState] || state.procState;
+
+      // Reset all FSM nodes
+      ['NEW', 'RUNNING', 'INTERRUPTIBLE', 'UNINTERRUPTIBLE', 'ZOMBIE', 'DEAD'].forEach(st => {
+        const g = document.getElementById(`fsm-node-${st}`);
+        if (!g) return;
+        const rect = g.querySelector('rect');
+        if (st === state.procState) {
+          rect.setAttribute('stroke-width', '3.5');
+          rect.style.filter = 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))';
+        } else {
+          rect.setAttribute('stroke-width', '1.4');
+          rect.style.filter = 'none';
+        }
+      });
+
+      // Highlight edge
+      document.querySelectorAll('#proc-fsm-svg path').forEach(p => {
+        p.setAttribute('stroke', '#475569');
+        p.setAttribute('stroke-width', '2');
+        p.setAttribute('marker-end', 'url(#fsm-arrow)');
+        p.classList.remove('path-active');
+      });
+      if (activeEdgeId) {
+        const edge = document.getElementById(activeEdgeId);
+        if (edge) {
+          edge.setAttribute('stroke', '#38bdf8');
+          edge.setAttribute('stroke-width', '3');
+          edge.setAttribute('marker-end', 'url(#fsm-arrow-active)');
+          edge.classList.add('path-active');
+        }
+      }
+    }
+
+    // CFS Nice to Weight calculation (Linux kernel prio_to_weight approximation: 1024 / 1.25^nice)
+    function niceToWeight(nice) {
+      return Math.round(1024 / Math.pow(1.25, nice));
+    }
+
+    function renderCfsView() {
+      const container = document.getElementById('cfs-process-list');
+      // Find leftmost process (minimum vruntime)
+      const sorted = [...state.cfsProcesses].sort((a, b) => a.vruntime - b.vruntime);
+      const nextProc = sorted[0];
+      const maxVruntime = Math.max(...state.cfsProcesses.map(p => p.vruntime), 200);
+
+      container.innerHTML = state.cfsProcesses.map((proc, idx) => {
+        const isNext = proc.pid === nextProc.pid;
+        const weight = niceToWeight(proc.nice);
+        const pct = Math.min(100, Math.round((proc.vruntime / maxVruntime) * 100));
+
+        return `
+          <div class="p-3 rounded-xl border ${isNext ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-borderSubtle bg-obsidian/80'} transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${proc.color}"></span>
+                <span class="font-mono text-xs font-bold text-slate-100">${proc.name}</span>
+                <span class="font-mono text-[10px] text-slate-400">PID ${proc.pid}</span>
+                ${isNext ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-semibold">★ rb_leftmost (当前运行)</span>' : ''}
+              </div>
+              <div class="font-mono text-[11px] text-slate-300">
+                vruntime: <strong class="text-amber-300">${proc.vruntime.toFixed(1)} ms</strong>
+              </div>
+            </div>
+
+            <!-- vruntime bar -->
+            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 mb-2">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${proc.color}"></div>
+            </div>
+
+            <!-- Nice slider -->
+            <div class="flex items-center justify-between gap-3 text-[11px]">
+              <div class="flex items-center gap-2 flex-1">
+                <span class="text-slate-400 whitespace-nowrap font-mono">nice: <strong class="text-slate-200">${proc.nice > 0 ? '+' + proc.nice : proc.nice}</strong></span>
+                <input type="range" min="-20" max="19" value="${proc.nice}" oninput="updateProcNice(${idx}, this.value)" class="w-full" />
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 whitespace-nowrap">权重 weight: <span class="text-sky-300">${weight}</span></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Red-Black Tree SVG
+      renderCfsRbTree(sorted);
+    }
+
+    function renderCfsRbTree(sorted) {
+      const svg = document.getElementById('cfs-rbtree-svg');
+      // 4 nodes balanced RB-Tree positions: index 1 is root (black), index 0 is left child (red/black), index 2 is right child, index 3 is right-right child
+      const p0 = sorted[0]; // leftmost (minimum vruntime)
+      const p1 = sorted[1]; // root
+      const p2 = sorted[2]; // right
+      const p3 = sorted[3]; // right-right
+
+      svg.innerHTML = `
+        <!-- Edges -->
+        <line x1="175" y1="42" x2="85" y2="108" stroke="#10b981" stroke-width="2.5" stroke-dasharray="4 3" />
+        <line x1="175" y1="42" x2="260" y2="108" stroke="#475569" stroke-width="2" />
+        <line x1="260" y1="108" x2="310" y2="172" stroke="#475569" stroke-width="2" />
+
+        <!-- Root Node (p1) - Black Node -->
+        <g transform="translate(175, 42)">
+          <circle r="26" fill="#0f172a" stroke="#94a3b8" stroke-width="2.5" />
+          <text y="-3" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700" font-family="JetBrains Mono">${p1.name}</text>
+          <text y="11" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-family="JetBrains Mono">${p1.vruntime.toFixed(0)}ms</text>
+        </g>
+
+        <!-- Leftmost Node (p0) - Next to run! -->
+        <g transform="translate(85, 108)">
+          <circle r="29" fill="#064e3b" stroke="#10b981" stroke-width="3" class="glow-emerald" />
+          <text y="-4" text-anchor="middle" fill="#ecfdf5" font-size="10" font-weight="700" font-family="JetBrains Mono">${p0.name}</text>
+          <text y="10" text-anchor="middle" fill="#6ee7b7" font-size="9.5" font-family="JetBrains Mono">${p0.vruntime.toFixed(0)}ms</text>
+          <text y="42" text-anchor="middle" fill="#10b981" font-size="9.5" font-weight="700">▲ rb_leftmost</text>
+        </g>
+
+        <!-- Right Node (p2) - Black Node -->
+        <g transform="translate(260, 108)">
+          <circle r="25" fill="#0f172a" stroke="#94a3b8" stroke-width="2" />
+          <text y="-3" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="600" font-family="JetBrains Mono">${p2.name}</text>
+          <text y="10" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono">${p2.vruntime.toFixed(0)}ms</text>
+        </g>
+
+        <!-- Right-Right Node (p3) - Red Node -->
+        <g transform="translate(310, 172)">
+          <circle r="24" fill="#3f121d" stroke="#f43f5e" stroke-width="2" />
+          <text y="-3" text-anchor="middle" fill="#ffe4e6" font-size="9.5" font-weight="600" font-family="JetBrains Mono">${p3.name}</text>
+          <text y="10" text-anchor="middle" fill="#fda4af" font-size="9" font-family="JetBrains Mono">${p3.vruntime.toFixed(0)}ms</text>
+        </g>
+      `;
+    }
+
+    function updateProcNice(idx, newNice) {
+      state.cfsProcesses[idx].nice = parseInt(newNice, 10);
+      renderCfsView();
+    }
+
+    function stepCfsTick() {
+      state.cfsTick += 1;
+      document.getElementById('cfs-tick-count').textContent = state.cfsTick;
+
+      // Pick process with smallest vruntime
+      const sorted = [...state.cfsProcesses].sort((a, b) => a.vruntime - b.vruntime);
+      const chosen = sorted[0];
+      const weight = niceToWeight(chosen.nice);
+      // Physical tick = 4ms; delta_vruntime = 4 * (1024 / weight)
+      const deltaVruntime = 4 * (1024 / weight);
+      chosen.vruntime += deltaVruntime;
+
+      renderCfsView();
+      setPrivilegeRing('kernel');
+
+      const codeLines = [
+        '// kernel/sched/fair.c — CFS 核心调度循环',
+        'static void update_curr(struct cfs_rq *cfs_rq) {',
+        '  u64 delta_exec = now - curr->exec_start; // 4.0 ms',
+        '  // 根据 nice 权重折算虚拟运行时间 (高优先级增长更慢)',
+        `  curr->vruntime += calc_delta_fair(delta_exec, curr); // +${deltaVruntime.toFixed(2)} ms`,
+        '  __enqueue_entity(cfs_rq, curr); // 重新插入红黑树',
+        '}',
+        'struct sched_entity *__pick_first_entity(cfs_rq) {',
+        '  return rb_entry(cfs_rq->tasks_timeline.rb_leftmost);',
+        '}'
+      ];
+      updateInspector({
+        syscallTag: `CFS Tick #${state.cfsTick}`,
+        rax: `PID ${chosen.pid}`,
+        rdi: `nice=${chosen.nice}`,
+        rsi: `weight=${weight}`,
+        rdx: `+${deltaVruntime.toFixed(2)}ms`,
+        cr3: '0x1a4000',
+        codeLines,
+        activeLine: 4
+      });
+
+      addKernelLog(
+        `Tick #${state.cfsTick}`,
+        `调度器选中 [${chosen.name}] (PID ${chosen.pid}) 运行 4ms`,
+        `由于其 nice=${chosen.nice} (权重=${weight})，本次物理运行 4ms 折算虚拟时间增量 Δvruntime = +${deltaVruntime.toFixed(2)} ms，当前累计 vruntime = ${chosen.vruntime.toFixed(1)} ms。`,
+        'kernel'
+      );
+    }
+
+    // =========================================================================
+    // MODULE 3: VIRTUAL MEMORY & PAGE TABLE MAPPING LOGIC
+    // =========================================================================
+    function renderVmTables(highlightVpn = null) {
+      const tlbBody = document.getElementById('tlb-table-body');
+      tlbBody.innerHTML = state.tlbEntries.map(e => `
+        <tr class="border-b border-slate-800/70 ${highlightVpn === e.vpn ? 'bg-emerald-500/20 text-emerald-200 font-bold' : 'text-slate-300'}">
+          <td class="py-1.5">${e.vpn}</td>
+          <td class="py-1.5 text-emerald-300">${e.pfn}</td>
+          <td class="py-1.5 text-slate-400">${e.flags}</td>
+        </tr>
+      `).join('');
+
+      const pteBody = document.getElementById('pte-table-body');
+      pteBody.innerHTML = state.ptEntries.map(e => {
+        const isHit = highlightVpn === e.vpn;
+        const pBadge = e.present
+          ? '<span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">1</span>'
+          : '<span class="px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-300">0</span>';
+        const rwColor = e.rw.includes('COW') ? 'text-amber-300' : (e.rw === 'RW' ? 'text-sky-300' : 'text-slate-400');
+
+        return `
+          <tr class="border-b border-slate-800/70 ${isHit ? 'bg-amber-500/20 text-amber-100 font-semibold' : 'text-slate-300'}">
+            <td class="py-1.5">${e.vpn}</td>
+            <td class="py-1.5 text-emerald-300">${e.pfn}</td>
+            <td class="py-1.5">${pBadge}</td>
+            <td class="py-1.5 ${rwColor}">${e.rw}</td>
+            <td class="py-1.5">${e.dirty}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const framesGrid = document.getElementById('phys-frames-grid');
+      framesGrid.innerHTML = state.physFrames.map(f => {
+        const styleMap = {
+          mapped: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+          cow: 'border-amber-500/50 bg-amber-500/15 text-amber-200',
+          free: 'border-slate-700 bg-slate-900/70 text-slate-400 border-dashed'
+        };
+        return `
+          <div class="p-2 rounded-lg border ${styleMap[f.status]} flex items-center justify-between">
+            <div>
+              <div class="font-bold">Frame ${f.pfn} <span class="text-[10px] font-normal opacity-80">(${f.tag})</span></div>
+              <div class="text-[10px] opacity-75 mt-0.5">${f.owner}</div>
+            </div>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/30">4KB</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function runVmScenario(type) {
+      state.vmCurrentScenario = type;
+      document.querySelectorAll('.vma-block').forEach(el => {
+        el.classList.remove('ring-2', 'ring-emerald-400', 'ring-amber-400', 'ring-rose-400', 'ring-sky-400');
+      });
+      const badge = document.getElementById('mmu-status-badge');
+
+      if (type === 'tlb_hit') {
+        document.getElementById('vma-text').classList.add('ring-2', 'ring-emerald-400');
+        badge.textContent = 'TLB HIT (1 CPU 周期)';
+        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        renderVmTables('0x00401');
+        setPrivilegeRing('user');
+
+        const codeLines = [
+          '// CPU 取指执行虚拟地址 VA = 0x00401080',
+          'VPN = 0x00401; Offset = 0x080;',
+          '// 1. 硬件 MMU 并行查询 TLB 快表 -> 命中 (Hit)!',
+          'PFN = TLB_Lookup(0x00401); // 得到物理页框 0x05',
+          'PA  = (0x05 << 12) | 0x080; // 物理地址 0x00005080',
+          '// 全程无需访问内存中的多级页表，也无需陷入内核！'
+        ];
+        updateInspector({
+          syscallTag: 'MMU TLB Hit',
+          rax: 'PA 0x05080',
+          rdi: 'VA 0x401080',
+          rsi: 'VPN 0x00401',
+          rdx: 'PFN 0x05',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 3
+        });
+        addKernelLog('TLB Hit', '访问 0x00401080 — TLB 快表直接命中！', '虚拟页号 0x00401 缓存在 CPU 硬件 TLB 中，MMU 在 1 个时钟周期内直接合成物理地址 0x05080，零内核开销。', 'hw');
+      }
+
+      if (type === 'tlb_miss') {
+        document.getElementById('vma-data').classList.add('ring-2', 'ring-sky-400');
+        badge.textContent = 'TLB MISS → 页表遍历';
+        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40';
+
+        if (!state.tlbEntries.find(e => e.vpn === '0x00602')) {
+          state.tlbEntries.push({ vpn: '0x00602', pfn: '0x12', flags: 'RW- (User)' });
+        }
+        renderVmTables('0x00602');
+        setPrivilegeRing('hw');
+
+        const codeLines = [
+          '// CPU 读取全局变量 VA = 0x00602010',
+          'VPN = 0x00602; Offset = 0x010;',
+          '// 1. TLB 未命中 (Miss)! 硬件 Page Table Walker 启动',
+          '// 2. 从 CR3 (0x1a4000) 依次遍历 PGD -> P4D -> PUD -> PMD -> PTE',
+          'PTE = Read_Memory(CR3, VPN); // 查得 PFN=0x12, Present=1',
+          'TLB_Insert(0x00602, 0x12);   // 回填 TLB 加速后续访问',
+          'PA = (0x12 << 12) | 0x010;   // 物理地址 0x00012010'
+        ];
+        updateInspector({
+          syscallTag: 'Page Table Walk',
+          rax: 'PA 0x12010',
+          rdi: 'VA 0x602010',
+          rsi: 'CR3 Walk',
+          rdx: 'PFN 0x12',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 4
+        });
+        addKernelLog('TLB Miss', '访问 0x00602010 — 硬件页表遍历 (Page Walk)', 'TLB 未命中后，x86_64 硬件页表遍历器从 CR3 寄存器出发完成四级页表查询，找到物理页框 0x12 并将其回填进 TLB。', 'user');
+      }
+
+      if (type === 'page_fault') {
+        document.getElementById('vma-heap').classList.add('ring-2', 'ring-rose-400');
+        badge.textContent = '#PF 缺页异常 → 分配 0x2A';
+        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+
+        // Update Heap PTE & Physical Frame 0x2A
+        const heapPte = state.ptEntries.find(e => e.vpn === '0x00805');
+        heapPte.pfn = '0x2A';
+        heapPte.present = 1;
+        heapPte.dirty = 1;
+
+        const freeFrame = state.physFrames.find(f => f.pfn === '0x2A');
+        freeFrame.owner = 'PID 2048 (Heap)';
+        freeFrame.tag = '新分配匿名物理页';
+        freeFrame.status = 'mapped';
+
+        if (!state.tlbEntries.find(e => e.vpn === '0x00805')) {
+          state.tlbEntries.push({ vpn: '0x00805', pfn: '0x2A', flags: 'RW- (User)' });
+        }
+        document.getElementById('vma-heap-status').textContent = '已触发缺页并映射至 Frame #0x2A';
+        document.getElementById('vma-heap-status').className = 'text-[10px] text-emerald-400 mt-0.5';
+
+        renderVmTables('0x00805');
+        setPrivilegeRing('irq');
+
+        const codeLines = [
+          '// 进程首次写入堆地址 VA = 0x00805000',
+          '// MMU 查 PTE 发现 Present == 0 -> 触发缺页异常 (#PF)',
+          'void do_page_fault(struct pt_regs *regs, unsigned long error_code) {',
+          '  struct vm_area_struct *vma = find_vma(mm, 0x00805000);',
+          '  struct page *page = alloc_zeroed_user_highpage_movable(vma, addr);',
+          '  set_pte_at(mm, 0x00805000, pte, mk_pte(page, PAGE_RW));',
+          '  // Present=1, Dirty=1, PFN=0x2A -> IRET 返回用户态重试写指令',
+          '}'
+        ];
+        updateInspector({
+          syscallTag: 'TRAP #14 (#PF)',
+          rax: 'PFN 0x2A',
+          rdi: 'CR2=0x805000',
+          rsi: 'Present 0->1',
+          rdx: 'Dirty=1',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 5
+        });
+        addKernelLog('缺页异常 #PF', '访问未分配地址 0x00805000 — 触发按需分页 (Demand Paging)', 'PTE.Present=0 引发 CPU 14 号异常；内核检查 VMA 合法后从伙伴系统分配空闲物理帧 0x2A，更新页表项后恢复用户态执行。', 'irq');
+      }
+
+      if (type === 'cow') {
+        document.getElementById('vma-stack').classList.add('ring-2', 'ring-amber-400');
+        badge.textContent = 'COW 写时复制触发！';
+        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+
+        const stackPte = state.ptEntries.find(e => e.vpn === '0x7fff1');
+        stackPte.pfn = '0x3F';
+        stackPte.rw = 'RW (Copied)';
+        stackPte.dirty = 1;
+
+        const cowFrame = state.physFrames.find(f => f.pfn === '0x19');
+        cowFrame.owner = 'Child Process Only';
+        cowFrame.tag = '原共享页 (ref=1)';
+        cowFrame.status = 'mapped';
+
+        if (!state.physFrames.find(f => f.pfn === '0x3F')) {
+          state.physFrames.push({
+            pfn: '0x3F',
+            owner: 'PID 2048 (Stack 副本)',
+            tag: 'COW 复制新物理页',
+            status: 'mapped'
+          });
+        }
+
+        renderVmTables('0x7fff1');
+        setPrivilegeRing('irq');
+
+        const codeLines = [
+          '// fork() 后父进程写入共享栈页 VA = 0x7fff1000',
+          '// PTE 标记为 Read-Only (COW) -> 触发写保护缺页异常!',
+          'static vm_fault_t do_wp_page(struct vm_fault *vmf) {',
+          '  // 1. 分配新物理页框 PFN 0x3F',
+          '  new_page = alloc_page_vma(GFP_HIGHUSER_MOVABLE, vma, addr);',
+          '  // 2. 拷贝原共享页 (PFN 0x19) 的 4KB 内容到 PFN 0x3F',
+          '  copy_user_highpage(new_page, old_page, addr, vma);',
+          '  // 3. 修改当前进程 PTE 指向 0x3F 并恢复 R/W=1 权限',
+          '}'
+        ];
+        updateInspector({
+          syscallTag: 'COW Fault (#14)',
+          rax: '0x19 -> 0x3F',
+          rdi: 'VA 0x7fff1000',
+          rsi: 'RO -> RW',
+          rdx: '4KB Copied',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 6
+        });
+        addKernelLog('写时复制 COW', '写入共享页 0x7fff1000 — 触发写保护异常并分裂物理页', 'fork() 后父子进程共享只读物理页 0x19；当父进程尝试写入时触发权限异常，内核分配新物理帧 0x3F 拷贝数据并授予写权限，实现父子内存隔离。', 'kernel');
+      }
+    }
+
+    // =========================================================================
+    // MODULE 4: VFS & INODE MECHANISM LOGIC
+    // =========================================================================
+    function renderVfsSvg() {
+      const layer = document.getElementById('vfs-dynamic-layer');
+      const v = state.vfsState;
+
+      // Standard FDs 0, 1, 2 + optional FD 3
+      const fdRows = [
+        { fd: 0, name: 'stdin', targetY: 95, color: '#64748b' },
+        { fd: 1, name: v.dup2Done ? 'stdout -> app.log' : 'stdout', targetY: v.dup2Done ? 265 : 145, color: v.dup2Done ? '#a855f7' : '#64748b', highlight: v.dup2Done },
+        { fd: 2, name: 'stderr', targetY: 195, color: '#64748b' },
+      ];
+      if (v.fd3Open) {
+        fdRows.push({ fd: 3, name: 'app.log', targetY: 265, color: '#38bdf8', highlight: true });
+      }
+
+      let svgHtml = '';
+
+      // Render FD Table entries
+      fdRows.forEach((row, i) => {
+        const y = 72 + i * 58;
+        const stroke = row.highlight ? row.color : '#334155';
+        const sw = row.highlight ? 2.2 : 1.3;
+        svgHtml += `
+          <g>
+            <rect x="24" y="${y}" width="190" height="44" rx="7" fill="#132238" stroke="${stroke}" stroke-width="${sw}" />
+            <text x="36" y="${y + 20}" fill="#e0f2fe" font-size="11.5" font-weight="700" font-family="JetBrains Mono">FD ${row.fd} (${row.name})</text>
+            <text x="36" y="${y + 35}" fill="#7dd3fc" font-size="9.5" font-family="JetBrains Mono">struct file *f_ptr</text>
+            <circle cx="214" cy="${y + 22}" r="4" fill="${stroke}" />
+            <!-- Pointer line to Open File Table -->
+            <path d="M 218 ${y + 22} C 240 ${y + 22}, 242 ${row.targetY}, 265 ${row.targetY}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${row.highlight ? 'class="path-active" stroke-dasharray="5 4"' : ''} />
+          </g>
+        `;
+      });
+
+      // Render Open File Table entries
+      // Standard tty file object
+      svgHtml += `
+        <g>
+          <rect x="268" y="75" width="210" height="130" rx="8" fill="#261d12" stroke="#475569" stroke-width="1.3" />
+          <text x="280" y="96" fill="#cbd5e1" font-size="11" font-weight="700" font-family="JetBrains Mono">struct file #0 (/dev/pts/0)</text>
+          <text x="280" y="114" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">f_mode: O_RDWR | TTY</text>
+          <text x="280" y="130" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">f_pos (offset): 0</text>
+          <text x="280" y="146" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">f_count: ${v.dup2Done ? 2 : 3}</text>
+          <path d="M 478 135 L 532 110" fill="none" stroke="#475569" stroke-width="1.5" />
+        </g>
+      `;
+
+      // Opened app.log struct file
+      if (v.fd3Open) {
+        const refCount = v.dup2Done ? 2 : 1;
+        svgHtml += `
+          <g>
+            <rect x="268" y="222" width="210" height="105" rx="8" fill="#291f14" stroke="#f59e0b" stroke-width="2.2" class="glow-amber" />
+            <text x="280" y="243" fill="#fef3c7" font-size="11" font-weight="700" font-family="JetBrains Mono">struct file #1 (app.log)</text>
+            <text x="280" y="262" fill="#fcd34d" font-size="10" font-family="JetBrains Mono">f_flags: O_RDWR | O_CREAT</text>
+            <text x="280" y="280" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="JetBrains Mono">f_pos (偏移量): ${v.offset} B</text>
+            <text x="280" y="298" fill="#a855f7" font-size="10" font-weight="700" font-family="JetBrains Mono">f_count (引用计数): ${refCount}</text>
+            <text x="280" y="314" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono">f_inode -> Inode #40981</text>
+            <!-- Line to Inode #40981 -->
+            <path d="M 478 265 L 532 230" fill="none" stroke="#f59e0b" stroke-width="2.5" class="path-active" stroke-dasharray="5 4" />
+          </g>
+        `;
+      }
+
+      // Render Right Column: Dentries, Inodes, Data Blocks
+      // TTY Inode
+      svgHtml += `
+        <g>
+          <rect x="534" y="75" width="300" height="58" rx="7" fill="#0f2922" stroke="#334155" stroke-width="1.2" />
+          <text x="546" y="97" fill="#94a3b8" font-size="11" font-weight="600" font-family="JetBrains Mono">Inode #102 (字符设备 /dev/pts/0)</text>
+          <text x="546" y="115" fill="#64748b" font-size="10" font-family="JetBrains Mono">i_mode: S_IFCHR | i_rdev: 136:0</text>
+        </g>
+      `;
+
+      // Target File Dentry & Inode #40981
+      svgHtml += `
+        <g>
+          <!-- Primary Dentry -->
+          <rect x="534" y="148" width="145" height="34" rx="6" fill="#132a24" stroke="#10b981" stroke-width="1.5" />
+          <text x="606" y="169" text-anchor="middle" fill="#d1fae5" font-size="10.5" font-weight="600" font-family="JetBrains Mono">dentry: app.log</text>
+          <line x1="606" y1="182" x2="606" y2="198" stroke="#10b981" stroke-width="1.8" />
+      `;
+
+      // Hard Link Dentry
+      if (v.hardLinkCreated) {
+        svgHtml += `
+          <rect x="688" y="148" width="146" height="34" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="2" />
+          <text x="761" y="169" text-anchor="middle" fill="#ecfdf5" font-size="10.5" font-weight="700" font-family="JetBrains Mono">硬链接: app_bak.log</text>
+          <line x1="740" y1="182" x2="690" y2="198" stroke="#34d399" stroke-width="2" />
+        `;
+      }
+
+      // Main Inode #40981 Box
+      svgHtml += `
+          <rect x="534" y="198" width="300" height="86" rx="8" fill="#0f2922" stroke="#10b981" stroke-width="2" />
+          <text x="546" y="218" fill="#d1fae5" font-size="11.5" font-weight="700" font-family="JetBrains Mono">Inode #40981 (ext4 索引节点)</text>
+          <text x="546" y="236" fill="#6ee7b7" font-size="10" font-family="JetBrains Mono">i_mode: -rw-r--r-- | i_size: 4096 B</text>
+          <text x="546" y="253" fill="#34d399" font-size="10.5" font-weight="700" font-family="JetBrains Mono">i_nlink (硬链接计数): ${v.nlink}</text>
+          <text x="546" y="270" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">i_block[0] -> 磁盘块 Block #8812</text>
+
+          <!-- Physical Data Block -->
+          <rect x="534" y="294" width="300" height="36" rx="6" fill="#091c17" stroke="#10b981" stroke-dasharray="4 3" />
+          <text x="684" y="316" text-anchor="middle" fill="#a7f3d0" font-size="10.5" font-family="JetBrains Mono">Disk Block #8812: "[INFO] Kernel booted..."</text>
+        </g>
+      `;
+
+      // Soft Link (Symlink) Independent Inode #40999
+      if (v.symLinkCreated) {
+        svgHtml += `
+          <g>
+            <rect x="534" y="340" width="300" height="46" rx="7" fill="#3f121d" stroke="#f43f5e" stroke-width="1.8" />
+            <text x="546" y="359" fill="#ffe4e6" font-size="10.5" font-weight="700" font-family="JetBrains Mono">软链接 sym.log -> 独立 Inode #40999</text>
+            <text x="546" y="376" fill="#fda4af" font-size="10" font-family="JetBrains Mono">i_mode: lrwxrwxrwx | 内容: "/var/log/app.log"</text>
+          </g>
+        `;
+      }
+
+      layer.innerHTML = svgHtml;
+    }
+
+    function runVfsAction(action) {
+      const v = state.vfsState;
+
+      if (action === 'open') {
+        v.fd3Open = true;
+        setPrivilegeRing('kernel');
+        const codeLines = [
+          '// 1. 打开文件分配最小可用文件描述符 FD 3',
+          'int fd = open("/var/log/app.log", O_RDWR | O_CREAT, 0644);',
+          '// ---------------- Kernel Space (Ring 0) ----------------',
+          'fd = get_unused_fd_flags(flags); // 返回 3 (0/1/2 已占用)',
+          'struct file *f = do_filp_open(dfd, pathname, &op);',
+          'fd_install(3, f); // current->files->fd_array[3] = f;'
+        ];
+        updateInspector({
+          syscallTag: 'SYS_OPENAT (#257)',
+          rax: '0x03 (FD 3)',
+          rdi: 'AT_FDCWD',
+          rsi: '"app.log"',
+          rdx: 'O_RDWR',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 5
+        });
+        addKernelLog('open() 成功', '分配 FD 3 并建立三层关联', '内核在进程 fd_array 找到最小空闲槽位 3，创建全局 struct file 对象（初始 offset=0），并将其指向文件系统 Inode #40981。', 'user');
+      }
+
+      if (action === 'read') {
+        if (!v.fd3Open) {
+          addKernelLog('EBADF 错误', 'FD 3 尚未打开！', '请先点击“1. open("app.log")”打开文件获得文件描述符 FD 3。', 'irq');
+          return;
+        }
+        v.offset += 128;
+        setPrivilegeRing('kernel');
+        const codeLines = [
+          '// 2. 从 FD 3 读取 128 字节数据',
+          'ssize_t n = read(3, buf, 128);',
+          '// ---------------- Kernel Space (Ring 0) ----------------',
+          'struct fd f = fdget_pos(3);',
+          'vfs_read(f.file, buf, 128, &f.file->f_pos);',
+          `// 文件偏移量 f_pos 自动推进至 ${v.offset} 字节`
+        ];
+        updateInspector({
+          syscallTag: 'SYS_READ (#0)',
+          rax: '0x80 (128B)',
+          rdi: '0x03 (FD 3)',
+          rsi: 'buf',
+          rdx: `f_pos=${v.offset}`,
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 4
+        });
+        addKernelLog('read(3) 推进偏移', `读取 128 字节，struct file->f_pos 更新为 ${v.offset}`, '注意：文件读取偏移量 (offset) 存储在系统级打开文件表 (struct file) 中，而不是存储在 Inode 或进程 FD 表中！', 'kernel');
+      }
+
+      if (action === 'dup2') {
+        if (!v.fd3Open) {
+          addKernelLog('EBADF 错误', 'FD 3 尚未打开！', '请先点击“1. open("app.log")”打开文件后再执行输出重定向 dup2(3, 1)。', 'irq');
+          return;
+        }
+        v.dup2Done = true;
+        setPrivilegeRing('kernel');
+        const codeLines = [
+          '// 3. Shell 输出重定向 (> app.log) 的核心原理：dup2(3, 1)',
+          'dup2(3, 1); // 关闭原 stdout(1)，使 FD 1 指向 FD 3 的 struct file',
+          '// ---------------- Kernel Space (Ring 0) ----------------',
+          'struct file *file = fcheck_files(files, 3);',
+          'get_file(file); // struct file->f_count 引用计数 +1 (变为 2)',
+          'rcu_assign_pointer(fdt->fd[1], file); // FD 1 与 FD 3 共享偏移量！'
+        ];
+        updateInspector({
+          syscallTag: 'SYS_DUP2 (#33)',
+          rax: '0x01 (FD 1)',
+          rdi: '0x03 (oldfd)',
+          rsi: '0x01 (newfd)',
+          rdx: 'f_count=2',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 5
+        });
+        addKernelLog('dup2(3, 1) 重定向', '标准输出 FD 1 与 FD 3 指向同一个 struct file', '此后进程调用 printf() 写入 FD 1 的所有内容都会自动写入 app.log，且与 FD 3 共享同一个读写偏移量 f_pos！', 'kernel');
+      }
+
+      if (action === 'hardlink') {
+        if (!v.hardLinkCreated) {
+          v.hardLinkCreated = true;
+          v.nlink += 1;
+        }
+        setPrivilegeRing('hw');
+        const codeLines = [
+          '// 4. 创建硬链接: ln /var/log/app.log /var/log/app_bak.log',
+          'link("/var/log/app.log", "/var/log/app_bak.log");',
+          '// ---------------- VFS / ext4 Inode 层 ----------------',
+          '// 1. 在目录中添加新 dentry 项 "app_bak.log"',
+          '// 2. 直接关联相同的 Inode #40981（不分配新 Inode！）',
+          `inc_nlink(inode); // Inode #40981 的 i_nlink 计数增至 ${v.nlink}`
+        ];
+        updateInspector({
+          syscallTag: 'SYS_LINKAT (#265)',
+          rax: '0x00 (OK)',
+          rdi: 'Inode #40981',
+          rsi: '"app_bak.log"',
+          rdx: `i_nlink=${v.nlink}`,
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 5
+        });
+        addKernelLog('硬链接 Hard Link', `app_bak.log 绑定至同一 Inode #40981 (i_nlink=${v.nlink})`, '两个文件名在文件系统层面完全平等；只有当 i_nlink 降为 0 且无进程打开该文件时，磁盘数据块才会真正被释放。', 'hw');
+      }
+
+      if (action === 'symlink') {
+        v.symLinkCreated = true;
+        setPrivilegeRing('irq');
+        const codeLines = [
+          '// 5. 创建符号链接(软链接): ln -s /var/log/app.log sym.log',
+          'symlink("/var/log/app.log", "/var/log/sym.log");',
+          '// ---------------- VFS / ext4 Inode 层 ----------------',
+          '// 1. 分配全新的独立 Inode #40999 (类型为 S_IFLNK)',
+          '// 2. 数据内容仅保存目标路径字符串 "/var/log/app.log"',
+          '// 3. 原 Inode #40981 的 i_nlink 引用计数保持不变！'
+        ];
+        updateInspector({
+          syscallTag: 'SYS_SYMLINKAT (#266)',
+          rax: '0x00 (OK)',
+          rdi: 'New Inode#40999',
+          rsi: '"sym.log"',
+          rdx: 'S_IFLNK',
+          cr3: '0x1a4000',
+          codeLines,
+          activeLine: 3
+        });
+        addKernelLog('软链接 Symbolic Link', '新建独立 Inode #40999 存储目标路径字符串', '软链接拥有自己的 Inode 编号，类似快捷方式，可跨文件系统甚至指向不存在的路径（悬空链接）。', 'irq');
+      }
+
+      renderVfsSvg();
+    }
+
+    // =========================================================================
+    // TAB SWITCHING & GLOBAL PLAYBACK CONTROLS
+    // =========================================================================
+    function switchTab(tabId) {
+      stopAutoPlay();
+      state.activeTab = tabId;
+
+      // Update Tab Buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-sm';
+        } else {
+          btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all whitespace-nowrap border border-transparent';
+        }
+      });
+
+      // Toggle Views
+      document.querySelectorAll('.module-view').forEach(view => view.classList.add('hidden'));
+      document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+      // Initialize View Defaults
+      if (tabId === 'arch') {
+        renderArchStep();
+      } else if (tabId === 'cfs') {
+        updateProcFsmVisual(null);
+        renderCfsView();
+        stepCfsTick();
+      } else if (tabId === 'vm') {
+        renderVmTables();
+        runVmScenario('tlb_hit');
+      } else if (tabId === 'vfs') {
+        renderVfsSvg();
+        runVfsAction('open');
+      }
+    }
+
+    function handleStepForward() {
+      if (state.activeTab === 'arch') {
+        const isCacheMiss = document.getElementById('arch-cache-miss').checked;
+        const steps = getArchSteps(state.archScenario, isCacheMiss);
+        state.archStep = (state.archStep + 1) % steps.length;
+        renderArchStep();
+      } else if (state.activeTab === 'cfs') {
+        stepCfsTick();
+      } else if (state.activeTab === 'vm') {
+        const order = ['tlb_hit', 'tlb_miss', 'page_fault', 'cow'];
+        const nextIdx = (order.indexOf(state.vmCurrentScenario) + 1) % order.length;
+        runVmScenario(order[nextIdx]);
+      } else if (state.activeTab === 'vfs') {
+        const order = ['open', 'read', 'dup2', 'hardlink', 'symlink'];
+        state.vmStepIndex = (state.vmStepIndex + 1) % order.length;
+        runVfsAction(order[state.vmStepIndex]);
+      }
+    }
+
+    function toggleAutoPlay() {
+      if (state.autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      document.getElementById('text-auto').textContent = '暂停演示';
+      document.getElementById('btn-auto').classList.remove('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/30');
+      document.getElementById('btn-auto').classList.add('bg-rose-500/20', 'text-rose-300', 'border-rose-500/40');
+
+      handleStepForward();
+      state.autoPlayTimer = setInterval(handleStepForward, 1750);
+    }
+
+    function resetLab() {
+      stopAutoPlay();
+      clearKernelLogs();
+
+      // Reset Module 1
+      state.archStep = 0;
+
+      // Reset Module 2
+      state.procState = 'RUNNING';
+      state.cfsTick = 0;
+      document.getElementById('cfs-tick-count').textContent = '0';
+      state.cfsProcesses = [
+        { pid: 1024, name: 'nginx', nice: -5, vruntime: 120, color: '#38bdf8' },
+        { pid: 2048, name: 'python3', nice: 0, vruntime: 135, color: '#10b981' },
+        { pid: 3072, name: 'gcc', nice: 10, vruntime: 150, color: '#f59e0b' },
+        { pid: 4096, name: 'redis-server', nice: 0, vruntime: 142, color: '#a855f7' }
+      ];
+
+      // Reset Module 3
+      state.tlbEntries = [{ vpn: '0x00401', pfn: '0x05', flags: 'R-X (User)' }];
+      state.ptEntries = [
+        { vpn: '0x00401', pfn: '0x05', present: 1, rw: 'RO', dirty: 0, desc: 'Text 代码段' },
+        { vpn: '0x00602', pfn: '0x12', present: 1, rw: 'RW', dirty: 0, desc: 'Data 数据段' },
+        { vpn: '0x00805', pfn: '----', present: 0, rw: 'RW', dirty: 0, desc: 'Heap 堆区 (未分配)' },
+        { vpn: '0x7fff1', pfn: '0x19', present: 1, rw: 'RO (COW)', dirty: 0, desc: 'Stack 栈 (fork 共享)' }
+      ];
+      state.physFrames = [
+        { pfn: '0x05', owner: 'PID 2048 (Text)', tag: '只读代码页', status: 'mapped' },
+        { pfn: '0x12', owner: 'PID 2048 (Data)', tag: '可读写数据页', status: 'mapped' },
+        { pfn: '0x19', owner: 'PID 2048 & Child', tag: 'COW 共享只读页 (ref=2)', status: 'cow' },
+        { pfn: '0x2A', owner: 'Free List (空闲)', tag: '伙伴系统空闲页框', status: 'free' }
+      ];
+      const heapStatus = document.getElementById('vma-heap-status');
+      if (heapStatus) {
+        heapStatus.textContent = '已申请 VMA，未映射物理帧';
+        heapStatus.className = 'text-[10px] text-rose-400 mt-0.5';
+      }
+
+      // Reset Module 4
+      state.vfsState = {
+        fd3Open: false,
+        dup2Done: false,
+        hardLinkCreated: false,
+        symLinkCreated: false,
+        offset: 0,
+        nlink: 1,
+        activeHighlight: null
+      };
+
+      switchTab(state.activeTab);
+    }
+
+    // Event Listeners Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      // Tab navigation
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Arch scenario buttons
+      document.querySelectorAll('.arch-scen-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopAutoPlay();
+          document.querySelectorAll('.arch-scen-btn').forEach(b => {
+            b.className = 'arch-scen-btn text-left p-2.5 rounded-lg border border-borderSubtle bg-obsidian/70 hover:bg-cardHover transition-all';
+          });
+          btn.className = 'arch-scen-btn active text-left p-2.5 rounded-lg border border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/20 transition-all';
+          state.archScenario = btn.dataset.scenario;
+          state.archStep = 0;
+          clearKernelLogs();
+          renderArchStep();
+        });
+      });
+
+      document.getElementById('arch-cache-miss').addEventListener('change', () => {
+        stopAutoPlay();
+        state.archStep = 0;
+        clearKernelLogs();
+        renderArchStep();
+      });
+
+      // Global playback buttons
+      document.getElementById('btn-auto').addEventListener('click', toggleAutoPlay);
+      document.getElementById('btn-step').addEventListener('click', () => {
+        stopAutoPlay();
+        handleStepForward();
+      });
+      document.getElementById('btn-reset').addEventListener('click', resetLab);
+
+      // Start initial view
+      renderArchStep();
+    });
+  </script>
+</body>
+</html>

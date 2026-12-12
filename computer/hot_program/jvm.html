@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JVM 核心原理交互式可视化模拟器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace']
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151f32',
+                            950: '#0b1120'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'pop-in': 'popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'slide-up': 'slideUp 0.25s ease-out forwards'
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { transform: 'scale(0.8)', opacity: '0' },
+                            '100%': { transform: 'scale(1)', opacity: '1' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(8px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定义滚动条，保持极客深色美感 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* 架构节点选中光晕 */
+        .arch-node {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .arch-node:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.12);
+        }
+        .arch-node.selected {
+            ring: 2px;
+            box-shadow: 0 0 0 2px #f8fafc, 0 0 18px rgba(56, 189, 248, 0.45);
+        }
+
+        /* 垃圾对象虚线样式 */
+        .gc-garbage {
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(100, 116, 139, 0.15),
+                rgba(100, 116, 139, 0.15) 4px,
+                rgba(30, 41, 59, 0.5) 4px,
+                rgba(30, 41, 59, 0.5) 8px
+            );
+            border: 1.5px dashed #64748b !important;
+            color: #94a3b8 !important;
+        }
+
+        /* 双亲委派发光状态 */
+        .cl-active-up {
+            border-color: #f59e0b !important;
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
+            background-color: rgba(245, 158, 11, 0.12) !important;
+        }
+        .cl-active-down {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+            background-color: rgba(56, 189, 248, 0.12) !important;
+        }
+        .cl-success {
+            border-color: #10b981 !important;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
+            background-color: rgba(16, 185, 129, 0.15) !important;
+        }
+        .cl-blocked {
+            border-color: #f43f5e !important;
+            box-shadow: 0 0 18px rgba(244, 63, 94, 0.45);
+            background-color: rgba(244, 63, 94, 0.15) !important;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-40 bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row items-center justify-between gap-3">
+            <!-- Logo 与标题 -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 border border-sky-400/30">
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        JVM 虚拟机原理实验室
+                        <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">Interactive</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">直观探索架构、字节码执行、分代 GC 与双亲委派机制</p>
+                </div>
+            </div>
+
+            <!-- 4 个核心模块切换 Tab -->
+            <nav class="flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800" id="main-nav">
+                <button data-tab="arch" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-sky-600 text-white shadow-sm">
+                    1. 全景架构图
+                </button>
+                <button data-tab="bytecode" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-100 hover:bg-slate-800">
+                    2. 字节码执行模拟
+                </button>
+                <button data-tab="gc" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-100 hover:bg-slate-800">
+                    3. 堆内存与 GC 沙盒
+                </button>
+                <button data-tab="classloader" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-100 hover:bg-slate-800">
+                    4. 类加载与双亲委派
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+        <!-- =========================================================
+             模块 1：JVM 全景架构图（点击探索）
+             ========================================================= -->
+        <section id="tab-arch" class="tab-panel space-y-4">
+            <!-- 语义图例 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1e293b]/70 border border-slate-800 rounded-xl px-4 py-2.5 text-xs">
+                <span class="text-slate-300 font-medium">💡 点击下方任意 JVM 组件，在右侧查看详细原理、异常与调优参数：</span>
+                <div class="flex flex-wrap items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> 线程共享区</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 线程私有区</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> 执行引擎与类加载</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span> 编译与本地接口</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- 左侧：全景交互架构图 (8列) -->
+                <div class="lg:col-span-8 bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+
+                    <!-- 1. 前端编译层 -->
+                    <div class="bg-slate-900/70 border border-purple-500/30 rounded-xl p-3">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-purple-400 mb-2 flex items-center justify-between">
+                            <span>① 前端编译层 (Frontend Compilation)</span>
+                            <span class="font-mono text-slate-500">Compile Time</span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                            <div class="arch-node bg-slate-800 border border-purple-500/40 rounded-lg px-3 py-2 text-center flex-1 min-w-[100px]" data-arch="source">
+                                <div class="text-xs font-mono font-bold text-purple-300">.java 源码</div>
+                                <div class="text-[10px] text-slate-400">高级语言文本</div>
+                            </div>
+                            <span class="text-purple-400 font-bold">→</span>
+                            <div class="arch-node bg-purple-950/60 border border-purple-500/50 rounded-lg px-3 py-2 text-center flex-1 min-w-[100px]" data-arch="javac">
+                                <div class="text-xs font-mono font-bold text-purple-200">javac 编译器</div>
+                                <div class="text-[10px] text-slate-400">词法/语法/语义分析</div>
+                            </div>
+                            <span class="text-purple-400 font-bold">→</span>
+                            <div class="arch-node bg-slate-800 border border-purple-500/40 rounded-lg px-3 py-2 text-center flex-1 min-w-[100px]" data-arch="bytecode">
+                                <div class="text-xs font-mono font-bold text-purple-300">.class 字节码</div>
+                                <div class="text-[10px] text-slate-400">平台无关二进制</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center -my-2 text-slate-500 text-xs">▼ 加载到 JVM ▼</div>
+
+                    <!-- 2. 类加载子系统 -->
+                    <div class="bg-slate-900/70 border border-emerald-500/30 rounded-xl p-3">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 mb-2">
+                            ② 类加载子系统 (Class Loader Subsystem)
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="arch-node bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2.5 text-center" data-arch="loading">
+                                <div class="text-xs font-bold text-emerald-300">1. 加载 (Loading)</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">读取二进制流生成 Class 对象</div>
+                            </div>
+                            <div class="arch-node bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2.5 text-center" data-arch="linking">
+                                <div class="text-xs font-bold text-emerald-300">2. 链接 (Linking)</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">验证 → 准备 → 解析</div>
+                            </div>
+                            <div class="arch-node bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2.5 text-center" data-arch="init">
+                                <div class="text-xs font-bold text-emerald-300">3. 初始化 (Initialization)</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">执行 &lt;clinit&gt; 静态赋值</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 运行时数据区 -->
+                    <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3.5 space-y-3">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                            <span>③ 运行时数据区 (Runtime Data Areas)</span>
+                            <span class="text-[10px] text-slate-400">JVM 内存核心</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            <!-- 线程共享区 (7列) -->
+                            <div class="md:col-span-7 bg-sky-950/25 border border-sky-500/40 rounded-xl p-3 space-y-2.5">
+                                <div class="text-[11px] font-bold text-sky-400 flex items-center justify-between">
+                                    <span>线程共享区 (Thread-Shared)</span>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">GC 主战场</span>
+                                </div>
+                                <div class="arch-node bg-sky-900/30 border border-sky-500/50 rounded-lg p-2.5" data-arch="metaspace">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-sky-200">方法区 / 元空间 (Metaspace)</span>
+                                        <span class="text-[10px] font-mono text-sky-400">本地内存</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 mt-1">类元数据、运行时常量池、静态变量引用、JIT 代码缓存</div>
+                                </div>
+                                <div class="arch-node bg-sky-900/40 border border-sky-400/60 rounded-lg p-2.5" data-arch="heap">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <span class="text-xs font-bold text-sky-100">堆内存 (Java Heap)</span>
+                                        <span class="text-[10px] font-mono text-sky-300">对象实例与数组</span>
+                                    </div>
+                                    <div class="grid grid-cols-4 gap-1.5 text-center">
+                                        <div class="bg-sky-500/20 border border-sky-400/30 rounded py-1 text-[10px] text-sky-200 font-mono">Eden</div>
+                                        <div class="bg-sky-500/15 border border-sky-400/30 rounded py-1 text-[10px] text-sky-200 font-mono">S0</div>
+                                        <div class="bg-sky-500/15 border border-sky-400/30 rounded py-1 text-[10px] text-sky-200 font-mono">S1</div>
+                                        <div class="bg-indigo-500/25 border border-indigo-400/40 rounded py-1 text-[10px] text-indigo-200 font-mono">Old Gen</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 线程私有区 (5列) -->
+                            <div class="md:col-span-5 bg-amber-950/25 border border-amber-500/40 rounded-xl p-3 space-y-2">
+                                <div class="text-[11px] font-bold text-amber-400 flex items-center justify-between">
+                                    <span>线程私有区 (Per-Thread)</span>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">随线程生灭</span>
+                                </div>
+                                <div class="arch-node bg-amber-900/30 border border-amber-500/50 rounded-lg p-2" data-arch="stack">
+                                    <div class="text-xs font-bold text-amber-200">虚拟机栈 (JVM Stack)</div>
+                                    <div class="text-[10px] text-slate-400">栈帧：局部变量表、操作数栈</div>
+                                </div>
+                                <div class="arch-node bg-amber-900/25 border border-amber-500/40 rounded-lg p-2" data-arch="native_stack">
+                                    <div class="text-xs font-bold text-amber-200">本地方法栈 (Native Stack)</div>
+                                    <div class="text-[10px] text-slate-400">为 Native (C/C++) 方法服务</div>
+                                </div>
+                                <div class="arch-node bg-amber-900/20 border border-amber-500/40 rounded-lg p-2" data-arch="pc">
+                                    <div class="text-xs font-bold text-amber-200">程序计数器 (PC Register)</div>
+                                    <div class="text-[10px] text-slate-400">记录当前字节码指令行号</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. 执行引擎 & 5. 本地方法接口 -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div class="md:col-span-8 bg-slate-900/70 border border-emerald-500/30 rounded-xl p-3">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 mb-2">
+                                ④ 执行引擎 (Execution Engine)
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="arch-node bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2 text-center" data-arch="interpreter">
+                                    <div class="text-xs font-bold text-emerald-200">字节码解释器</div>
+                                    <div class="text-[10px] text-slate-400 mt-0.5">逐行解释执行</div>
+                                </div>
+                                <div class="arch-node bg-purple-950/40 border border-purple-500/50 rounded-lg p-2 text-center" data-arch="jit">
+                                    <div class="text-xs font-bold text-purple-200">JIT 即时编译器</div>
+                                    <div class="text-[10px] text-slate-400 mt-0.5">热点探测 → 机器码</div>
+                                </div>
+                                <div class="arch-node bg-rose-950/40 border border-rose-500/40 rounded-lg p-2 text-center" data-arch="gc_engine">
+                                    <div class="text-xs font-bold text-rose-200">垃圾回收器 (GC)</div>
+                                    <div class="text-[10px] text-slate-400 mt-0.5">自动回收不可达对象</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-4 bg-slate-900/70 border border-purple-500/30 rounded-xl p-3 flex flex-col justify-between">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-purple-400 mb-2">
+                                ⑤ 本地接口与库
+                            </div>
+                            <div class="arch-node bg-purple-950/40 border border-purple-500/40 rounded-lg p-2.5 text-center flex-1 flex flex-col justify-center" data-arch="jni">
+                                <div class="text-xs font-bold text-purple-200">JNI & 本地方法库</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">调用 OS 底层 C/C++ 库</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：组件详情面板 (4列) -->
+                <div class="lg:col-span-4 bg-[#1e293b] border border-slate-700/80 rounded-2xl p-5 shadow-xl sticky top-20" id="arch-detail-panel">
+                    <!-- 动态渲染 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             模块 2：代码与字节码单步执行模拟器（栈帧与堆联动）
+             ========================================================= -->
+        <section id="tab-bytecode" class="tab-panel hidden space-y-4">
+            <!-- 控制栏 -->
+            <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-bc-step" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-lg shadow-sky-600/20">
+                        <span>▶</span> 单步执行 (Step)
+                    </button>
+                    <button id="btn-bc-play" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <span>⏯</span> 自动播放
+                    </button>
+                    <button id="btn-bc-reset" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition">
+                        ↺ 重置
+                    </button>
+                    <div class="h-6 w-px bg-slate-700 mx-1 hidden sm:block"></div>
+                    <button id="btn-bc-jit" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-lg shadow-purple-600/20">
+                        <span>⚡</span> 高频调用 (触发 JIT 编译)
+                    </button>
+                </div>
+
+                <!-- 执行引擎状态指示 -->
+                <div class="flex items-center gap-3 text-xs">
+                    <div class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                        <span class="text-slate-400">PC 计数器:</span>
+                        <span id="bc-pc-val" class="font-mono font-bold text-amber-400">0</span>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                        <span class="text-slate-400">引擎模式:</span>
+                        <span id="bc-engine-mode" class="font-bold text-emerald-400">字节码解释执行</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JIT 热点探测进度条 -->
+            <div class="bg-[#1e293b]/80 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-purple-400 font-bold">🔥 热点方法计数器 (Calculator.add):</span>
+                    <span id="jit-count-text" class="font-mono text-slate-200 font-bold">0 / 10000</span>
+                </div>
+                <div class="flex-1 w-full sm:max-w-md bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700">
+                    <div id="jit-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-purple-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div id="jit-status-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                    未达到编译阈值
+                </div>
+            </div>
+
+            <!-- 主体：左代码/字节码，右内存联动 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左侧：Java 源码 + 字节码指令 (5列) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <!-- Java 源码 -->
+                    <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4">
+                        <div class="text-xs font-bold text-slate-300 mb-2 flex items-center justify-between">
+                            <span>Java 源码 (Demo.java)</span>
+                            <span class="text-[10px] font-mono text-slate-500">高级语言视角</span>
+                        </div>
+                        <pre class="font-mono text-xs leading-relaxed bg-slate-950/80 p-3 rounded-xl border border-slate-800 overflow-x-auto"><code id="java-source-view"></code></pre>
+                    </div>
+
+                    <!-- 字节码指令列表 -->
+                    <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4">
+                        <div class="text-xs font-bold text-emerald-400 mb-2 flex items-center justify-between">
+                            <span>精简字节码指令流 (Bytecode)</span>
+                            <span class="text-[10px] font-mono text-slate-400">当前指令高亮</span>
+                        </div>
+                        <div id="bytecode-list" class="space-y-1 font-mono text-xs max-h-[340px] overflow-y-auto pr-1">
+                            <!-- JS 动态渲染 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：运行时数据区实时联动 (7列) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <!-- 当前步骤原理解析 -->
+                    <div class="bg-sky-950/40 border border-sky-500/40 rounded-xl p-3.5 flex items-start gap-3">
+                        <span class="text-lg">🔍</span>
+                        <div>
+                            <div class="text-xs font-bold text-sky-300" id="bc-step-title">准备就绪</div>
+                            <div class="text-xs text-slate-300 mt-0.5 leading-relaxed" id="bc-step-desc">
+                                点击「单步执行」或「自动播放」，观察每条字节码指令如何驱动虚拟机栈帧、操作数栈、堆内存和元空间协同工作。
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- 虚拟机栈 (线程私有 - 琥珀色) -->
+                        <div class="bg-[#1e293b] border border-amber-500/40 rounded-2xl p-4 flex flex-col min-h-[360px]">
+                            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700/80">
+                                <span class="text-xs font-bold text-amber-400">虚拟机栈 (JVM Stack)</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">LIFO 栈帧</span>
+                            </div>
+                            <div id="jvm-stack-frames" class="flex-1 flex flex-col-reverse justify-start gap-3">
+                                <!-- 动态渲染栈帧 -->
+                            </div>
+                        </div>
+
+                        <!-- 堆内存 + 元空间 (线程共享 - 天蓝色) -->
+                        <div class="space-y-4 flex flex-col">
+                            <!-- 堆内存 -->
+                            <div class="bg-[#1e293b] border border-sky-500/40 rounded-2xl p-4 flex-1 min-h-[200px]">
+                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700/80">
+                                    <span class="text-xs font-bold text-sky-400">堆内存 (Heap)</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">对象实例</span>
+                                </div>
+                                <div id="bc-heap-view" class="space-y-2">
+                                    <div class="text-xs text-slate-500 text-center py-8 italic">暂无对象实例分配</div>
+                                </div>
+                            </div>
+
+                            <!-- 元空间 -->
+                            <div class="bg-[#1e293b] border border-indigo-500/40 rounded-2xl p-4 min-h-[140px]">
+                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700/80">
+                                    <span class="text-xs font-bold text-indigo-400">元空间 (Metaspace)</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">类元数据</span>
+                                </div>
+                                <div id="bc-metaspace-view" class="space-y-2">
+                                    <div class="bg-indigo-950/40 border border-indigo-500/30 rounded-lg px-3 py-2 text-xs font-mono text-indigo-200">
+                                        Demo.class (已加载)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             模块 3：堆内存分代与 GC 垃圾回收沙盒
+             ========================================================= -->
+        <section id="tab-gc" class="tab-panel hidden space-y-4">
+            <!-- 实时仪表盘统计 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-[#1e293b] border border-slate-700/80 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Minor GC 次数</div>
+                    <div class="text-xl font-mono font-bold text-sky-400 mt-0.5" id="stat-minor-gc">0</div>
+                </div>
+                <div class="bg-[#1e293b] border border-slate-700/80 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Full GC 次数</div>
+                    <div class="text-xl font-mono font-bold text-rose-400 mt-0.5" id="stat-full-gc">0</div>
+                </div>
+                <div class="bg-[#1e293b] border border-slate-700/80 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">已回收对象数</div>
+                    <div class="text-xl font-mono font-bold text-emerald-400 mt-0.5" id="stat-collected">0</div>
+                </div>
+                <div class="bg-[#1e293b] border border-slate-700/80 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">晋升老年代对象</div>
+                    <div class="text-xl font-mono font-bold text-amber-400 mt-0.5" id="stat-promoted">0</div>
+                </div>
+            </div>
+
+            <!-- 交互控制栏 -->
+            <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-gc-alloc" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+                        + 分配普通对象 (Eden)
+                    </button>
+                    <button id="btn-gc-alloc-big" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                        + 分配大对象 (直入 Old)
+                    </button>
+                    <button id="btn-gc-alloc-batch" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+                        ++ 批量分配 (×6)
+                    </button>
+                    <button id="btn-gc-unlink" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">
+                        ✂ 随机断开引用 (制造垃圾)
+                    </button>
+                    <div class="h-6 w-px bg-slate-700 mx-1 hidden sm:block"></div>
+                    <button id="btn-gc-minor" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">
+                        ♻ 触发 Minor GC (标记-复制)
+                    </button>
+                    <button id="btn-gc-full" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">
+                        🧹 触发 Full GC (标记-清除-整理)
+                    </button>
+                    <button id="btn-gc-reset" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium transition ml-auto">
+                        ↺ 清空堆
+                    </button>
+                </div>
+
+                <!-- 参数调节与图例 -->
+                <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800 text-xs">
+                    <div class="flex items-center gap-3">
+                        <label for="gc-age-threshold" class="text-slate-300 font-medium">
+                            晋升年龄阈值 (-XX:MaxTenuringThreshold):
+                        </label>
+                        <input type="range" id="gc-age-threshold" min="1" max="8" value="3" class="accent-sky-500 w-24 cursor-pointer">
+                        <span id="gc-age-val" class="font-mono font-bold text-sky-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-700">3</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500/80 border border-emerald-300"></span> 存活 (GC Root 可达)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500/80 border border-indigo-300"></span> 大对象 (存活)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded gc-garbage"></span> 垃圾 (不可达，点击可切换)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 堆内存可视化分区网格 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- 新生代 (Young Generation) - 7列 -->
+                <div class="lg:col-span-7 bg-[#1e293b] border border-sky-500/40 rounded-2xl p-4 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-sky-400">新生代 (Young Generation)</h3>
+                        <span class="text-[11px] text-slate-400">默认采用 复制算法 (Copying)</span>
+                    </div>
+
+                    <!-- Eden 区 -->
+                    <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="font-bold text-sky-200">Eden 区 (伊甸园)</span>
+                            <span class="font-mono text-slate-400" id="eden-usage">0 / 16</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-1.5 rounded-full mb-3 overflow-hidden">
+                            <div id="eden-bar" class="bg-sky-500 h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div id="grid-eden" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+                    </div>
+
+                    <!-- Survivor S0 & S1 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+                            <div class="flex items-center justify-between text-xs mb-2">
+                                <span class="font-bold text-cyan-200 flex items-center gap-1.5">
+                                    Survivor 0
+                                    <span id="s0-role" class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono">From</span>
+                                </span>
+                                <span class="font-mono text-slate-400" id="s0-usage">0 / 8</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full mb-3 overflow-hidden">
+                                <div id="s0-bar" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div id="grid-s0" class="grid grid-cols-4 gap-2"></div>
+                        </div>
+
+                        <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+                            <div class="flex items-center justify-between text-xs mb-2">
+                                <span class="font-bold text-cyan-200 flex items-center gap-1.5">
+                                    Survivor 1
+                                    <span id="s1-role" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-mono">To</span>
+                                </span>
+                                <span class="font-mono text-slate-400" id="s1-usage">0 / 8</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full mb-3 overflow-hidden">
+                                <div id="s1-bar" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div id="grid-s1" class="grid grid-cols-4 gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 老年代 (Old Generation) - 5列 -->
+                <div class="lg:col-span-5 bg-[#1e293b] border border-indigo-500/40 rounded-2xl p-4 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-bold text-indigo-400">老年代 (Old Generation)</h3>
+                        <span class="text-[11px] text-slate-400">标记-清除-整理算法</span>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3 flex-1 flex flex-col">
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="font-bold text-indigo-200">Old 内存槽位</span>
+                            <span class="font-mono text-slate-400" id="old-usage">0 / 24</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-1.5 rounded-full mb-3 overflow-hidden">
+                            <div id="old-bar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div id="grid-old" class="grid grid-cols-4 sm:grid-cols-6 gap-2 flex-1 content-start"></div>
+                        <div class="mt-3 pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+                            💡 提示：点击任意对象方块，可手动切换其 <strong class="text-slate-200">GC Root 强引用</strong> 状态（存活 ↔ 垃圾）。
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             模块 4：类加载与双亲委派机制演示器
+             ========================================================= -->
+        <section id="tab-classloader" class="tab-panel hidden space-y-4">
+            <!-- 控制区 -->
+            <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <label for="cl-select" class="text-xs sm:text-sm font-semibold text-slate-200">选择要加载的类：</label>
+                    <select id="cl-select" class="bg-slate-900 border border-slate-700 text-slate-100 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-sky-500 font-mono">
+                        <option value="string">java.lang.String (核心类库)</option>
+                        <option value="driver">java.sql.Driver (平台扩展模块)</option>
+                        <option value="user">com.app.UserService (业务应用类)</option>
+                        <option value="custom">com.plugin.CustomModule (外部插件类)</option>
+                        <option value="fake_string">⚠️ 伪造的 java.lang.String (沙箱安全测试)</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-cl-start" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-sky-600/20">
+                        ▶ 开始加载演示
+                    </button>
+                    <button id="btn-cl-reset" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition">
+                        ↺ 重置
+                    </button>
+                </div>
+            </div>
+
+            <!-- 层级图 + 过程解析 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- 左侧：4级类加载器垂直层级图 (7列) -->
+                <div class="lg:col-span-7 bg-[#1e293b] border border-slate-700/80 rounded-2xl p-5 flex flex-col items-center space-y-2">
+                    <!-- 1. Bootstrap -->
+                    <div id="cl-node-bootstrap" class="w-full max-w-md bg-slate-900/90 border-2 border-slate-700 rounded-xl p-3.5 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-sky-300">Bootstrap ClassLoader (启动类加载器)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">C++ 实现</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">负责加载 <code class="text-sky-400">JAVA_HOME/lib</code> 下的核心类库（如 java.lang.*）</div>
+                        <div class="cl-status text-xs font-mono mt-1.5 text-slate-500">状态：待命</div>
+                    </div>
+
+                    <div id="cl-arrow-1" class="text-slate-600 font-mono text-xs py-0.5 transition-colors">▲ 向上委派 | 向下尝试加载 ▼</div>
+
+                    <!-- 2. Platform -->
+                    <div id="cl-node-platform" class="w-full max-w-md bg-slate-900/90 border-2 border-slate-700 rounded-xl p-3.5 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-indigo-300">Platform ClassLoader (平台类加载器)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">Java 实现</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">负责加载平台扩展模块（如 <code class="text-indigo-400">java.sql.*</code>、XML 等）</div>
+                        <div class="cl-status text-xs font-mono mt-1.5 text-slate-500">状态：待命</div>
+                    </div>
+
+                    <div id="cl-arrow-2" class="text-slate-600 font-mono text-xs py-0.5 transition-colors">▲ 向上委派 | 向下尝试加载 ▼</div>
+
+                    <!-- 3. Application -->
+                    <div id="cl-node-app" class="w-full max-w-md bg-slate-900/90 border-2 border-slate-700 rounded-xl p-3.5 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-emerald-300">Application ClassLoader (应用程序类加载器)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">System</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">负责加载 <code class="text-emerald-400">ClassPath</code> 下的用户业务代码与第三方 Jar</div>
+                        <div class="cl-status text-xs font-mono mt-1.5 text-slate-500">状态：待命</div>
+                    </div>
+
+                    <div id="cl-arrow-3" class="text-slate-600 font-mono text-xs py-0.5 transition-colors">▲ 向上委派 | 向下尝试加载 ▼</div>
+
+                    <!-- 4. Custom -->
+                    <div id="cl-node-custom" class="w-full max-w-md bg-slate-900/90 border-2 border-slate-700 rounded-xl p-3.5 transition-all duration-300">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-amber-300">Custom ClassLoader (自定义类加载器)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">继承 ClassLoader</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">用于加载网络流、加密字节码或外部插件目录</div>
+                        <div class="cl-status text-xs font-mono mt-1.5 text-slate-500">状态：待命</div>
+                    </div>
+                </div>
+
+                <!-- 右侧：实时委派追踪 & 原理说明 (5列) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4">
+                        <h3 class="text-sm font-bold text-sky-400 mb-3">当前加载过程追踪</h3>
+                        <div id="cl-trace-list" class="space-y-2 text-xs min-h-[180px]">
+                            <div class="text-slate-400 italic">请选择一个类并点击「开始加载演示」。</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 space-y-2.5">
+                        <h3 class="text-sm font-bold text-emerald-400">为什么需要双亲委派机制？</h3>
+                        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800">
+                            <div class="text-xs font-bold text-slate-200">1. 保护核心 API（沙箱安全机制）</div>
+                            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                                即使恶意代码自定义了 <code class="text-rose-400">java.lang.String</code>，由于请求会先委派给顶层的 Bootstrap 加载器，最终加载的仍是 JDK 官方的 String 类，彻底防止核心类库被篡改。
+                            </p>
+                        </div>
+                        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800">
+                            <div class="text-xs font-bold text-slate-200">2. 避免类的重复加载</div>
+                            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                                当父加载器已经加载了某个类时，子加载器无需再次加载，保证同一个类在 JVM 全局环境中具有唯一性。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 底部实时事件日志终端 (Execution Log) -->
+    <footer class="sticky bottom-0 z-30 bg-[#0b1120]/95 backdrop-blur-md border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6">
+            <div class="flex items-center justify-between py-2 border-b border-slate-800/80">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-xs font-mono font-bold text-slate-300">JVM Execution Log (实时底层事件终端)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-log-clear" class="text-[11px] text-slate-400 hover:text-slate-200 px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition">
+                        清空日志
+                    </button>
+                    <button id="btn-log-toggle" class="text-[11px] text-sky-400 hover:text-sky-300 px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition">
+                        折叠
+                    </button>
+                </div>
+            </div>
+            <div id="log-container" class="h-28 overflow-y-auto py-2 font-mono text-[11px] space-y-1 transition-all duration-200">
+                <!-- 日志动态插入 -->
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /* =====================================================================
+           全局工具：日志终端 & Tab 切换
+           ===================================================================== */
+        const logContainer = document.getElementById('log-container');
+        let logCollapsed = false;
+
+        function addLog(moduleName, message, type = 'info') {
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+            const colorMap = {
+                info: 'text-slate-300',
+                sky: 'text-sky-400',
+                emerald: 'text-emerald-400',
+                amber: 'text-amber-400',
+                purple: 'text-purple-400',
+                rose: 'text-rose-400'
+            };
+            const badgeMap = {
+                '架构': 'bg-sky-500/20 text-sky-300',
+                '字节码': 'bg-emerald-500/20 text-emerald-300',
+                'GC': 'bg-amber-500/20 text-amber-300',
+                '类加载': 'bg-purple-500/20 text-purple-300',
+                '系统': 'bg-slate-700 text-slate-300'
+            };
+
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-2 leading-relaxed animate-slide-up';
+            div.innerHTML = `
+                <span class="text-slate-500 shrink-0">[${timeStr}]</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] shrink-0 ${badgeMap[moduleName] || badgeMap['系统']}">${moduleName}</span>
+                <span class="${colorMap[type] || colorMap.info}">${message}</span>
+            `;
+            logContainer.appendChild(div);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        document.getElementById('btn-log-clear').addEventListener('click', () => {
+            logContainer.innerHTML = '';
+            addLog('系统', '日志终端已清空。', 'info');
+        });
+
+        document.getElementById('btn-log-toggle').addEventListener('click', (e) => {
+            logCollapsed = !logCollapsed;
+            logContainer.style.height = logCollapsed ? '0px' : '7rem';
+            logContainer.style.paddingTop = logCollapsed ? '0px' : '0.5rem';
+            logContainer.style.paddingBottom = logCollapsed ? '0px' : '0.5rem';
+            e.target.textContent = logCollapsed ? '展开' : '折叠';
+        });
+
+        // Tab 切换逻辑
+        const navBtns = document.querySelectorAll('.nav-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+        navBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+                navBtns.forEach(b => {
+                    b.classList.remove('bg-sky-600', 'text-white', 'shadow-sm');
+                    b.classList.add('text-slate-400', 'hover:text-slate-100', 'hover:bg-slate-800');
+                });
+                btn.classList.add('bg-sky-600', 'text-white', 'shadow-sm');
+                btn.classList.remove('text-slate-400', 'hover:text-slate-100', 'hover:bg-slate-800');
+
+                tabPanels.forEach(p => p.classList.add('hidden'));
+                document.getElementById(`tab-${target}`).classList.remove('hidden');
+                addLog('系统', `切换至模块：${btn.textContent.trim()}`, 'sky');
+            });
+        });
+
+        /* =====================================================================
+           模块 1：JVM 全景架构图数据与交互
+           ===================================================================== */
+        const archData = {
+            source: {
+                title: '.java 源代码',
+                share: '编译期产物',
+                shareColor: 'bg-purple-500/20 text-purple-300',
+                duty: '开发者编写的高级 Java 语言源程序文件。',
+                storage: '磁盘文件系统中的纯文本文件。',
+                errors: '无运行时异常（语法错误在编译期报错）。',
+                params: '无 JVM 运行时参数。'
+            },
+            javac: {
+                title: 'javac 前端编译器',
+                share: '编译期工具',
+                shareColor: 'bg-purple-500/20 text-purple-300',
+                duty: '将 .java 源码经过词法分析、语法分析、语义分析及字节码生成，编译为平台无关的 .class 文件。',
+                storage: 'JDK bin 目录下的独立编译程序。',
+                errors: '编译期错误（SyntaxError、符号找不到等）。',
+                params: '-encoding UTF-8, -source, -target'
+            },
+            bytecode: {
+                title: '.class 字节码文件',
+                share: '平台无关二进制',
+                shareColor: 'bg-purple-500/20 text-purple-300',
+                duty: '包含魔数(0xCAFEBABE)、版本号、常量池、类信息、字段表、方法表及字节码指令，实现“一次编写，到处运行”。',
+                storage: '磁盘、JAR 包或网络流。',
+                errors: 'UnsupportedClassVersionError（JDK 版本不兼容）、ClassFormatError。',
+                params: '可使用 javap -v 反编译查看字节码结构。'
+            },
+            loading: {
+                title: '加载 (Loading)',
+                share: '类加载阶段 ①',
+                shareColor: 'bg-emerald-500/20 text-emerald-300',
+                duty: '通过类的全限定名获取二进制字节流，将其静态存储结构转化为元空间的运行时数据结构，并在堆中生成 java.lang.Class 对象作为访问入口。',
+                storage: '元空间 (类信息) + 堆 (Class 对象)。',
+                errors: 'ClassNotFoundException、NoClassDefFoundError。',
+                params: '-XX:+TraceClassLoading (追踪类加载)'
+            },
+            linking: {
+                title: '链接 (Linking)',
+                share: '类加载阶段 ②',
+                shareColor: 'bg-emerald-500/20 text-emerald-300',
+                duty: '分为三步：1) 验证：确保字节码安全合规；2) 准备：为 static 变量分配内存并设默认零值；3) 解析：将常量池的符号引用替换为直接引用。',
+                storage: '元空间 / 方法区。',
+                errors: 'VerifyError、NoSuchMethodError、NoSuchFieldError。',
+                params: '-Xverify:none (关闭字节码验证，不推荐生产使用)'
+            },
+            init: {
+                title: '初始化 (Initialization)',
+                share: '类加载阶段 ③',
+                shareColor: 'bg-emerald-500/20 text-emerald-300',
+                duty: '真正开始执行类中定义的 Java 代码，执行编译器自动收集生成的类构造器 <clinit>() 方法（包含 static 变量显式赋值与 static{} 静态代码块）。',
+                storage: '元空间 / 堆。',
+                errors: 'ExceptionInInitializerError。',
+                params: 'JVM 保证多线程环境下 <clinit>() 方法的同步加锁。'
+            },
+            metaspace: {
+                title: '方法区 / 元空间 (Metaspace)',
+                share: '线程共享 (本地内存)',
+                shareColor: 'bg-sky-500/20 text-sky-300',
+                duty: 'JDK 8 起用元空间取代永久代，直接使用操作系统本地内存（Native Memory）。用于存放已被虚拟机加载的类型元数据。',
+                storage: '类的元数据（类名、访问修饰符、字段/方法描述）、运行时常量池、JIT 编译后的代码缓存。',
+                errors: 'java.lang.OutOfMemoryError: Metaspace',
+                params: '-XX:MetaspaceSize=128m, -XX:MaxMetaspaceSize=512m'
+            },
+            heap: {
+                title: '堆内存 (Java Heap)',
+                share: '线程共享 (GC 主战场)',
+                shareColor: 'bg-sky-500/20 text-sky-300',
+                duty: 'JVM 管理的最大一块内存区域，几乎所有的对象实例和数组都在这里分配内存。为了高效回收，逻辑上划分为新生代（Eden/S0/S1）和老年代（Old）。',
+                storage: '所有 new 出来的对象实例、数组、字符串常量池（JDK 7+ 移至堆中）。',
+                errors: 'java.lang.OutOfMemoryError: Java heap space',
+                params: '-Xms2g -Xmx2g (初始/最大堆), -Xmn1g (新生代), -XX:SurvivorRatio=8'
+            },
+            stack: {
+                title: '虚拟机栈 (JVM Stack)',
+                share: '线程私有',
+                shareColor: 'bg-amber-500/20 text-amber-300',
+                duty: '描述 Java 方法执行的线程内存模型。每个方法被调用时都会创建一个栈帧（Stack Frame）入栈，方法执行完毕后出栈。',
+                storage: '栈帧：局部变量表（基本类型与对象引用）、操作数栈、动态链接、方法返回地址。',
+                errors: 'StackOverflowError（递归过深）、OutOfMemoryError（栈动态扩展失败）。',
+                params: '-Xss1m (设置单个线程的栈大小，默认通常为 1MB)'
+            },
+            native_stack: {
+                title: '本地方法栈 (Native Method Stack)',
+                share: '线程私有',
+                shareColor: 'bg-amber-500/20 text-amber-300',
+                duty: '与虚拟机栈作用类似，但它是专门为 JVM 调用底层 Native（C/C++）方法服务的。在 HotSpot 虚拟机中，直接将本地方法栈和虚拟机栈合二为一。',
+                storage: 'Native 方法执行时的局部变量与调用状态。',
+                errors: 'StackOverflowError、OutOfMemoryError。',
+                params: '-Xss (HotSpot 中与虚拟机栈共享配置)'
+            },
+            pc: {
+                title: '程序计数器 (PC Register)',
+                share: '线程私有 (无 OOM)',
+                shareColor: 'bg-amber-500/20 text-amber-300',
+                duty: '一块极小的内存空间，可以看作当前线程所执行的字节码的行号指示器。多线程切换恢复后，靠它找回上次执行的位置。',
+                storage: '正在执行的虚拟机字节码指令地址（若执行 Native 方法则为 Undefined）。',
+                errors: '唯一一个在《Java 虚拟机规范》中没有规定任何 OutOfMemoryError 情况的区域。',
+                params: '无需手动调优。'
+            },
+            interpreter: {
+                title: '字节码解释器 (Interpreter)',
+                share: '执行引擎组件',
+                shareColor: 'bg-emerald-500/20 text-emerald-300',
+                duty: '将字节码指令逐条翻译为对应平台的本地机器指令并执行。优点是程序启动快、响应迅速，缺点是循环执行效率较低。',
+                storage: '无持久化内存占用。',
+                errors: '运行时异常由具体指令触发（如 NullPointerException、ArithmeticException）。',
+                params: '-Xint (强制纯解释模式运行)'
+            },
+            jit: {
+                title: 'JIT 即时编译器 (Just-In-Time)',
+                share: '执行引擎组件',
+                shareColor: 'bg-purple-500/20 text-purple-300',
+                duty: '通过热点探测（方法调用计数器/回边计数器）识别高频执行的“热点代码”，将其直接编译为高度优化的本地机器码并缓存，大幅提升运行性能（含 C1/C2 分层编译）。',
+                storage: '编译产物存入 CodeCache（代码缓存区）。',
+                errors: 'CodeCache 满时会停止 JIT 编译，导致性能退化。',
+                params: '-XX:CompileThreshold=10000, -XX:ReservedCodeCacheSize=256m'
+            },
+            gc_engine: {
+                title: '垃圾回收器 (Garbage Collector)',
+                share: '执行引擎组件',
+                shareColor: 'bg-rose-500/20 text-rose-300',
+                duty: '通过可达性分析算法（GC Roots）自动识别堆中不再被引用的对象，并利用复制、标记-清除、标记-整理等算法回收内存空间。',
+                storage: '作用于堆内存与元空间。',
+                errors: 'GC Overhead limit exceeded（98%时间在做GC但回收不到2%内存）。',
+                params: '-XX:+UseG1GC, -XX:+UseZGC, -XX:MaxGCPauseMillis=200'
+            },
+            jni: {
+                title: '本地方法接口 (JNI) 与本地库',
+                share: '系统交互桥梁',
+                shareColor: 'bg-purple-500/20 text-purple-300',
+                duty: 'Java Native Interface 允许 Java 代码与操作系统底层的 C/C++ 动态链接库（.dll / .so）进行交互，实现文件 IO、网络通信、线程调度等底层能力。',
+                storage: '操作系统本地动态库。',
+                errors: 'UnsatisfiedLinkError（找不到本地库或方法）。',
+                params: '-Djava.library.path=/path/to/native/libs'
+            }
+        };
+
+        function renderArchDetail(key) {
+            const info = archData[key];
+            if (!info) return;
+
+            document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+            const activeNode = document.querySelector(`.arch-node[data-arch="${key}"]`);
+            if (activeNode) activeNode.classList.add('selected');
+
+            const panel = document.getElementById('arch-detail-panel');
+            panel.innerHTML = `
+                <div class="animate-pop-in space-y-4">
+                    <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-700">
+                        <div>
+                            <h2 class="text-base font-bold text-white">${info.title}</h2>
+                            <span class="inline-block mt-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${info.shareColor}">
+                                ${info.share}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <div class="text-slate-400 font-semibold mb-1">📌 核心职责</div>
+                            <p class="text-slate-200 leading-relaxed bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">${info.duty}</p>
+                        </div>
+
+                        <div>
+                            <div class="text-slate-400 font-semibold mb-1">📦 存储内容</div>
+                            <p class="text-slate-200 leading-relaxed bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">${info.storage}</p>
+                        </div>
+
+                        <div>
+                            <div class="text-rose-400 font-semibold mb-1">⚠️ 可能发生的异常</div>
+                            <p class="text-rose-200 font-mono text-[11px] leading-relaxed bg-rose-950/30 p-2.5 rounded-lg border border-rose-500/30">${info.errors}</p>
+                        </div>
+
+                        <div>
+                            <div class="text-sky-400 font-semibold mb-1">⚙️ 常用 JVM 调优参数</div>
+                            <p class="text-sky-200 font-mono text-[11px] leading-relaxed bg-sky-950/30 p-2.5 rounded-lg border border-sky-500/30">${info.params}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            addLog('架构', `查看组件详情：[${info.title}]`, 'sky');
+        }
+
+        document.querySelectorAll('.arch-node').forEach(node => {
+            node.addEventListener('click', () => renderArchDetail(node.dataset.arch));
+        });
+
+        /* =====================================================================
+           模块 2：代码与字节码单步执行模拟器
+           ===================================================================== */
+        const javaSourceLines = [
+            'public class Demo {',
+            '    public static void main(String[] args) {',
+            '        Calculator calc = new Calculator();',
+            '        int a = 10;',
+            '        int b = 20;',
+            '        int sum = calc.add(a, b);',
+            '    }',
+            '}',
+            'class Calculator {',
+            '    int add(int x, int y) { return x + y; }',
+            '}'
+        ];
+
+        // 精简字节码执行步骤序列
+        const bcSteps = [
+            {
+                pc: 0, method: 'main', inst: 'new #2 <Calculator>', javaLine: 2,
+                title: '创建对象实例 (new)',
+                desc: '在 Metaspace 加载 Calculator.class 元数据；在 Heap 堆内存中为 Calculator 分配空间（地址 0x7f01），并将该引用压入 main() 操作数栈。',
+                apply: (s) => {
+                    s.metaspace.push('Calculator.class (元数据已加载)');
+                    s.heap.push({ addr: '0x7f01', type: 'Calculator 实例', fields: '无实例字段' });
+                    s.frames[0].opStack.push('ref:0x7f01');
+                }
+            },
+            {
+                pc: 3, method: 'main', inst: 'dup', javaLine: 2,
+                title: '复制栈顶引用 (dup)',
+                desc: '复制操作数栈顶的引用 0x7f01 并再次压栈（一个用于调用构造方法，一个用于赋值给局部变量 calc）。',
+                apply: (s) => {
+                    s.frames[0].opStack.push('ref:0x7f01');
+                }
+            },
+            {
+                pc: 4, method: 'main', inst: 'invokespecial <Calculator.<init>>', javaLine: 2,
+                title: '调用构造方法 (invokespecial)',
+                desc: '弹出栈顶的一个引用 0x7f01，执行 Calculator 的默认构造方法完成对象初始化。',
+                apply: (s) => {
+                    s.frames[0].opStack.pop();
+                    s.heap[0].fields = '已初始化 (<init>)';
+                }
+            },
+            {
+                pc: 7, method: 'main', inst: 'astore_1', javaLine: 2,
+                title: '存入局部变量表 (astore_1)',
+                desc: '弹出栈顶引用 0x7f01，存入 main() 栈帧的局部变量表槽位 [1] (变量 calc)。',
+                apply: (s) => {
+                    const ref = s.frames[0].opStack.pop();
+                    s.frames[0].locals[1] = { name: 'calc', val: ref };
+                }
+            },
+            {
+                pc: 8, method: 'main', inst: 'bipush 10', javaLine: 3,
+                title: '整数入栈 (bipush 10)',
+                desc: '将单字节常量 10 压入 main() 的操作数栈。',
+                apply: (s) => {
+                    s.frames[0].opStack.push('10');
+                }
+            },
+            {
+                pc: 10, method: 'main', inst: 'istore_2', javaLine: 3,
+                title: '存入局部变量 a (istore_2)',
+                desc: '弹出栈顶的 10，存入局部变量表槽位 [2] (变量 a)。',
+                apply: (s) => {
+                    const v = s.frames[0].opStack.pop();
+                    s.frames[0].locals[2] = { name: 'a', val: v };
+                }
+            },
+            {
+                pc: 11, method: 'main', inst: 'bipush 20', javaLine: 4,
+                title: '整数入栈 (bipush 20)',
+                desc: '将单字节常量 20 压入 main() 的操作数栈。',
+                apply: (s) => {
+                    s.frames[0].opStack.push('20');
+                }
+            },
+            {
+                pc: 13, method: 'main', inst: 'istore_3', javaLine: 4,
+                title: '存入局部变量 b (istore_3)',
+                desc: '弹出栈顶的 20，存入局部变量表槽位 [3] (变量 b)。',
+                apply: (s) => {
+                    const v = s.frames[0].opStack.pop();
+                    s.frames[0].locals[3] = { name: 'b', val: v };
+                }
+            },
+            {
+                pc: 14, method: 'main', inst: 'aload_1; iload_2; iload_3', javaLine: 5,
+                title: '准备方法调用参数',
+                desc: '依次将 calc(0x7f01)、a(10)、b(20) 从局部变量表加载到操作数栈，准备调用 add() 方法。',
+                apply: (s) => {
+                    s.frames[0].opStack.push('ref:0x7f01', '10', '20');
+                }
+            },
+            {
+                pc: 17, method: 'main', inst: 'invokevirtual <Calculator.add>', javaLine: 9,
+                title: '方法调用：压入新栈帧 (invokevirtual)',
+                desc: '弹出对象引用与两个参数，在虚拟机栈顶部创建并压入新的 add() 栈帧！参数自动填充到 add() 的局部变量表中。',
+                apply: (s) => {
+                    const y = s.frames[0].opStack.pop();
+                    const x = s.frames[0].opStack.pop();
+                    const self = s.frames[0].opStack.pop();
+                    s.frames.push({
+                        name: 'Calculator.add(int, int)',
+                        locals: [
+                            { name: 'this', val: self },
+                            { name: 'x', val: x },
+                            { name: 'y', val: y }
+                        ],
+                        opStack: []
+                    });
+                    s.jitCount += 1;
+                }
+            },
+            {
+                pc: 0, method: 'add', inst: 'iload_1; iload_2', javaLine: 9,
+                title: '加载参数到操作数栈',
+                desc: '在 add() 栈帧中，将局部变量 x(10) 和 y(20) 依次压入操作数栈。',
+                apply: (s) => {
+                    s.frames[1].opStack.push('10', '20');
+                }
+            },
+            {
+                pc: 2, method: 'add', inst: 'iadd', javaLine: 9,
+                title: '执行整数加法 (iadd)',
+                desc: '弹出操作数栈顶的两个整数 20 和 10，执行相加得到 30，并将结果 30 压回操作数栈。',
+                apply: (s) => {
+                    s.frames[1].opStack.pop();
+                    s.frames[1].opStack.pop();
+                    s.frames[1].opStack.push('30');
+                }
+            },
+            {
+                pc: 3, method: 'add', inst: 'ireturn', javaLine: 9,
+                title: '方法返回：弹出栈帧 (ireturn)',
+                desc: 'add() 栈帧执行完毕并出栈销毁！返回值 30 被压入调用者 main() 栈帧的操作数栈顶。',
+                apply: (s) => {
+                    const ret = s.frames[1].opStack.pop();
+                    s.frames.pop();
+                    s.frames[0].opStack.push(ret);
+                }
+            },
+            {
+                pc: 20, method: 'main', inst: 'istore 4', javaLine: 5,
+                title: '保存返回值 (istore 4)',
+                desc: '将 main() 操作数栈顶的返回值 30 弹出，存入局部变量表槽位 [4] (变量 sum)。',
+                apply: (s) => {
+                    const res = s.frames[0].opStack.pop();
+                    s.frames[0].locals[4] = { name: 'sum', val: res };
+                }
+            },
+            {
+                pc: 22, method: 'main', inst: 'return', javaLine: 6,
+                title: 'main 方法结束 (return)',
+                desc: 'main() 栈帧出栈，当前线程执行完毕。',
+                apply: (s) => {
+                    s.frames.pop();
+                }
+            }
+        ];
+
+        let bcState = null;
+        let bcTimer = null;
+
+        function resetBytecode() {
+            stopBcPlay();
+            bcState = {
+                stepIdx: -1,
+                jitCount: 0,
+                isJitCompiled: false,
+                metaspace: ['Demo.class (已加载)'],
+                heap: [],
+                frames: [
+                    {
+                        name: 'Demo.main(String[])',
+                        locals: [{ name: 'args', val: 'ref:0x10a0' }],
+                        opStack: []
+                    }
+                ]
+            };
+            renderBytecodeUI();
+            document.getElementById('bc-step-title').textContent = '准备就绪';
+            document.getElementById('bc-step-desc').textContent = '点击「单步执行」或「自动播放」，观察每条字节码指令如何驱动栈帧与堆内存联动。';
+            addLog('字节码', '执行模拟器已重置，main() 栈帧已就绪。', 'emerald');
+        }
+
+        function renderBytecodeUI() {
+            const currentStep = bcState.stepIdx >= 0 ? bcSteps[bcState.stepIdx] : null;
+
+            // 1. 渲染 Java 源码
+            const srcEl = document.getElementById('java-source-view');
+            srcEl.innerHTML = javaSourceLines.map((line, i) => {
+                const active = currentStep && currentStep.javaLine === i;
+                return `<div class="px-2 rounded ${active ? 'bg-sky-500/25 text-sky-200 font-bold border-l-2 border-sky-400' : 'text-slate-300'}"><span class="text-slate-600 select-none mr-2">${String(i + 1).padStart(2, ' ')}</span>${line}</div>`;
+            }).join('');
+
+            // 2. 渲染字节码指令列表
+            const listEl = document.getElementById('bytecode-list');
+            listEl.innerHTML = bcSteps.map((step, idx) => {
+                const isCurrent = idx === bcState.stepIdx;
+                const isDone = idx < bcState.stepIdx;
+                return `
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all ${
+                        isCurrent
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 font-bold shadow-sm'
+                            : isDone
+                                ? 'bg-slate-900/40 border-slate-800/60 text-slate-500'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-300'
+                    }">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] px-1.5 py-0.5 rounded ${step.method === 'add' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}">${step.method}</span>
+                            <span class="text-slate-500 w-5">${step.pc}:</span>
+                            <span>${step.inst}</span>
+                        </div>
+                        ${isCurrent ? '<span class="text-[10px] text-emerald-400 animate-pulse">◀ PC</span>' : ''}
+                    </div>
+                `;
+            }).join('');
+
+            // 3. 更新 PC 与 JIT 状态
+            document.getElementById('bc-pc-val').textContent = currentStep ? `${currentStep.method}:${currentStep.pc}` : '0';
+            const pct = Math.min(100, (bcState.jitCount / 10000) * 100);
+            document.getElementById('jit-count-text').textContent = `${bcState.jitCount} / 10000`;
+            document.getElementById('jit-progress-bar').style.width = `${pct}%`;
+
+            const modeEl = document.getElementById('bc-engine-mode');
+            const badgeEl = document.getElementById('jit-status-badge');
+            if (bcState.isJitCompiled) {
+                modeEl.textContent = '⚡ JIT 本地机器码执行';
+                modeEl.className = 'font-bold text-purple-400';
+                badgeEl.textContent = '已编译为机器码 (C2)';
+                badgeEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40';
+            } else {
+                modeEl.textContent = '字节码解释执行';
+                modeEl.className = 'font-bold text-emerald-400';
+                badgeEl.textContent = '未达到编译阈值';
+                badgeEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+            }
+
+            // 4. 渲染虚拟机栈帧
+            const stackEl = document.getElementById('jvm-stack-frames');
+            if (bcState.frames.length === 0) {
+                stackEl.innerHTML = '<div class="text-xs text-slate-500 text-center py-12 italic">虚拟机栈已空 (线程执行结束)</div>';
+            } else {
+                stackEl.innerHTML = bcState.frames.map((frame, fIdx) => {
+                    const isTop = fIdx === bcState.frames.length - 1;
+                    return `
+                        <div class="bg-slate-900/90 border ${isTop ? 'border-amber-400 shadow-lg shadow-amber-500/10' : 'border-slate-700 opacity-75'} rounded-xl p-3 animate-pop-in">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-mono font-bold ${isTop ? 'text-amber-300' : 'text-slate-300'}">${frame.name}</span>
+                                ${isTop ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">当前栈帧</span>' : ''}
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <!-- 局部变量表 -->
+                                <div class="bg-slate-950/70 rounded-lg p-2 border border-slate-800">
+                                    <div class="text-[10px] text-slate-400 mb-1.5 font-semibold">局部变量表 (Locals)</div>
+                                    <div class="space-y-1 font-mono text-[11px]">
+                                        ${frame.locals.map((loc, i) => loc ? `
+                                            <div class="flex justify-between bg-slate-800/80 px-1.5 py-0.5 rounded">
+                                                <span class="text-slate-400">[${i}] ${loc.name}</span>
+                                                <span class="${String(loc.val).startsWith('ref:') ? 'text-sky-400 font-bold' : 'text-emerald-300'}">${loc.val}</span>
+                                            </div>
+                                        ` : '').join('')}
+                                    </div>
+                                </div>
+                                <!-- 操作数栈 -->
+                                <div class="bg-slate-950/70 rounded-lg p-2 border border-slate-800 flex flex-col">
+                                    <div class="text-[10px] text-slate-400 mb-1.5 font-semibold">操作数栈 (Op Stack)</div>
+                                    <div class="flex-1 flex flex-col-reverse justify-start gap-1 font-mono text-[11px] min-h-[56px]">
+                                        ${frame.opStack.length === 0
+                                            ? '<div class="text-[10px] text-slate-600 text-center my-auto">空</div>'
+                                            : frame.opStack.map(item => `
+                                                <div class="text-center py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 animate-pop-in">${item}</div>
+                                            `).join('')
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 5. 渲染堆内存
+            const heapEl = document.getElementById('bc-heap-view');
+            if (bcState.heap.length === 0) {
+                heapEl.innerHTML = '<div class="text-xs text-slate-500 text-center py-8 italic">暂无对象实例分配</div>';
+            } else {
+                heapEl.innerHTML = bcState.heap.map(obj => `
+                    <div class="bg-sky-950/40 border border-sky-400/50 rounded-xl p-3 animate-pop-in">
+                        <div class="flex items-center justify-between text-xs font-mono">
+                            <span class="font-bold text-sky-300">${obj.type}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200">${obj.addr}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-1">状态：${obj.fields}</div>
+                    </div>
+                `).join('');
+            }
+
+            // 6. 渲染元空间
+            const metaEl = document.getElementById('bc-metaspace-view');
+            metaEl.innerHTML = bcState.metaspace.map(m => `
+                <div class="bg-indigo-950/40 border border-indigo-500/40 rounded-lg px-3 py-2 text-xs font-mono text-indigo-200 animate-pop-in">
+                    ${m}
+                </div>
+            `).join('');
+        }
+
+        function stepBytecode() {
+            if (bcState.stepIdx >= bcSteps.length - 1) {
+                stopBcPlay();
+                addLog('字节码', '所有字节码指令已执行完毕。', 'emerald');
+                return;
+            }
+            bcState.stepIdx++;
+            const step = bcSteps[bcState.stepIdx];
+            step.apply(bcState);
+
+            document.getElementById('bc-step-title').textContent = `[PC:${step.pc}] ${step.title}`;
+            document.getElementById('bc-step-desc').textContent = step.desc;
+            renderBytecodeUI();
+            addLog('字节码', `执行 ${step.method}() -> ${step.inst}`, 'emerald');
+        }
+
+        function stopBcPlay() {
+            if (bcTimer) {
+                clearInterval(bcTimer);
+                bcTimer = null;
+                document.getElementById('btn-bc-play').innerHTML = '<span>⏯</span> 自动播放';
+            }
+        }
+
+        document.getElementById('btn-bc-step').addEventListener('click', () => {
+            stopBcPlay();
+            stepBytecode();
+        });
+
+        document.getElementById('btn-bc-play').addEventListener('click', () => {
+            if (bcTimer) {
+                stopBcPlay();
+            } else {
+                if (bcState.stepIdx >= bcSteps.length - 1) resetBytecode();
+                const speed = bcState.isJitCompiled ? 320 : 950;
+                document.getElementById('btn-bc-play').innerHTML = '<span>⏸</span> 暂停';
+                bcTimer = setInterval(stepBytecode, speed);
+            }
+        });
+
+        document.getElementById('btn-bc-reset').addEventListener('click', resetBytecode);
+
+        document.getElementById('btn-bc-jit').addEventListener('click', () => {
+            if (bcState.isJitCompiled) {
+                addLog('字节码', 'Calculator.add() 已处于 JIT 本地机器码模式，执行速度极快！', 'purple');
+                return;
+            }
+            addLog('字节码', '模拟高频循环调用 Calculator.add()，热点计数器快速增长...', 'purple');
+            let interval = setInterval(() => {
+                bcState.jitCount = Math.min(10000, bcState.jitCount + 1250);
+                if (bcState.jitCount >= 10000) {
+                    clearInterval(interval);
+                    bcState.isJitCompiled = true;
+                    document.getElementById('bc-step-title').textContent = '⚡ JIT 即时编译已触发！';
+                    document.getElementById('bc-step-desc').textContent = 'Calculator.add() 调用次数达到阈值 (10000)，C2 编译器已将其编译为高度优化的本地机器码存入 CodeCache，后续自动播放速度将提升 3 倍！';
+                    addLog('字节码', '⚡ 触发 JIT 编译！执行引擎已切换为本地机器码模式。', 'purple');
+                }
+                renderBytecodeUI();
+            }, 90);
+        });
+
+        /* =====================================================================
+           模块 3：堆内存分代与 GC 垃圾回收沙盒
+           ===================================================================== */
+        const EDEN_CAP = 16;
+        const SURV_CAP = 8;
+        const OLD_CAP = 24;
+
+        let gcState = {
+            eden: [],
+            s0: [],
+            s1: [],
+            old: [],
+            fromSpace: 's0', // 's0' or 's1'
+            nextId: 1,
+            ageThreshold: 3,
+            stats: { minor: 0, full: 0, collected: 0, promoted: 0 }
+        };
+
+        function createObj(isBig = false) {
+            return {
+                id: gcState.nextId++,
+                age: 0,
+                alive: true,
+                big: isBig
+            };
+        }
+
+        function renderGC() {
+            // 统计卡片
+            document.getElementById('stat-minor-gc').textContent = gcState.stats.minor;
+            document.getElementById('stat-full-gc').textContent = gcState.stats.full;
+            document.getElementById('stat-collected').textContent = gcState.stats.collected;
+            document.getElementById('stat-promoted').textContent = gcState.stats.promoted;
+
+            // From/To 角色标签
+            const s0Role = document.getElementById('s0-role');
+            const s1Role = document.getElementById('s1-role');
+            if (gcState.fromSpace === 's0') {
+                s0Role.textContent = 'From';
+                s0Role.className = 'text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono';
+                s1Role.textContent = 'To';
+                s1Role.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono';
+            } else {
+                s0Role.textContent = 'To';
+                s0Role.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono';
+                s1Role.textContent = 'From';
+                s1Role.className = 'text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono';
+            }
+
+            renderRegion('eden', gcState.eden, EDEN_CAP, 'eden-usage', 'eden-bar');
+            renderRegion('s0', gcState.s0, SURV_CAP, 's0-usage', 's0-bar');
+            renderRegion('s1', gcState.s1, SURV_CAP, 's1-usage', 's1-bar');
+            renderRegion('old', gcState.old, OLD_CAP, 'old-usage', 'old-bar');
+        }
+
+        function renderRegion(regionKey, list, cap, usageId, barId) {
+            const count = list.filter(Boolean).length;
+            document.getElementById(usageId).textContent = `${count} / ${cap}`;
+            document.getElementById(barId).style.width = `${(count / cap) * 100}%`;
+
+            const grid = document.getElementById(`grid-${regionKey}`);
+            grid.innerHTML = '';
+
+            for (let i = 0; i < cap; i++) {
+                const obj = list[i];
+                const cell = document.createElement('div');
+                if (obj) {
+                    let cls = 'h-11 rounded-lg flex flex-col items-center justify-center text-[10px] font-mono cursor-pointer transition-all hover:scale-105 animate-pop-in select-none ';
+                    if (!obj.alive) {
+                        cls += 'gc-garbage';
+                    } else if (obj.big) {
+                        cls += 'bg-indigo-500/30 border border-indigo-400 text-indigo-100 font-bold';
+                    } else {
+                        cls += 'bg-emerald-500/25 border border-emerald-400 text-emerald-100 font-bold';
+                    }
+                    cell.className = cls;
+                    cell.title = `对象 #${obj.id} | 年龄: ${obj.age} | ${obj.alive ? 'GC Root 可达' : '不可达 (垃圾)'} (点击切换)`;
+                    cell.innerHTML = `<span>#${obj.id}</span><span class="text-[9px] opacity-80">A:${obj.age}</span>`;
+                    cell.addEventListener('click', () => {
+                        obj.alive = !obj.alive;
+                        renderGC();
+                        addLog('GC', `手动切换对象 #${obj.id} 状态为：${obj.alive ? '存活 (可达)' : '垃圾 (不可达)'}`, obj.alive ? 'emerald' : 'amber');
+                    });
+                } else {
+                    cell.className = 'h-11 rounded-lg bg-slate-800/40 border border-slate-800/80';
+                }
+                grid.appendChild(cell);
+            }
+        }
+
+        function allocNormal(silent = false) {
+            if (gcState.eden.length >= EDEN_CAP) {
+                addLog('GC', 'Eden 区已满！自动触发 Minor GC...', 'amber');
+                runMinorGC();
+            }
+            if (gcState.eden.length < EDEN_CAP) {
+                const obj = createObj(false);
+                gcState.eden.push(obj);
+                if (!silent) addLog('GC', `在 Eden 区分配普通对象 #${obj.id}`, 'emerald');
+            }
+            renderGC();
+        }
+
+        function allocBig() {
+            if (gcState.old.filter(Boolean).length >= OLD_CAP) {
+                addLog('GC', '老年代空间不足！自动触发 Full GC...', 'rose');
+                runFullGC();
+            }
+            if (gcState.old.length < OLD_CAP) {
+                const obj = createObj(true);
+                gcState.old.push(obj);
+                addLog('GC', `分配大对象 #${obj.id}，直接进入老年代 (-XX:PretenureSizeThreshold)`, 'purple');
+            } else {
+                addLog('GC', '⚠️ 模拟 OutOfMemoryError: 老年代已满且无可回收对象！', 'rose');
+            }
+            renderGC();
+        }
+
+        function runMinorGC() {
+            const fromKey = gcState.fromSpace;
+            const toKey = fromKey === 's0' ? 's1' : 's0';
+
+            const candidates = [...gcState.eden, ...gcState[fromKey]];
+            let collected = 0;
+            let promoted = 0;
+            const nextTo = [];
+
+            candidates.forEach(obj => {
+                if (!obj) return;
+                if (!obj.alive) {
+                    collected++;
+                } else {
+                    obj.age += 1;
+                    if (obj.age >= gcState.ageThreshold || nextTo.length >= SURV_CAP) {
+                        if (gcState.old.length < OLD_CAP) {
+                            gcState.old.push(obj);
+                            promoted++;
+                        } else {
+                            // 老年代满，触发 Full GC 腾空间
+                            runFullGC();
+                            if (gcState.old.length < OLD_CAP) {
+                                gcState.old.push(obj);
+                                promoted++;
+                            }
+                        }
+                    } else {
+                        nextTo.push(obj);
+                    }
+                }
+            });
+
+            gcState.eden = [];
+            gcState[fromKey] = [];
+            gcState[toKey] = nextTo;
+            gcState.fromSpace = toKey; // 交换 From/To 角色
+
+            gcState.stats.minor++;
+            gcState.stats.collected += collected;
+            gcState.stats.promoted += promoted;
+
+            addLog('GC', `Minor GC 完成：回收 ${collected} 个垃圾，${nextTo.length} 个存活对象复制到 ${toKey.toUpperCase()}，${promoted} 个对象晋升老年代。`, 'sky');
+            renderGC();
+        }
+
+        function runFullGC() {
+            let collected = 0;
+            // 清理老年代并压缩整理（消除空洞）
+            const survivingOld = [];
+            gcState.old.forEach(obj => {
+                if (!obj) return;
+                if (obj.alive) {
+                    survivingOld.push(obj);
+                } else {
+                    collected++;
+                }
+            });
+            gcState.old = survivingOld;
+
+            gcState.stats.full++;
+            gcState.stats.collected += collected;
+            addLog('GC', `Full GC (标记-清除-整理) 完成：清理老年代 ${collected} 个不可达对象，并完成内存紧凑整理！`, 'rose');
+            renderGC();
+        }
+
+        document.getElementById('btn-gc-alloc').addEventListener('click', () => allocNormal(false));
+        document.getElementById('btn-gc-alloc-big').addEventListener('click', allocBig);
+        document.getElementById('btn-gc-alloc-batch').addEventListener('click', () => {
+            for (let i = 0; i < 6; i++) allocNormal(true);
+            addLog('GC', '批量分配 6 个普通对象到 Eden 区。', 'emerald');
+        });
+        document.getElementById('btn-gc-unlink').addEventListener('click', () => {
+            const allAlive = [...gcState.eden, ...gcState.s0, ...gcState.s1, ...gcState.old].filter(o => o && o.alive);
+            if (allAlive.length === 0) {
+                addLog('GC', '当前没有可断开引用的存活对象。', 'amber');
+                return;
+            }
+            const count = Math.max(1, Math.ceil(allAlive.length * 0.45));
+            for (let i = 0; i < count; i++) {
+                const idx = Math.floor(Math.random() * allAlive.length);
+                allAlive[idx].alive = false;
+            }
+            renderGC();
+            addLog('GC', `随机断开了约 ${count} 个对象的 GC Root 强引用（变为灰色虚线垃圾）。`, 'amber');
+        });
+        document.getElementById('btn-gc-minor').addEventListener('click', runMinorGC);
+        document.getElementById('btn-gc-full').addEventListener('click', runFullGC);
+        document.getElementById('btn-gc-reset').addEventListener('click', () => {
+            gcState.eden = [];
+            gcState.s0 = [];
+            gcState.s1 = [];
+            gcState.old = [];
+            gcState.fromSpace = 's0';
+            gcState.nextId = 1;
+            gcState.stats = { minor: 0, full: 0, collected: 0, promoted: 0 };
+            renderGC();
+            addLog('GC', '堆内存沙盒已重置清空。', 'info');
+        });
+
+        document.getElementById('gc-age-threshold').addEventListener('input', (e) => {
+            gcState.ageThreshold = parseInt(e.target.value, 10);
+            document.getElementById('gc-age-val').textContent = gcState.ageThreshold;
+        });
+
+        /* =====================================================================
+           模块 4：类加载与双亲委派机制演示器
+           ===================================================================== */
+        const clScenarios = {
+            string: {
+                className: 'java.lang.String',
+                steps: [
+                    { node: 'custom', dir: 'up', msg: 'Custom 收到加载 java.lang.String 请求，不自己加载，向上委派给 Application。' },
+                    { node: 'app', dir: 'up', msg: 'Application 收到请求，继续向上委派给 Platform。' },
+                    { node: 'platform', dir: 'up', msg: 'Platform 收到请求，继续向上委派给顶层 Bootstrap。' },
+                    { node: 'bootstrap', dir: 'success', msg: '✅ Bootstrap 在 JAVA_HOME/lib 核心库中找到并成功加载 java.lang.String！' }
+                ]
+            },
+            driver: {
+                className: 'java.sql.Driver',
+                steps: [
+                    { node: 'custom', dir: 'up', msg: 'Custom 向上委派请求给 Application。' },
+                    { node: 'app', dir: 'up', msg: 'Application 向上委派请求给 Platform。' },
+                    { node: 'platform', dir: 'up', msg: 'Platform 向上委派请求给 Bootstrap。' },
+                    { node: 'bootstrap', dir: 'down', msg: 'Bootstrap 搜索核心库未找到 java.sql.Driver，交还给 Platform。' },
+                    { node: 'platform', dir: 'success', msg: '✅ Platform 在平台扩展模块中找到并成功加载 java.sql.Driver！' }
+                ]
+            },
+            user: {
+                className: 'com.app.UserService',
+                steps: [
+                    { node: 'custom', dir: 'up', msg: 'Custom 向上委派请求给 Application。' },
+                    { node: 'app', dir: 'up', msg: 'Application 向上委派请求给 Platform。' },
+                    { node: 'platform', dir: 'up', msg: 'Platform 向上委派请求给 Bootstrap。' },
+                    { node: 'bootstrap', dir: 'down', msg: 'Bootstrap 未找到 com.app.UserService，向下退回。' },
+                    { node: 'platform', dir: 'down', msg: 'Platform 未找到 com.app.UserService，向下退回。' },
+                    { node: 'app', dir: 'success', msg: '✅ Application 在 ClassPath 中找到并成功加载 com.app.UserService！' }
+                ]
+            },
+            custom: {
+                className: 'com.plugin.CustomModule',
+                steps: [
+                    { node: 'custom', dir: 'up', msg: 'Custom 向上委派请求给 Application。' },
+                    { node: 'app', dir: 'up', msg: 'Application 向上委派请求给 Platform。' },
+                    { node: 'platform', dir: 'up', msg: 'Platform 向上委派请求给 Bootstrap。' },
+                    { node: 'bootstrap', dir: 'down', msg: 'Bootstrap 未找到该插件类，向下退回。' },
+                    { node: 'platform', dir: 'down', msg: 'Platform 未找到该插件类，向下退回。' },
+                    { node: 'app', dir: 'down', msg: 'Application 在 ClassPath 中未找到，交由 Custom 处理。' },
+                    { node: 'custom', dir: 'success', msg: '✅ Custom 从外部插件目录读取字节流并成功加载 com.plugin.CustomModule！' }
+                ]
+            },
+            fake_string: {
+                className: '伪造的 java.lang.String',
+                steps: [
+                    { node: 'custom', dir: 'up', msg: '恶意代码尝试加载伪造的 java.lang.String，按双亲委派向上委派。' },
+                    { node: 'app', dir: 'up', msg: 'Application 不直接加载 ClassPath 下的伪造类，继续向上委派。' },
+                    { node: 'platform', dir: 'up', msg: 'Platform 继续向上委派给 Bootstrap。' },
+                    { node: 'bootstrap', dir: 'blocked', msg: '🛡️ 沙箱拦截成功！Bootstrap 直接返回 JDK 官方核心 String 类，伪造类永远不会被加载！' }
+                ]
+            }
+        };
+
+        let clTimers = [];
+
+        function resetClassLoader() {
+            clTimers.forEach(t => clearTimeout(t));
+            clTimers = [];
+            ['bootstrap', 'platform', 'app', 'custom'].forEach(k => {
+                const el = document.getElementById(`cl-node-${k}`);
+                el.classList.remove('cl-active-up', 'cl-active-down', 'cl-success', 'cl-blocked');
+                el.querySelector('.cl-status').textContent = '状态：待命';
+                el.querySelector('.cl-status').className = 'cl-status text-xs font-mono mt-1.5 text-slate-500';
+            });
+            document.getElementById('cl-trace-list').innerHTML = '<div class="text-slate-400 italic">请选择一个类并点击「开始加载演示」。</div>';
+        }
+
+        document.getElementById('btn-cl-start').addEventListener('click', () => {
+            resetClassLoader();
+            const key = document.getElementById('cl-select').value;
+            const scenario = clScenarios[key];
+            const traceEl = document.getElementById('cl-trace-list');
+            traceEl.innerHTML = '';
+
+            addLog('类加载', `开始双亲委派演示：加载 [${scenario.className}]`, 'purple');
+
+            scenario.steps.forEach((step, idx) => {
+                const timer = setTimeout(() => {
+                    // 清除之前非最终状态的高亮
+                    ['bootstrap', 'platform', 'app', 'custom'].forEach(k => {
+                        const el = document.getElementById(`cl-node-${k}`);
+                        el.classList.remove('cl-active-up', 'cl-active-down');
+                    });
+
+                    const nodeEl = document.getElementById(`cl-node-${step.node}`);
+                    const statusEl = nodeEl.querySelector('.cl-status');
+
+                    if (step.dir === 'up') {
+                        nodeEl.classList.add('cl-active-up');
+                        statusEl.textContent = '状态：▲ 向上委派父加载器...';
+                        statusEl.className = 'cl-status text-xs font-mono mt-1.5 text-amber-400 font-bold';
+                    } else if (step.dir === 'down') {
+                        nodeEl.classList.add('cl-active-down');
+                        statusEl.textContent = '状态：▼ 未找到，交还子加载器';
+                        statusEl.className = 'cl-status text-xs font-mono mt-1.5 text-sky-400 font-bold';
+                    } else if (step.dir === 'success') {
+                        nodeEl.classList.add('cl-success');
+                        statusEl.textContent = '状态：✅ 成功加载目标类！';
+                        statusEl.className = 'cl-status text-xs font-mono mt-1.5 text-emerald-400 font-bold';
+                    } else if (step.dir === 'blocked') {
+                        nodeEl.classList.add('cl-blocked');
+                        statusEl.textContent = '状态：🛡️ 沙箱保护生效，已拦截伪造类';
+                        statusEl.className = 'cl-status text-xs font-mono mt-1.5 text-rose-400 font-bold';
+                    }
+
+                    const item = document.createElement('div');
+                    item.className = 'bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 text-slate-200 animate-slide-up';
+                    item.innerHTML = `<span class="text-sky-400 font-mono font-bold mr-1.5">${idx + 1}.</span>${step.msg}`;
+                    traceEl.appendChild(item);
+
+                    addLog('类加载', step.msg, step.dir === 'blocked' ? 'rose' : step.dir === 'success' ? 'emerald' : 'purple');
+                }, idx * 750);
+                clTimers.push(timer);
+            });
+        });
+
+        document.getElementById('btn-cl-reset').addEventListener('click', () => {
+            resetClassLoader();
+            addLog('类加载', '类加载演示器已重置。', 'info');
+        });
+
+        /* =====================================================================
+           初始化应用
+           ===================================================================== */
+        window.onload = function () {
+            renderArchDetail('heap');
+            resetBytecode();
+            renderGC();
+            addLog('系统', 'JVM 核心原理交互式可视化模拟器初始化完成！欢迎探索。', 'sky');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数学全景交互地图 | The Map of Mathematics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #090d16;
+      --panel-bg: rgba(15, 23, 42, 0.86);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.65);
+    }
+
+    /* Animated cross-domain flow lines */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -48;
+      }
+    }
+    .cross-link-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 2.6s linear infinite;
+      transition: opacity 0.25s ease, stroke-width 0.25s ease;
+    }
+    .map-node {
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .map-node:hover .node-halo {
+      opacity: 0.45;
+      transform: scale(1.18);
+    }
+    .node-halo {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.32); opacity: 0; }
+      100% { transform: scale(1.32); opacity: 0; }
+    }
+    .active-tour-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Flashcard 3D flip */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#090d16]">
+
+  <!-- ==================== FULLSCREEN INTERACTIVE SVG MAP STAGE ==================== -->
+  <div id="map-viewport" class="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing overflow-hidden">
+    <svg id="math-map-svg" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Blueprint coordinate grid pattern -->
+        <pattern id="minor-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148, 163, 184, 0.06)" stroke-width="1" />
+        </pattern>
+        <pattern id="major-grid" width="200" height="200" patternUnits="userSpaceOnUse">
+          <rect width="200" height="200" fill="url(#minor-grid)" />
+          <path d="M 200 0 L 0 0 0 200" fill="none" stroke="rgba(148, 163, 184, 0.13)" stroke-width="1.2" />
+        </pattern>
+
+        <!-- Ambient glow filters -->
+        <filter id="glow-soft" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="10" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+        <filter id="island-shadow" x="-15%" y="-15%" width="130%" height="130%">
+          <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000000" flood-opacity="0.55" />
+        </filter>
+
+        <!-- Region Gradients -->
+        <radialGradient id="grad-origins" cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="#b45309" stop-opacity="0.06" />
+        </radialGradient>
+        <radialGradient id="grad-foundations" cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.26" />
+          <stop offset="100%" stop-color="#5b21b6" stop-opacity="0.07" />
+        </radialGradient>
+        <radialGradient id="grad-pure" cx="45%" cy="45%" r="65%">
+          <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22" />
+          <stop offset="60%" stop-color="#10b981" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#0f766e" stop-opacity="0.05" />
+        </radialGradient>
+        <radialGradient id="grad-applied" cx="50%" cy="50%" r="65%">
+          <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.23" />
+          <stop offset="65%" stop-color="#fb923c" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#9f1239" stop-opacity="0.05" />
+        </radialGradient>
+      </defs>
+
+      <!-- Transformable World Group -->
+      <g id="map-world">
+        <!-- Infinite-feel Blueprint Sea Background -->
+        <rect x="-2500" y="-2000" width="7500" height="6000" fill="#090d16" />
+        <rect x="-2500" y="-2000" width="7500" height="6000" fill="url(#major-grid)" />
+
+        <!-- Decorative Compass & Equation Watermarks in the Ocean -->
+        <g opacity="0.14" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="14">
+          <text x="1150" y="135">e^(iπ) + 1 = 0</text>
+          <text x="340" y="1140">∀ε &gt; 0, ∃δ &gt; 0</text>
+          <text x="2060" y="210">∇ × E = -∂B/∂t</text>
+          <text x="1280" y="1520">P vs NP ?</text>
+          <text x="2420" y="1480">∫_{-∞}^{∞} e^{-x²} dx = √π</text>
+        </g>
+
+        <!-- Layer 1: Continent Islands & Sub-region Zones -->
+        <g id="layer-continents"></g>
+
+        <!-- Layer 2: Cross-Domain Connection Bridges -->
+        <g id="layer-connections"></g>
+
+        <!-- Layer 3: Video Tour Path Line -->
+        <g id="layer-tour-path"></g>
+
+        <!-- Layer 4: Knowledge Nodes -->
+        <g id="layer-nodes"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- ==================== TOP HUD BAR ==================== -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left Brand & Progress -->
+    <div class="pointer-events-auto flex items-center gap-3 bg-slate-900/85 backdrop-blur-md border border-slate-700/60 rounded-2xl px-3.5 py-2 shadow-xl">
+      <button id="btn-toggle-sidebar" title="展开/收起知识目录" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+      </button>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-amber-300 via-sky-300 to-rose-300 bg-clip-text text-transparent">
+            数学全景交互地图
+          </span>
+          <span class="hidden md:inline-block text-[11px] font-mono-code px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+            Map of Mathematics
+          </span>
+        </div>
+        <div class="flex items-center gap-2 mt-0.5">
+          <div class="w-24 sm:w-32 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="mastery-bar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <span id="mastery-text" class="text-[11px] font-mono-code text-slate-400">已掌握 0 / 37</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Search & Region Filter Pills -->
+    <div class="pointer-events-auto hidden xl:flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md border border-slate-700/60 rounded-2xl px-2.5 py-1.5 shadow-xl">
+      <div class="relative flex items-center">
+        <svg class="w-4 h-4 text-slate-400 absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+        </svg>
+        <input id="search-input" type="text" placeholder="搜索知识点 / 应用 / 公式..." class="w-48 focus:w-60 transition-all bg-slate-800/90 text-xs text-slate-100 placeholder-slate-400 rounded-xl pl-8 pr-3 py-1.5 border border-slate-700/70 focus:outline-none focus:border-sky-400" />
+      </div>
+      <div id="region-filter-pills" class="flex items-center gap-1 pl-1">
+        <button data-filter="all" class="filter-pill active px-2.5 py-1 rounded-xl text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40 transition">全部</button>
+        <button data-filter="origins" class="filter-pill px-2.5 py-1 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">起源</button>
+        <button data-filter="foundations" class="filter-pill px-2.5 py-1 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">基础</button>
+        <button data-filter="pure" class="filter-pill px-2.5 py-1 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">纯粹数学</button>
+        <button data-filter="applied" class="filter-pill px-2.5 py-1 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">应用数学</button>
+      </div>
+    </div>
+
+    <!-- Right Action Buttons -->
+    <div class="pointer-events-auto flex items-center gap-2 bg-slate-900/85 backdrop-blur-md border border-slate-700/60 rounded-2xl px-2.5 py-1.5 shadow-xl">
+      <button id="btn-toggle-links" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 hover:bg-indigo-500/30 transition" title="显示/隐藏跨学科关联脉络">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+        <span class="hidden sm:inline">关联脉络</span>
+      </button>
+
+      <button id="btn-start-tour" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30 transition" title="按视频时间轴逐步漫游数学世界">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polygon points="5 3 19 12 5 21 5 3" />
+        </svg>
+        <span>视频导览</span>
+      </button>
+
+      <button id="btn-open-study" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-md shadow-emerald-950/50 transition" title="闪卡记忆与知识自测">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span>闪卡自测</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== COLLAPSIBLE ATLAS SIDEBAR ==================== -->
+  <aside id="atlas-sidebar" class="fixed top-20 bottom-4 left-3 z-20 w-72 bg-slate-900/92 backdrop-blur-xl border border-slate-700/60 rounded-2xl shadow-2xl flex flex-col transition-transform duration-300 -translate-x-[115%]">
+    <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+      <span class="text-xs font-bold uppercase tracking-wider text-slate-300">全领域知识索引 (37)</span>
+      <button id="btn-close-sidebar" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="p-2.5 border-b border-slate-800 xl:hidden">
+      <input id="sidebar-search-input" type="text" placeholder="搜索知识点..." class="w-full bg-slate-800 text-xs text-slate-100 placeholder-slate-400 rounded-xl px-3 py-2 border border-slate-700 focus:outline-none focus:border-sky-400" />
+    </div>
+    <div id="sidebar-list" class="flex-1 overflow-y-auto p-2 space-y-3"></div>
+  </aside>
+
+  <!-- ==================== ZOOM & NAVIGATION CONTROLS (BOTTOM RIGHT) ==================== -->
+  <div class="fixed bottom-4 right-4 z-20 flex flex-col gap-1.5 bg-slate-900/85 backdrop-blur-md border border-slate-700/60 rounded-2xl p-1.5 shadow-xl">
+    <button id="btn-zoom-in" class="p-2.5 rounded-xl hover:bg-slate-800 text-slate-200 transition" title="放大">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+    </button>
+    <button id="btn-zoom-out" class="p-2.5 rounded-xl hover:bg-slate-800 text-slate-200 transition" title="缩小">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+    </button>
+    <div class="h-px bg-slate-800 mx-1"></div>
+    <button id="btn-reset-view" class="p-2.5 rounded-xl hover:bg-slate-800 text-slate-200 transition" title="重置全景视角">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- ==================== LEGEND PILL (BOTTOM LEFT) ==================== -->
+  <div id="map-legend" class="fixed bottom-4 left-4 z-10 hidden sm:flex flex-wrap items-center gap-3 bg-slate-900/80 backdrop-blur-md border border-slate-700/50 rounded-2xl px-3.5 py-2 text-[11px] text-slate-300 shadow-lg">
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>起源与历史</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>数学基础</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>纯粹·数系</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span>纯粹·结构</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>纯粹·空间</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>纯粹·变化</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>应用数学</span>
+  </div>
+
+  <!-- ==================== GUIDED VIDEO TOUR BANNER ==================== -->
+  <div id="tour-banner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-2xl bg-slate-900/95 backdrop-blur-xl border border-amber-400/50 rounded-2xl p-4 shadow-2xl transition-all duration-300 translate-y-[140%] opacity-0">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-mono-code font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30" id="tour-step-badge">1 / 37</span>
+          <span class="text-xs font-mono-code text-slate-400" id="tour-time-badge">00:00</span>
+          <span class="text-xs font-semibold text-amber-300 truncate" id="tour-region-badge">起源与历史</span>
+        </div>
+        <h3 id="tour-title" class="text-base sm:text-lg font-bold text-white truncate">史前计数与算术起源</h3>
+        <p id="tour-desc" class="text-xs sm:text-sm text-slate-300 mt-1 line-clamp-2">数学的起点源于人类对数量与时间的本能记录。</p>
+      </div>
+      <button id="btn-exit-tour" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition" title="退出导览">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-800">
+      <button id="btn-tour-prev" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">← 上一站</button>
+      <button id="btn-tour-inspect" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 transition">打开交互实验室</button>
+      <button id="btn-tour-next" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">下一站 →</button>
+    </div>
+  </div>
+
+  <!-- ==================== KNOWLEDGE DETAIL MODAL ==================== -->
+  <div id="knowledge-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-4xl max-h-[92vh] bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-800 flex items-start justify-between gap-3 bg-slate-900/95">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span id="modal-category-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold">纯粹数学</span>
+            <span id="modal-timestamp" class="px-2 py-0.5 rounded-md text-xs font-mono-code bg-slate-800 text-slate-300 border border-slate-700">00:00</span>
+            <span id="modal-en-name" class="text-xs font-mono-code text-slate-400">Topic Name</span>
+          </div>
+          <h2 id="modal-title" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">知识点标题</h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-toggle-mastered" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            <span id="mastered-btn-label">标记已掌握</span>
+          </button>
+          <button id="btn-close-modal" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <!-- Top Grid: Summary + Interactive Lab -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left Column: Core Summary & Examples -->
+          <div class="lg:col-span-6 space-y-4">
+            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-2 flex items-center gap-1.5">
+                <span>💡 核心概要 (Core Idea)</span>
+              </h3>
+              <p id="modal-summary" class="text-sm text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2 flex items-center gap-1.5">
+                <span>🎯 直观示例与记忆锚点</span>
+              </h3>
+              <p id="modal-example" class="text-sm text-slate-200 leading-relaxed"></p>
+              <div id="modal-formula-box" class="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/70 font-mono-code text-xs sm:text-sm text-emerald-300 overflow-x-auto"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive Canvas Visualization -->
+          <div class="lg:col-span-6 flex flex-col bg-slate-950/90 border border-slate-700/70 rounded-2xl overflow-hidden">
+            <div class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+              <span id="viz-title" class="text-xs font-bold text-slate-200">🔬 交互可视化实验</span>
+              <span class="text-[11px] font-mono-code text-slate-400">Interactive Lab</span>
+            </div>
+            <div class="relative w-full h-64 sm:h-72 bg-[#070b14]">
+              <canvas id="topic-viz-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div id="viz-controls" class="p-3 bg-slate-900/75 border-t border-slate-800 flex flex-wrap items-center gap-3 text-xs">
+              <!-- Dynamic sliders & buttons injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Connected Topics Bridge -->
+        <div class="bg-slate-800/40 border border-slate-700/40 rounded-2xl p-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">🔗 跨领域知识关联（点击直接跳转学习）</div>
+          <div id="modal-connections" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FLASHCARD & QUIZ STUDY MODAL ==================== -->
+  <div id="study-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <button id="tab-flashcards" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition">记忆闪卡 (37)</button>
+          <button id="tab-quiz" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 border border-transparent transition">概念自测挑战</button>
+        </div>
+        <button id="btn-close-study" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <!-- Flashcard View -->
+      <div id="view-flashcards" class="p-5 flex-1 overflow-y-auto flex flex-col items-center">
+        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-3">
+          <span id="fc-counter" class="font-mono-code">卡片 1 / 37</span>
+          <span id="fc-region" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">起源与历史</span>
+        </div>
+
+        <div id="fc-card-wrapper" class="w-full h-64 sm:h-72 perspective-1000 cursor-pointer">
+          <div id="fc-card-inner" class="relative w-full h-full preserve-3d">
+            <!-- Front -->
+            <div class="absolute inset-0 backface-hidden bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 rounded-2xl p-6 flex flex-col items-center justify-center text-center shadow-xl">
+              <span class="text-xs font-mono-code text-sky-400 mb-2" id="fc-en">English Title</span>
+              <h3 class="text-2xl sm:text-3xl font-extrabold text-white mb-3" id="fc-front-title">知识点名称</h3>
+              <p class="text-xs text-slate-400 mt-4">点击卡片翻转查看核心概要与记忆口诀 ↻</p>
+            </div>
+            <!-- Back -->
+            <div class="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 border border-emerald-500/40 rounded-2xl p-6 flex flex-col justify-between overflow-y-auto shadow-xl">
+              <div>
+                <div class="text-xs font-bold text-emerald-400 uppercase mb-1">核心概要</div>
+                <p id="fc-back-summary" class="text-sm text-slate-200 leading-relaxed mb-3"></p>
+                <div class="text-xs font-bold text-amber-400 uppercase mb-1">记忆锚点</div>
+                <p id="fc-back-example" class="text-xs text-slate-300 leading-relaxed"></p>
+              </div>
+              <div id="fc-back-formula" class="mt-3 px-3 py-1.5 rounded-lg bg-slate-950 font-mono-code text-xs text-emerald-300"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full flex items-center justify-between gap-2 mt-5">
+          <button id="btn-fc-prev" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">← 上一张</button>
+          <button id="btn-fc-master" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition">✓ 标记为已掌握</button>
+          <button id="btn-fc-next" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">下一张 →</button>
+        </div>
+      </div>
+
+      <!-- Quiz View -->
+      <div id="view-quiz" class="hidden p-5 flex-1 overflow-y-auto">
+        <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
+          <span id="quiz-progress" class="font-mono-code">第 1 题</span>
+          <span id="quiz-score" class="font-mono-code text-emerald-400">得分: 0</span>
+        </div>
+        <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-5 mb-4">
+          <h3 id="quiz-question" class="text-base sm:text-lg font-bold text-white leading-snug">题目加载中...</h3>
+        </div>
+        <div id="quiz-options" class="space-y-2.5"></div>
+        <div id="quiz-feedback" class="hidden mt-4 p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed"></div>
+        <div class="mt-4 flex justify-end">
+          <button id="btn-quiz-next" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 hover:bg-sky-400 transition">下一题 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    /**
+     * 1. COMPLETE KNOWLEDGE BASE (All 37 Topics from Dominic Walliman's "The Map of Mathematics")
+     * Organized geographically onto a 2800 x 1950 blueprint world coordinate space.
+     */
+    const REGIONS = {
+      origins: {
+        id: 'origins',
+        name: '起源与历史',
+        en: 'Origins & History',
+        color: '#f59e0b',
+        badgeBg: 'bg-amber-500/20 text-amber-300 border border-amber-400/40',
+        islandPath: 'M 140,180 C 260,110 560,120 670,220 C 740,290 710,470 590,520 C 440,575 210,550 130,430 C 80,350 90,220 140,180 Z',
+        labelPos: { x: 400, y: 155 }
+      },
+      foundations: {
+        id: 'foundations',
+        name: '数学基础',
+        en: 'Foundations',
+        color: '#8b5cf6',
+        badgeBg: 'bg-violet-500/20 text-violet-300 border border-violet-400/40',
+        islandPath: 'M 120,760 C 260,680 570,690 680,810 C 760,900 740,1260 620,1360 C 470,1460 200,1430 120,1290 C 65,1170 60,830 120,760 Z',
+        labelPos: { x: 400, y: 730 }
+      },
+      pure: {
+        id: 'pure',
+        name: '纯粹数学',
+        en: 'Pure Mathematics',
+        color: '#0ea5e9',
+        badgeBg: 'bg-sky-500/20 text-sky-300 border border-sky-400/40',
+        islandPath: 'M 820,160 C 1150,90 1650,110 1830,270 C 1930,370 1920,1520 1790,1640 C 1610,1780 1040,1780 860,1630 C 750,1520 740,260 820,160 Z',
+        labelPos: { x: 1330, y: 145 }
+      },
+      applied: {
+        id: 'applied',
+        name: '应用数学',
+        en: 'Applied Mathematics',
+        color: '#f43f5e',
+        badgeBg: 'bg-rose-500/20 text-rose-300 border border-rose-400/40',
+        islandPath: 'M 1990,220 C 2260,150 2590,190 2690,360 C 2760,490 2750,1530 2640,1660 C 2490,1790 2130,1770 2000,1620 C 1920,1510 1920,330 1990,220 Z',
+        labelPos: { x: 2350, y: 195 }
+      }
+    };
+
+    const SUB_ZONES = [
+      { title: '数系 Numbers', x: 1060, y: 245, w: 540, h: 270, color: '#0ea5e9' },
+      { title: '结构 Structures', x: 1060, y: 545, w: 540, h: 350, color: '#14b8a6' },
+      { title: '空间 Spaces', x: 1060, y: 925, w: 540, h: 340, color: '#10b981' },
+      { title: '变化 Changes', x: 1060, y: 1295, w: 540, h: 340, color: '#06b6d4' }
+    ];
+
+    const TOPICS = [
+      // --- ORIGINS & HISTORY ---
+      {
+        id: 'counting',
+        tourOrder: 1,
+        timestamp: '00:18',
+        region: 'origins',
+        subRegion: '起源与历史',
+        color: '#f59e0b',
+        x: 275, y: 310,
+        title: '史前计数与算术起源',
+        en: 'Counting & Prehistoric Origins',
+        summary: '数学的起源可以追溯到数万年前人类对数量、食物储备与月相周期的记录。非洲出土的伊尚戈骨（Ishango Bone）刻有分组刻痕，展示了人类最早的计数与加减雏形。',
+        example: '记忆锚点：先有“具体的3只羊”，后来才抽象出脱离实物的数字“3”。一进制刻痕逐渐演化为十进制（源于十根手指）和六十进制（源于手指骨节计数）。',
+        formula: '| | | | |  →  5 (五进制/十进制抽象)',
+        connections: ['ancient_math', 'natural_numbers', 'combinatorics'],
+        vizType: 'tally'
+      },
+      {
+        id: 'ancient_math',
+        tourOrder: 2,
+        timestamp: '00:48',
+        region: 'origins',
+        subRegion: '起源与历史',
+        color: '#f59e0b',
+        x: 525, y: 365,
+        title: '古代文明数学演进',
+        en: 'Ancient Civilizations & Golden Ages',
+        summary: '四大文明与古典时代推动了数学飞跃：古埃及与巴比伦发展了测量与方程；古希腊建立公理化几何；中国古代引入负数与《九章算术》；印度发明数字“0”与十进制位值制；伊斯兰黄金时代创立代数学（Al-Jabr）并传入文艺复兴欧洲。',
+        example: '记忆锚点：几何测量（埃及/希腊） + 负数与方程（中国） + 数字0与位值（印度） + 代数符号（阿拉伯） = 现代数学基石。',
+        formula: '0, 1, 2, 3, 4, 5, 6, 7, 8, 9  (印度-阿拉伯位值制)',
+        connections: ['counting', 'natural_numbers', 'algebra', 'geometry'],
+        vizType: 'civilizations'
+      },
+
+      // --- FOUNDATIONS ---
+      {
+        id: 'logic',
+        tourOrder: 33,
+        timestamp: '09:35',
+        region: 'foundations',
+        subRegion: '数学基础',
+        color: '#8b5cf6',
+        x: 265, y: 900,
+        title: '数理逻辑与哥德尔不完备定理',
+        en: 'Mathematical Logic & Gödel',
+        summary: '数理逻辑用形式符号严格定义什么是“有效推理”与“数学证明”。20世纪哥德尔证明了惊人的不完备定理：任何包含基本算术的一致公理系统，都存在既不能被证明也不能被证伪的真命题。',
+        example: '记忆锚点：类似于“这句话是假的”说谎者悖论——数学大厦无法仅靠内部公理自证其绝对无矛盾性。',
+        formula: '∀x (P(x) → Q(x)),  ¬(Provable(G) ∨ Provable(¬G))',
+        connections: ['set_theory', 'computation', 'category_theory'],
+        vizType: 'logic_gates'
+      },
+      {
+        id: 'set_theory',
+        tourOrder: 34,
+        timestamp: '09:58',
+        region: 'foundations',
+        subRegion: '数学基础',
+        color: '#8b5cf6',
+        x: 520, y: 920,
+        title: '集合论与无穷大的等级',
+        en: 'Set Theory & Cantor Infinities',
+        summary: '集合论将“元素的集合”作为构建整个现代数学的底层积木。康托尔利用对角线法证明了“无穷大不止一种”：实数的无穷大（不可数无穷）严格大于自然数的无穷大（可数无穷）。',
+        example: '记忆锚点：你能把所有自然数和有理数一一编号排队，但永远无法把所有实数排进同一张列表里！',
+        formula: '|ℕ| = ℵ₀  <  |ℝ| = 2^(ℵ₀) = c',
+        connections: ['logic', 'natural_numbers', 'real_numbers', 'measure_theory'],
+        vizType: 'cantor_sets'
+      },
+      {
+        id: 'category_theory',
+        tourOrder: 35,
+        timestamp: '10:25',
+        region: 'foundations',
+        subRegion: '数学基础',
+        color: '#8b5cf6',
+        x: 275, y: 1185,
+        title: '范畴论（数学的数学）',
+        en: 'Category Theory',
+        summary: '范畴论不关心集合内部的具体元素，而是从更高维度研究“对象（Objects）”以及对象之间的“态射/箭头（Morphisms）”，揭示代数、拓扑与逻辑之间深层的结构同构。',
+        example: '记忆锚点：看地图时不再盯着每栋房子，而是研究城市之间的高速公路网络（函子 Functor）如何保持结构。',
+        formula: 'F(g ∘ f) = F(g) ∘ F(f),   id_Y ∘ f = f = f ∘ id_X',
+        connections: ['logic', 'set_theory', 'group_theory', 'topology'],
+        vizType: 'category_arrows'
+      },
+      {
+        id: 'computation',
+        tourOrder: 36,
+        timestamp: '10:42',
+        region: 'foundations',
+        subRegion: '数学基础',
+        color: '#8b5cf6',
+        x: 525, y: 1210,
+        title: '计算理论与计算复杂度',
+        en: 'Theory of Computation & P vs NP',
+        summary: '研究什么问题可以被算法（图灵机）计算，以及解决它们需要多少时间与内存资源。千禧年难题 P vs NP 探讨：所有能快速验证答案的问题（NP），是否都能快速求解（P）？',
+        example: '记忆锚点：解开一个巨型数独很难（求解），但检查填好的数独是否正确非常快（验证）。',
+        formula: 'P ⊆ NP   (图灵机状态转移: δ: Q × Γ → Q × Γ × {L, R})',
+        connections: ['logic', 'computer_science', 'combinatorics', 'cryptography'],
+        vizType: 'turing_machine'
+      },
+
+      // --- PURE MATH: NUMBERS ---
+      {
+        id: 'natural_numbers',
+        tourOrder: 3,
+        timestamp: '01:28',
+        region: 'pure',
+        subRegion: '纯粹数学 · 数系',
+        color: '#0ea5e9',
+        x: 960, y: 340,
+        title: '自然数与基本算术',
+        en: 'Natural Numbers & Arithmetic',
+        summary: '自然数（1, 2, 3, ...，有时包含 0）是最基本的计数集合，配合加、减、乘、除四则运算构成了算术的基础。',
+        example: '记忆锚点：自然数在加法和乘法下封闭（两个自然数相加/乘仍是自然数），但做减法时就需要引入负数。',
+        formula: 'ℕ = {1, 2, 3, 4, ...},   a + b = b + a',
+        connections: ['counting', 'real_numbers', 'number_theory', 'set_theory'],
+        vizType: 'number_line_hops'
+      },
+      {
+        id: 'real_numbers',
+        tourOrder: 4,
+        timestamp: '01:45',
+        region: 'pure',
+        subRegion: '纯粹数学 · 数系',
+        color: '#0ea5e9',
+        x: 1215, y: 330,
+        title: '整数、有理数与实数',
+        en: 'Integers, Rationals & Real Numbers',
+        summary: '为了解决减法引入负整数（ℤ），为了解决除法引入分数/有理数（ℚ）。填满数轴上所有空隙（如 √2、圆周率 π、自然常数 e 等无限不循环小数）后，便得到连续的实数系（ℝ）。',
+        example: '记忆锚点：有理数在数轴上密密麻麻，但无理数（如 π ≈ 3.14159...）才是填满整条连续数轴的主力。',
+        formula: 'ℕ ⊂ ℤ ⊂ ℚ ⊂ ℝ,   π ≈ 3.14159265...,  e ≈ 2.71828182...',
+        connections: ['natural_numbers', 'complex_numbers', 'primes_constants', 'calculus'],
+        vizType: 'real_zoom'
+      },
+      {
+        id: 'complex_numbers',
+        tourOrder: 5,
+        timestamp: '02:15',
+        region: 'pure',
+        subRegion: '纯粹数学 · 数系',
+        color: '#0ea5e9',
+        x: 1480, y: 330,
+        title: '复数与复平面',
+        en: 'Complex Numbers',
+        summary: '为了求解 x² = -1，数学家引入虚数单位 i = √(-1)。复数 z = a + bi 将一维数轴扩展为二维复平面：水平轴为实轴（Real），垂直轴为虚轴（Imaginary）。',
+        example: '记忆锚点：乘以虚数 i 在几何上等价于在复平面上逆时针旋转 90°！连续乘两次 i 就是旋转 180°，即乘以 -1。',
+        formula: 'z = a + bi,   i² = -1,   e^(iθ) = cos θ + i sin θ',
+        connections: ['real_numbers', 'algebra', 'complex_analysis', 'physics'],
+        vizType: 'complex_plane'
+      },
+      {
+        id: 'primes_constants',
+        tourOrder: 6,
+        timestamp: '02:40',
+        region: 'pure',
+        subRegion: '纯粹数学 · 数系',
+        color: '#0ea5e9',
+        x: 1715, y: 365,
+        title: '素数与基本常数',
+        en: 'Prime Numbers & Fundamental Constants',
+        summary: '素数是大于 1 且只能被 1 和自身整除的自然数（注意：1 不是素数！）。每个大于 1 的整数都能唯一分解为素数的乘积，因此素数是算术的“原子”。',
+        example: '记忆锚点：最小的素数是 2（也是唯一的偶素数）。60 = 2² × 3 × 5，就像化学分子由原子构成一样。',
+        formula: 'P = {2, 3, 5, 7, 11, 13, 17, 19, ...}  (1 ∉ P)',
+        connections: ['real_numbers', 'number_theory', 'cryptography'],
+        vizType: 'prime_sieve'
+      },
+
+      // --- PURE MATH: STRUCTURES ---
+      {
+        id: 'algebra',
+        tourOrder: 7,
+        timestamp: '03:02',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 955, y: 635,
+        title: '代数学与方程',
+        en: 'Algebra & Equations',
+        summary: '代数学用字母（x, y, z）代表未知数或变量，通过建立方程和运算规则来求解未知量、揭示通用数量关系，是从具体算术迈向抽象推理的关键桥梁。',
+        example: '记忆锚点：天平两边同时加减乘除同一个非零数，天平依然平衡——这就是解方程的本质。',
+        formula: 'ax² + bx + c = 0  ⇒  x = (-b ± √(b² - 4ac)) / 2a',
+        connections: ['ancient_math', 'linear_algebra', 'group_theory', 'calculus'],
+        vizType: 'algebra_balance'
+      },
+      {
+        id: 'linear_algebra',
+        tourOrder: 8,
+        timestamp: '03:20',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 1210, y: 625,
+        title: '线性代数（向量与矩阵）',
+        en: 'Linear Algebra',
+        summary: '研究向量空间与线性映射（矩阵）。矩阵不仅能高效求解多维线性方程组，更在几何上表示空间的旋转、缩放与剪切变换，是现代图形学与人工智能的通用语言。',
+        example: '记忆锚点：2×2 矩阵的两列，就是变换后新坐标系里“基向量 î 和 ĵ 落脚的新坐标”。',
+        formula: 'A·v = λ·v,   [a b; c d] · [x; y] = [ax + by; cx + dy]',
+        connections: ['algebra', 'vector_calculus', 'machine_learning', 'computer_science'],
+        vizType: 'matrix_transform'
+      },
+      {
+        id: 'number_theory',
+        tourOrder: 9,
+        timestamp: '03:42',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 1475, y: 620,
+        title: '数论',
+        en: 'Number Theory',
+        summary: '专门研究整数与素数深层性质的古老而纯粹的分支，涵盖同余算术（时钟算术）、费马大定理与黎曼猜想。曾被认为“最纯粹无用”，如今却守护着全球互联网加密。',
+        example: '记忆锚点：时钟算术（模运算）：下午 10 点再过 5 小时是 3 点，即 10 + 5 ≡ 3 (mod 12)。',
+        formula: 'a ≡ b (mod n),   a^(p-1) ≡ 1 (mod p)',
+        connections: ['natural_numbers', 'primes_constants', 'cryptography'],
+        vizType: 'modular_clock'
+      },
+      {
+        id: 'combinatorics',
+        tourOrder: 10,
+        timestamp: '04:01',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 970, y: 805,
+        title: '组合数学与图论',
+        en: 'Combinatorics & Graph Theory',
+        summary: '研究离散对象的排列、组合、计数结构以及由顶点和边组成的网络（图与树）。在路径规划、社交网络分析与算法设计中无处不在。',
+        example: '记忆锚点：欧拉七桥问题开启了图论——不看桥梁长度，只看节点之间有几条边相连。',
+        formula: 'C(n, k) = n! / (k!(n - k)!),   V - E + F = 2',
+        connections: ['counting', 'computation', 'probability', 'computer_science'],
+        vizType: 'graph_network'
+      },
+      {
+        id: 'group_theory',
+        tourOrder: 11,
+        timestamp: '04:18',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 1245, y: 805,
+        title: '群论（对称性的语言）',
+        en: 'Group Theory',
+        summary: '群论用抽象公理（封闭性、结合律、单位元、逆元）精确描述“对称性”。魔方的所有合法转动操作就构成一个拥有约 4.3×10¹⁹ 个元素的置换群。',
+        example: '记忆锚点：转魔方时，任何一步旋转都可以逆转复原（逆元），连续旋转的结果仍在魔方状态集合内（封闭性）。',
+        formula: '(G, *):  e * a = a,  a * a⁻¹ = e,  |Rubik| ≈ 4.32 × 10¹⁹',
+        connections: ['algebra', 'category_theory', 'physics', 'cryptography'],
+        vizType: 'symmetry_group'
+      },
+      {
+        id: 'order_theory',
+        tourOrder: 12,
+        timestamp: '04:36',
+        region: 'pure',
+        subRegion: '纯粹数学 · 结构',
+        color: '#14b8a6',
+        x: 1525, y: 805,
+        title: '序理论',
+        en: 'Order Theory',
+        summary: '研究集合中元素“谁排在谁前面”的二元关系，区分全序（任意两元素都能比大小，如实数）与偏序（部分元素不可直接比较，如集合的包含关系或任务依赖图）。',
+        example: '记忆锚点：穿衣顺序是偏序——必须先穿袜子再穿鞋，但先穿左袜还是右袜互不制约（不可比）。',
+        formula: '自反性: a ≤ a,  反对称性: (a ≤ b ∧ b ≤ a) ⇒ a = b,  传递性',
+        connections: ['set_theory', 'combinatorics', 'computer_science'],
+        vizType: 'hasse_diagram'
+      },
+
+      // --- PURE MATH: SPACES ---
+      {
+        id: 'geometry',
+        tourOrder: 13,
+        timestamp: '04:55',
+        region: 'pure',
+        subRegion: '纯粹数学 · 空间',
+        color: '#10b981',
+        x: 955, y: 1020,
+        title: '欧氏几何与三角学',
+        en: 'Euclidean Geometry & Trigonometry',
+        summary: '欧氏几何研究平直空间中的点、线、面、角度与图形；三角学则通过单位圆与直角三角形，建立角度与边长比例（sin, cos, tan）之间的桥梁。',
+        example: '记忆锚点：直角三角形中，余弦 cos θ = 邻边 / 斜边，正弦 sin θ = 对边 / 斜边，勾股定理 a² + b² = c²。',
+        formula: 'a² + b² = c²,   cos θ = 邻边 / 斜边,   sin²θ + cos²θ = 1',
+        connections: ['ancient_math', 'differential_geometry', 'calculus', 'engineering'],
+        vizType: 'unit_circle_trig'
+      },
+      {
+        id: 'fractal_geometry',
+        tourOrder: 14,
+        timestamp: '05:18',
+        region: 'pure',
+        subRegion: '纯粹数学 · 空间',
+        color: '#10b981',
+        x: 1225, y: 1015,
+        title: '分形几何',
+        en: 'Fractal Geometry',
+        summary: '分形具有“自相似性”与“尺度不变性”——无论你把局部放大多少倍，都能看到与整体相似的精细结构，甚至拥有非整数的“分形维数”。',
+        example: '记忆锚点：自然界中的海岸线、雪花、蕨类植物叶片与闪电分支，都遵循分形递归规则。',
+        formula: 'D = log(N) / log(S)   (科赫雪花维数 D = log 4 / log 3 ≈ 1.26)',
+        connections: ['geometry', 'chaos_theory', 'biology_chem'],
+        vizType: 'koch_fractal'
+      },
+      {
+        id: 'topology',
+        tourOrder: 15,
+        timestamp: '05:38',
+        region: 'pure',
+        subRegion: '纯粹数学 · 空间',
+        color: '#10b981',
+        x: 1495, y: 1015,
+        title: '拓扑学（橡皮泥几何）',
+        en: 'Topology',
+        summary: '拓扑学研究空间在连续拉伸、弯曲、扭转（但不撕裂、不粘合）下保持不变的本质属性。因为咖啡杯和甜甜圈都恰好有“1个洞”，所以在拓扑学家眼中它们是同胚等价的！',
+        example: '记忆锚点：莫比乌斯带只有一个面和一条边界；咖啡杯把手就是甜甜圈中心的那个洞。',
+        formula: '亏格 g = 1  (咖啡杯 ≅ 圆环面 Torus)',
+        connections: ['geometry', 'category_theory', 'differential_geometry', 'physics'],
+        vizType: 'topology_morph'
+      },
+      {
+        id: 'measure_theory',
+        tourOrder: 16,
+        timestamp: '06:02',
+        region: 'pure',
+        subRegion: '纯粹数学 · 空间',
+        color: '#10b981',
+        x: 1065, y: 1185,
+        title: '测度论',
+        en: 'Measure Theory',
+        summary: '测度论为复杂的集合严格分配“大小”（长度、面积、体积），解决了传统积分无法处理高度不规则点集的难题，并为现代概率论提供了严密的公理化地基。',
+        example: '记忆锚点：把区间 [0, 1] 里的所有有理数挑出来，它们虽然有无穷多个，但总“长度（勒贝格测度）”居然为 0！',
+        formula: 'μ(⋃ A_n) = ∑ μ(A_n)  (可数可加性),   P(Ω) = 1',
+        connections: ['set_theory', 'calculus', 'probability'],
+        vizType: 'lebesgue_measure'
+      },
+      {
+        id: 'differential_geometry',
+        tourOrder: 17,
+        timestamp: '06:18',
+        region: 'pure',
+        subRegion: '纯粹数学 · 空间',
+        color: '#10b981',
+        x: 1385, y: 1185,
+        title: '微分几何与非欧几何',
+        en: 'Differential Geometry',
+        summary: '用微积分工具研究弯曲空间（流形）的局部曲率与几何性质。在球面等正曲率空间中，平行线会相交，三角形内角和大于 180°。爱因斯坦用它描述了广义相对论中的弯曲时空。',
+        example: '记忆锚点：从北极点出发沿两条经线走到赤道再沿赤道相连，构成一个三个角都是 90° 的球面三角形（内角和 270°）！',
+        formula: '∠A + ∠B + ∠C = 180° + Area / R²,   R_{μν} - ½Rg_{μν} = 8πT_{μν}',
+        connections: ['geometry', 'topology', 'calculus', 'physics'],
+        vizType: 'curved_triangle'
+      },
+
+      // --- PURE MATH: CHANGES ---
+      {
+        id: 'calculus',
+        tourOrder: 18,
+        timestamp: '06:38',
+        region: 'pure',
+        subRegion: '纯粹数学 · 变化',
+        color: '#06b6d4',
+        x: 955, y: 1390,
+        title: '微积分（微分与积分）',
+        en: 'Calculus',
+        summary: '研究连续变化的数学引擎。微分（导数）求曲线某一点的瞬时变化率（切线斜率）；积分则把无数个无穷小切片累加，求曲线下方的总面积。微积分基本定理揭示二者互为逆运算。',
+        example: '记忆锚点：速度是位移对时间的导数（切线斜率）；反过来，速度曲线下方的面积（积分）就是走过的总路程。',
+        formula: 'f\'(x) = lim_{h→0} [f(x+h)-f(x)]/h,   ∫_a^b f(x)dx = F(b) - F(a)',
+        connections: ['real_numbers', 'vector_calculus', 'differential_geometry', 'physics', 'optimization'],
+        vizType: 'calculus_lab'
+      },
+      {
+        id: 'vector_calculus',
+        tourOrder: 19,
+        timestamp: '07:02',
+        region: 'pure',
+        subRegion: '纯粹数学 · 变化',
+        color: '#06b6d4',
+        x: 1235, y: 1385,
+        title: '向量微积分',
+        en: 'Vector Calculus',
+        summary: '将微积分推广到三维空间中的标量场与向量场，核心三大算子为：梯度（Gradient，指向最快上升方向）、散度（Divergence，衡量源头涌出或汇入）和旋度（Curl，衡量局部旋转涡流）。',
+        example: '记忆锚点：水龙头出水口散度为正，下水道排水口散度为负；浴缸放水形成的漩涡旋度不为零。',
+        formula: '∇f (梯度),   ∇ · F (散度),   ∇ × F (旋度)',
+        connections: ['calculus', 'linear_algebra', 'physics', 'engineering'],
+        vizType: 'vector_field'
+      },
+      {
+        id: 'dynamical_systems',
+        tourOrder: 20,
+        timestamp: '07:20',
+        region: 'pure',
+        subRegion: '纯粹数学 · 变化',
+        color: '#06b6d4',
+        x: 1515, y: 1385,
+        title: '动力系统',
+        en: 'Dynamical Systems',
+        summary: '研究状态随时间按确定性规则演化的系统，其中系统的当前输出会通过“反馈循环”成为下一刻的输入，广泛用于描述摆锤、行星轨道、生态系统种群波动与神经网络。',
+        example: '记忆锚点：捕食者（狼）与猎物（兔）的数量互相制约，在相空间中形成周期性的循环轨道。',
+        formula: 'dx/dt = f(x, t)   或离散映射   x_{n+1} = f(x_n)',
+        connections: ['calculus', 'chaos_theory', 'engineering', 'biology_chem', 'machine_learning'],
+        vizType: 'phase_portrait'
+      },
+      {
+        id: 'chaos_theory',
+        tourOrder: 21,
+        timestamp: '07:38',
+        region: 'pure',
+        subRegion: '纯粹数学 · 变化',
+        color: '#06b6d4',
+        x: 1095, y: 1550,
+        title: '混沌理论（蝴蝶效应）',
+        en: 'Chaos Theory',
+        summary: '确定性非线性动力系统中，初始条件的极微小差异（哪怕只有 0.0001）会随时间呈指数级放大，导致长期结果完全分道扬镳。因此天气预报在两周后变得极难精确预测。',
+        example: '记忆锚点：洛伦兹吸引子像一只蝴蝶的双翼——两条几乎重合的轨迹很快就会飞向完全不同的翅膀。',
+        formula: 'dx/dt = σ(y-x),  dy/dt = x(ρ-z)-y,  dz/dt = xy-βz',
+        connections: ['dynamical_systems', 'fractal_geometry', 'physics', 'finance'],
+        vizType: 'lorenz_chaos'
+      },
+      {
+        id: 'complex_analysis',
+        tourOrder: 22,
+        timestamp: '07:56',
+        region: 'pure',
+        subRegion: '纯粹数学 · 变化',
+        color: '#06b6d4',
+        x: 1415, y: 1550,
+        title: '复分析',
+        en: 'Complex Analysis',
+        summary: '研究自变量与因变量均为复数的函数微积分。复可微（全纯）条件极其严格，使得全纯函数自动无穷次可微，并在流体力学、电磁学与量子力学中展现神奇威力。',
+        example: '记忆锚点：复平面上的共形映射能把复杂的机翼绕流问题变换成简单的圆柱绕流来轻松求解。',
+        formula: '∮_γ f(z) dz = 0  (柯西积分定理),   f(z₀) = (1/2πi) ∮ f(z)/(z-z₀) dz',
+        connections: ['complex_numbers', 'calculus', 'physics'],
+        vizType: 'conformal_grid'
+      },
+
+      // --- APPLIED MATHEMATICS ---
+      {
+        id: 'physics',
+        tourOrder: 23,
+        timestamp: '08:12',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2130, y: 340,
+        title: '理论物理与数学物理',
+        en: 'Mathematical & Theoretical Physics',
+        summary: '物理学与纯粹数学关系最紧密：牛顿为经典力学发明微积分，爱因斯坦用微分几何建立广义相对论，量子力学则建立在希尔伯特空间与线性代数之上。',
+        example: '记忆锚点：物理定律几乎全都是用微分方程写成的诗篇。',
+        formula: 'F = m(d²x/dt²),   iℏ ∂ψ/∂t = Ĥψ',
+        connections: ['calculus', 'vector_calculus', 'differential_geometry', 'group_theory'],
+        vizType: 'wave_packet'
+      },
+      {
+        id: 'biology_chem',
+        tourOrder: 24,
+        timestamp: '08:30',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2470, y: 350,
+        title: '数学化学与生物数学',
+        en: 'Math Chemistry & Biomathematics',
+        summary: '用微分方程、图论与拓扑学模拟分子结构、化学反应动力学、传染病传播（SIR模型）、基因网络以及演化生物学动态。',
+        example: '记忆锚点：图灵斑图（Turing Patterns）用反应-扩散方程解释了斑马条纹和猎豹斑点是如何自然形成的。',
+        formula: 'dS/dt = -βSI,   dI/dt = βSI - γI,   dR/dt = γI',
+        connections: ['dynamical_systems', 'fractal_geometry', 'probability'],
+        vizType: 'epidemic_sir'
+      },
+      {
+        id: 'engineering',
+        tourOrder: 25,
+        timestamp: '08:44',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#fb923c',
+        x: 2130, y: 580,
+        title: '工程学与控制论',
+        en: 'Engineering & Control Theory',
+        summary: '将微积分、线性代数与动力系统应用于建造桥梁、航空航天与自动化系统。控制论通过传感器测量偏差并实时调整输出（如 PID 控制器），让火箭保持垂直或无人机悬停。',
+        example: '记忆锚点：汽车定速巡航遇到上坡减速时，控制算法自动加大油门把速度拉回目标值。',
+        formula: 'u(t) = K_p e(t) + K_i ∫e(τ)dτ + K_d de(t)/dt  (PID控制)',
+        connections: ['calculus', 'vector_calculus', 'dynamical_systems', 'numerical_analysis'],
+        vizType: 'pid_control'
+      },
+      {
+        id: 'numerical_analysis',
+        tourOrder: 26,
+        timestamp: '08:56',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#fb923c',
+        x: 2475, y: 590,
+        title: '数值分析',
+        en: 'Numerical Analysis',
+        summary: '现实中绝大多数复杂方程无法求出精确解析解，数值分析研究如何用计算机在可接受误差范围内高效求得近似解——例如用蒙特卡洛随机投点法估算 π。',
+        example: '记忆锚点：向正方形及其内切圆随机撒豆子，落在圆内的比例约等于 π/4，撒得越多，估算出的 π 越精准！',
+        formula: 'π ≈ 4 × (N_inside / N_total)',
+        connections: ['calculus', 'engineering', 'computer_science', 'probability'],
+        vizType: 'monte_carlo_pi'
+      },
+      {
+        id: 'game_theory',
+        tourOrder: 27,
+        timestamp: '09:08',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2130, y: 830,
+        title: '博弈论',
+        en: 'Game Theory',
+        summary: '研究多个理性决策者在利益相互影响时的策略选择。核心概念“纳什均衡”指的是：在给定对手策略下，没有任何一方能通过单方面改变策略获得更好结果。',
+        example: '记忆锚点：囚徒困境中，即便双方合作总体最划算，但出于对背叛的防备，双方最终往往陷入“双双背叛”的纳什均衡。',
+        formula: 'u_i(s*_i, s*_{-i}) ≥ u_i(s_i, s*_{-i})   (纳什均衡)',
+        connections: ['probability', 'optimization', 'finance'],
+        vizType: 'game_matrix'
+      },
+      {
+        id: 'probability',
+        tourOrder: 28,
+        timestamp: '09:16',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2475, y: 835,
+        title: '概率论与统计学',
+        en: 'Probability & Statistics',
+        summary: '概率论量化随机事件发生的可能性（如标准六面骰子相对两面点数之和恒为 7，掷出单面概率 1/6）；统计学则从观测数据中逆向推断规律与分布（如中心极限定理的钟形正态分布）。',
+        example: '记忆锚点：高尔顿钉板中，小球每次左右随机弹跳，最终在底部自然堆积成对称的正态分布钟形曲线。',
+        formula: 'P(A|B) = P(B|A)P(A) / P(B),   f(x) = (1/σ√2π) e^{-(x-μ)²/2σ²}',
+        connections: ['measure_theory', 'combinatorics', 'finance', 'machine_learning'],
+        vizType: 'galton_board'
+      },
+      {
+        id: 'finance',
+        tourOrder: 29,
+        timestamp: '09:24',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#fb923c',
+        x: 2135, y: 1085,
+        title: '金融数学',
+        en: 'Mathematical Finance',
+        summary: '结合随机微积分、概率统计与偏微分方程（如布莱克-斯科尔斯期权定价模型）对金融市场波动建模、衍生品定价与投资组合风险管理。',
+        example: '记忆锚点：股票价格的短期波动常被建模为带漂移的“布朗运动（几何随机游走）”。',
+        formula: 'dS_t = μ S_t dt + σ S_t dW_t',
+        connections: ['probability', 'chaos_theory', 'optimization'],
+        vizType: 'stochastic_walk'
+      },
+      {
+        id: 'optimization',
+        tourOrder: 30,
+        timestamp: '09:30',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#fb923c',
+        x: 2475, y: 1090,
+        title: '最优化理论',
+        en: 'Optimization',
+        summary: '在给定约束条件下寻找目标函数的最大值或最小值（如最低成本、最高利润或最小预测误差）。梯度下降法沿着导数负方向一步步走向谷底，是现代 AI 训练的核心引擎。',
+        example: '记忆锚点：蒙眼下山时，每一步都感受脚下最陡的下坡方向（负梯度）迈出一步，最终抵达山谷最低点。',
+        formula: 'x_{t+1} = x_t - η ∇f(x_t)   (梯度下降迭代)',
+        connections: ['calculus', 'linear_algebra', 'machine_learning', 'game_theory'],
+        vizType: 'gradient_descent'
+      },
+      {
+        id: 'computer_science',
+        tourOrder: 31,
+        timestamp: '09:38',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2135, y: 1350,
+        title: '计算机科学',
+        en: 'Computer Science',
+        summary: '以计算理论、离散数学、组合图论与线性代数为基石，研究数据结构、算法效率、编译器与图形渲染，将抽象数学公式转化为高速运行的数字世界。',
+        example: '记忆锚点：最短路径算法（如 Dijkstra）本质上是在加权图上寻找总权重最小的树形路径。',
+        formula: 'O(1) < O(log n) < O(n) < O(n log n) < O(n²) < O(2ⁿ)',
+        connections: ['computation', 'combinatorics', 'linear_algebra', 'machine_learning', 'cryptography'],
+        vizType: 'sorting_bars'
+      },
+      {
+        id: 'machine_learning',
+        tourOrder: 32,
+        timestamp: '09:46',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#f43f5e',
+        x: 2475, y: 1355,
+        title: '机器学习与人工智能',
+        en: 'Machine Learning',
+        summary: '机器学习是四大数学支柱的集大成者：用【线性代数】表示张量与神经网络层，用【微积分与最优化】执行反向传播更新权重，用【概率统计】评估不确定性，用【动力系统】刻画训练演化。',
+        example: '记忆锚点：神经网络就是一个由无数矩阵乘法与非线性激活函数拼接而成的超级复合函数。',
+        formula: 'y = σ(W_2 · σ(W_1 x + b_1) + b_2),   min_W L(y, ŷ)',
+        connections: ['linear_algebra', 'optimization', 'probability', 'dynamical_systems', 'computer_science'],
+        vizType: 'neural_net'
+      },
+      {
+        id: 'cryptography',
+        tourOrder: 37,
+        timestamp: '10:52',
+        region: 'applied',
+        subRegion: '应用数学',
+        color: '#fb923c',
+        x: 2305, y: 1555,
+        title: '现代密码学',
+        en: 'Cryptography',
+        summary: '利用数论（大素数分解、椭圆曲线离散对数）与组合数学构建“单向活板门函数”：正向计算极其容易，逆向破解在算力上几乎不可能，从而保障网上银行与通信安全。',
+        example: '记忆锚点：把两个巨大素数 p 和 q 相乘得到 N 只需一毫秒，但只给你 N 让你反推 p 和 q 却可能耗费超级计算机数千年（RSA 原理）。',
+        formula: 'c ≡ m^e (mod N),   m ≡ c^d (mod N),   N = p × q',
+        connections: ['number_theory', 'primes_constants', 'group_theory', 'computation', 'computer_science'],
+        vizType: 'rsa_crypto'
+      }
+    ];
+
+    // Cross-domain bridges highlighted in the video
+    const CROSS_LINKS = [
+      { from: 'counting', to: 'natural_numbers' },
+      { from: 'ancient_math', to: 'algebra' },
+      { from: 'ancient_math', to: 'geometry' },
+      { from: 'logic', to: 'set_theory' },
+      { from: 'set_theory', to: 'real_numbers' },
+      { from: 'set_theory', to: 'measure_theory' },
+      { from: 'computation', to: 'computer_science' },
+      { from: 'number_theory', to: 'cryptography' },
+      { from: 'primes_constants', to: 'cryptography' },
+      { from: 'group_theory', to: 'physics' },
+      { from: 'differential_geometry', to: 'physics' },
+      { from: 'calculus', to: 'physics' },
+      { from: 'vector_calculus', to: 'engineering' },
+      { from: 'dynamical_systems', to: 'chaos_theory' },
+      { from: 'dynamical_systems', to: 'biology_chem' },
+      { from: 'measure_theory', to: 'probability' },
+      { from: 'probability', to: 'finance' },
+      { from: 'probability', to: 'machine_learning' },
+      { from: 'linear_algebra', to: 'machine_learning' },
+      { from: 'optimization', to: 'machine_learning' },
+      { from: 'calculus', to: 'optimization' },
+      { from: 'combinatorics', to: 'computer_science' },
+      { from: 'numerical_analysis', to: 'engineering' }
+    ];
+
+    // Curated Active-Recall Quiz Questions
+    const QUIZ_BANK = [
+      {
+        q: '在数学定义中，下列关于“素数（Prime Numbers）”的说法哪一项是正确的？',
+        options: ['1 是最小的素数', '素数是大于 1 且只能被 1 和自身整除的自然数', '所有素数都是奇数', '素数一共有有限个'],
+        answer: 1,
+        explain: '素数必须大于 1（1 不是素数），最小的素数是 2，也是唯一的偶素数；欧几里得早已证明素数有无穷多个。'
+      },
+      {
+        q: '在直角三角形中，锐角 θ 的余弦值 cos θ 等于什么？',
+        options: ['对边 / 斜边', '邻边 / 斜边', '对边 / 邻边', '斜边 / 邻边'],
+        answer: 1,
+        explain: '记忆口诀：cos θ = 邻边 / 斜边（Adjacent / Hypotenuse），sin θ = 对边 / 斜边（Opposite / Hypotenuse）。'
+      },
+      {
+        q: '在标准复平面（Complex Plane）中，实轴和虚轴的方向是如何规定的？',
+        options: ['水平轴为虚轴，垂直轴为实轴', '水平轴为实轴，垂直轴为虚轴', '两条轴都是实轴', '实轴与虚轴成 45° 夹角'],
+        answer: 1,
+        explain: '复数 z = a + bi 中，实部 a 沿水平实轴绘制，虚部 b 沿垂直虚轴绘制。'
+      },
+      {
+        q: '为什么拓扑学家常开玩笑说“咖啡杯和甜甜圈是同一种东西”？',
+        options: ['因为它们体积相同', '因为它们在连续变形（不撕裂不粘合）下都恰好有 1 个洞（亏格为 1）', '因为它们都是圆对称的', '因为它们的表面积相等'],
+        answer: 1,
+        explain: '拓扑学研究空间在连续形变下的不变量。咖啡杯的把手形成 1 个洞，与甜甜圈（圆环面）同胚等价。'
+      },
+      {
+        q: '现代机器学习（Machine Learning）的数学基石主要由哪几大分支共同支撑？',
+        options: ['仅依赖初等算术', '线性代数、微积分与最优化、概率论与统计学、动力系统', '仅依赖欧氏几何与数论', '仅依赖序理论与分形几何'],
+        answer: 1,
+        explain: '机器学习用线性代数处理张量，用微积分与最优化（梯度下降）训练权重，用概率统计处理不确定性，用动力系统刻画迭代演化。'
+      },
+      {
+        q: '数值分析中，蒙特卡洛（Monte Carlo）方法如何利用随机投点估算圆周率 π？',
+        options: ['计算正方形内随机点落在其内切圆内的比例并乘以 4', '把所有自然数相加取倒数', '测量三角形三边之和', '求复平面的虚部平均值'],
+        answer: 0,
+        explain: '边长为 2r 的正方形面积为 4r²，其内切圆面积为 πr²，面积之比为 π/4，因此随机点落入圆内的比例乘以 4 即趋近于 π。'
+      },
+      {
+        q: '“蝴蝶效应”主要属于哪个数学分支的研究现象？',
+        options: ['混沌理论（Chaos Theory）', '测度论（Measure Theory）', '序理论（Order Theory）', '古代算术'],
+        answer: 0,
+        explain: '混沌理论研究确定性非线性动力系统中，初始条件的极微小变化如何随时间呈指数级放大。'
+      },
+      {
+        q: 'RSA 等现代公钥密码学的安全性高度依赖哪一纯粹数学分支的难题？',
+        options: ['数论（大整数素因数分解）', '欧氏几何作图', '微分几何曲率', '测度论积分'],
+        answer: 0,
+        explain: '数论中的模幂运算与大整数素因数分解单向活板门特性，构成了现代网络加密的核心。'
+      }
+    ];
+
+    /**
+     * 2. STATE MANAGEMENT
+     */
+    const state = {
+      transform: { x: 40, y: 20, k: 0.56 },
+      isDragging: false,
+      dragStart: { x: 0, y: 0 },
+      showLinks: true,
+      activeFilter: 'all',
+      searchQuery: '',
+      hoveredNodeId: null,
+      selectedTopicId: null,
+      masteredIds: new Set(JSON.parse(localStorage.getItem('math_map_mastered') || '[]')),
+      tourActive: false,
+      tourIndex: 0,
+      vizAnimId: null,
+      flashcardIndex: 0,
+      quizIndex: 0,
+      quizScore: 0,
+      quizAnswered: false
+    };
+
+    const topicMap = new Map(TOPICS.map(t => [t.id, t]));
+    const sortedTourTopics = [...TOPICS].sort((a, b) => a.tourOrder - b.tourOrder);
+
+    function saveMastered() {
+      localStorage.setItem('math_map_mastered', JSON.stringify([...state.masteredIds]));
+      updateMasteryUI();
+    }
+
+    function updateMasteryUI() {
+      const count = state.masteredIds.size;
+      const total = TOPICS.length;
+      const pct = Math.round((count / total) * 100);
+      document.getElementById('mastery-bar').style.width = `${pct}%`;
+      document.getElementById('mastery-text').textContent = `已掌握 ${count} / ${total}`;
+      renderNodes();
+      renderSidebar();
+      if (state.selectedTopicId) {
+        updateModalMasteryButton(state.selectedTopicId);
+      }
+    }
+
+    /**
+     * 3. SVG MAP RENDERING ENGINE
+     */
+    const svgEl = document.getElementById('math-map-svg');
+    const worldEl = document.getElementById('map-world');
+    const continentsLayer = document.getElementById('layer-continents');
+    const connectionsLayer = document.getElementById('layer-connections');
+    const tourPathLayer = document.getElementById('layer-tour-path');
+    const nodesLayer = document.getElementById('layer-nodes');
+
+    function applyTransform(smooth = false) {
+      if (smooth) {
+        worldEl.style.transition = 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+      } else {
+        worldEl.style.transition = 'none';
+      }
+      worldEl.setAttribute('transform', `translate(${state.transform.x}, ${state.transform.y}) scale(${state.transform.k})`);
+    }
+
+    function fitMapToScreen(smooth = true) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const worldW = 2820;
+      const worldH = 1880;
+      const scale = Math.min((vw - 40) / worldW, (vh - 100) / worldH);
+      const k = Math.max(0.28, Math.min(0.85, scale));
+      const x = (vw - worldW * k) / 2;
+      const y = (vh - worldH * k) / 2 + 24;
+      state.transform = { x, y, k };
+      applyTransform(smooth);
+    }
+
+    function focusOnPoint(wx, wy, targetK = 0.92) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      state.transform.k = targetK;
+      state.transform.x = vw / 2 - wx * targetK;
+      state.transform.y = vh / 2 - wy * targetK - 20;
+      applyTransform(true);
+    }
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function renderContinents() {
+      continentsLayer.innerHTML = '';
+
+      // Render major continent islands
+      Object.values(REGIONS).forEach(reg => {
+        const g = createSvgEl('g', { class: 'continent-group', 'data-region': reg.id });
+        const path = createSvgEl('path', {
+          d: reg.islandPath,
+          fill: `url(#grad-${reg.id})`,
+          stroke: reg.color,
+          'stroke-width': '2.5',
+          'stroke-opacity': '0.45',
+          filter: 'url(#island-shadow)'
+        });
+        g.appendChild(path);
+
+        const title = createSvgEl('text', {
+          x: reg.labelPos.x,
+          y: reg.labelPos.y,
+          'text-anchor': 'middle',
+          fill: reg.color,
+          'font-size': '26',
+          'font-weight': '900',
+          'letter-spacing': '2',
+          opacity: '0.92'
+        });
+        title.textContent = `${reg.name} · ${reg.en}`;
+        g.appendChild(title);
+        continentsLayer.appendChild(g);
+      });
+
+      // Render Pure Math 4 Sub-Zones
+      SUB_ZONES.forEach(sz => {
+        const rect = createSvgEl('rect', {
+          x: sz.x - 190,
+          y: sz.y - 38,
+          width: 920,
+          height: sz.h - 24,
+          rx: 28,
+          fill: sz.color,
+          'fill-opacity': '0.045',
+          stroke: sz.color,
+          'stroke-width': '1.4',
+          'stroke-dasharray': '8 6',
+          'stroke-opacity': '0.35'
+        });
+        continentsLayer.appendChild(rect);
+
+        const lbl = createSvgEl('text', {
+          x: sz.x - 165,
+          y: sz.y - 12,
+          fill: sz.color,
+          'font-size': '15',
+          'font-weight': '700',
+          opacity: '0.85'
+        });
+        lbl.textContent = sz.title;
+        continentsLayer.appendChild(lbl);
+      });
+    }
+
+    function renderConnections() {
+      connectionsLayer.innerHTML = '';
+      if (!state.showLinks) return;
+
+      CROSS_LINKS.forEach(link => {
+        const a = topicMap.get(link.from);
+        const b = topicMap.get(link.to);
+        if (!a || !b) return;
+
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2 - 45;
+        const isHighlighted = state.hoveredNodeId && (state.hoveredNodeId === a.id || state.hoveredNodeId === b.id);
+
+        const path = createSvgEl('path', {
+          d: `M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`,
+          fill: 'none',
+          stroke: isHighlighted ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)',
+          'stroke-width': isHighlighted ? '3' : '1.6',
+          class: 'cross-link-line'
+        });
+        connectionsLayer.appendChild(path);
+      });
+    }
+
+    function renderTourPath() {
+      tourPathLayer.innerHTML = '';
+      if (!state.tourActive) return;
+
+      const points = sortedTourTopics.map(t => `${t.x},${t.y}`).join(' ');
+      const poly = createSvgEl('polyline', {
+        points,
+        fill: 'none',
+        stroke: '#fbbf24',
+        'stroke-width': '2.5',
+        'stroke-dasharray': '5 5',
+        opacity: '0.45'
+      });
+      tourPathLayer.appendChild(poly);
+    }
+
+    function matchesFilter(topic) {
+      const regionOk = state.activeFilter === 'all' || topic.region === state.activeFilter;
+      if (!regionOk) return false;
+      if (!state.searchQuery.trim()) return true;
+      const q = state.searchQuery.toLowerCase();
+      return (
+        topic.title.toLowerCase().includes(q) ||
+        topic.en.toLowerCase().includes(q) ||
+        topic.summary.toLowerCase().includes(q) ||
+        topic.subRegion.toLowerCase().includes(q)
+      );
+    }
+
+    function renderNodes() {
+      nodesLayer.innerHTML = '';
+      const activeTourTopic = state.tourActive ? sortedTourTopics[state.tourIndex] : null;
+
+      TOPICS.forEach(topic => {
+        const visible = matchesFilter(topic);
+        const isMastered = state.masteredIds.has(topic.id);
+        const isTourTarget = activeTourTopic && activeTourTopic.id === topic.id;
+        const isNeighbor = state.hoveredNodeId && (
+          state.hoveredNodeId === topic.id ||
+          topic.connections.includes(state.hoveredNodeId)
+        );
+
+        const g = createSvgEl('g', {
+          class: 'map-node',
+          transform: `translate(${topic.x}, ${topic.y})`,
+          opacity: visible ? (state.hoveredNodeId && !isNeighbor ? '0.35' : '1') : '0.15'
+        });
+
+        // Tour active pulsing beacon
+        if (isTourTarget) {
+          const pulse = createSvgEl('circle', {
+            r: '44',
+            fill: 'none',
+            stroke: '#fbbf24',
+            'stroke-width': '3.5',
+            class: 'active-tour-ring'
+          });
+          g.appendChild(pulse);
+        }
+
+        // Ambient Halo
+        const halo = createSvgEl('circle', {
+          r: '34',
+          fill: topic.color,
+          opacity: isNeighbor ? '0.35' : '0.16',
+          class: 'node-halo'
+        });
+        g.appendChild(halo);
+
+        // Main Node Card Pill
+        const cardW = 196;
+        const cardH = 56;
+        const rect = createSvgEl('rect', {
+          x: -cardW / 2,
+          y: -cardH / 2,
+          width: cardW,
+          height: cardH,
+          rx: 16,
+          fill: '#0f172a',
+          stroke: isTourTarget ? '#fbbf24' : (isMastered ? '#34d399' : topic.color),
+          'stroke-width': isTourTarget || isMastered ? '2.6' : '1.8'
+        });
+        g.appendChild(rect);
+
+        // Left Accent Dot / Order Number
+        const badgeCircle = createSvgEl('circle', {
+          cx: -cardW / 2 + 22,
+          cy: 0,
+          r: 12,
+          fill: topic.color,
+          'fill-opacity': '0.22'
+        });
+        g.appendChild(badgeCircle);
+
+        const orderTxt = createSvgEl('text', {
+          x: -cardW / 2 + 22,
+          y: 4,
+          'text-anchor': 'middle',
+          fill: topic.color,
+          'font-size': '11',
+          'font-weight': '800',
+          'font-family': 'JetBrains Mono, monospace'
+        });
+        orderTxt.textContent = topic.tourOrder;
+        g.appendChild(orderTxt);
+
+        // Chinese Title
+        const titleTxt = createSvgEl('text', {
+          x: -cardW / 2 + 42,
+          y: -3,
+          fill: '#f8fafc',
+          'font-size': '12.5',
+          'font-weight': '700'
+        });
+        titleTxt.textContent = topic.title.length > 11 ? topic.title.slice(0, 11) + '…' : topic.title;
+        g.appendChild(titleTxt);
+
+        // English Subtitle
+        const enTxt = createSvgEl('text', {
+          x: -cardW / 2 + 42,
+          y: 13,
+          fill: '#94a3b8',
+          'font-size': '9.5',
+          'font-family': 'Inter, sans-serif'
+        });
+        enTxt.textContent = topic.en.length > 22 ? topic.en.slice(0, 21) + '…' : topic.en;
+        g.appendChild(enTxt);
+
+        // Mastered Checkmark Badge
+        if (isMastered) {
+          const checkBg = createSvgEl('circle', {
+            cx: cardW / 2 - 4,
+            cy: -cardH / 2 + 4,
+            r: 10,
+            fill: '#10b981',
+            stroke: '#090d16',
+            'stroke-width': '2'
+          });
+          g.appendChild(checkBg);
+
+          const checkMark = createSvgEl('text', {
+            x: cardW / 2 - 4,
+            y: -cardH / 2 + 8,
+            'text-anchor': 'middle',
+            fill: '#052e16',
+            'font-size': '11',
+            'font-weight': '900'
+          });
+          checkMark.textContent = '✓';
+          g.appendChild(checkMark);
+        }
+
+        // Interaction Events
+        g.addEventListener('mouseenter', () => {
+          state.hoveredNodeId = topic.id;
+          renderConnections();
+          renderNodes();
+        });
+        g.addEventListener('mouseleave', () => {
+          state.hoveredNodeId = null;
+          renderConnections();
+          renderNodes();
+        });
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openTopicModal(topic.id);
+        });
+
+        nodesLayer.appendChild(g);
+      });
+    }
+
+    /**
+     * 4. PAN & ZOOM INTERACTION HANDLERS (Mouse & Touch)
+     */
+    const viewport = document.getElementById('map-viewport');
+    let movedDuringDrag = false;
+
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      state.isDragging = true;
+      movedDuringDrag = false;
+      state.dragStart = { x: e.clientX - state.transform.x, y: e.clientY - state.transform.y };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!state.isDragging) return;
+      movedDuringDrag = true;
+      state.transform.x = e.clientX - state.dragStart.x;
+      state.transform.y = e.clientY - state.dragStart.y;
+      applyTransform(false);
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.isDragging = false;
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+      const newK = Math.max(0.24, Math.min(2.2, state.transform.k * zoomFactor));
+      const rect = viewport.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      state.transform.x = mx - (mx - state.transform.x) * (newK / state.transform.k);
+      state.transform.y = my - (my - state.transform.y) * (newK / state.transform.k);
+      state.transform.k = newK;
+      applyTransform(false);
+    }, { passive: false });
+
+    // Touch Pan & Pinch Zoom
+    let lastTouchDist = null;
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        state.isDragging = true;
+        state.dragStart = {
+          x: e.touches[0].clientX - state.transform.x,
+          y: e.touches[0].clientY - state.transform.y
+        };
+      } else if (e.touches.length === 2) {
+        state.isDragging = false;
+        lastTouchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    viewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && state.isDragging) {
+        state.transform.x = e.touches[0].clientX - state.dragStart.x;
+        state.transform.y = e.touches[0].clientY - state.dragStart.y;
+        applyTransform(false);
+      } else if (e.touches.length === 2 && lastTouchDist) {
+        e.preventDefault();
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const factor = dist / lastTouchDist;
+        lastTouchDist = dist;
+        const newK = Math.max(0.24, Math.min(2.2, state.transform.k * factor));
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        state.transform.x = cx - (cx - state.transform.x) * (newK / state.transform.k);
+        state.transform.y = cy - (cy - state.transform.y) * (newK / state.transform.k);
+        state.transform.k = newK;
+        applyTransform(false);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchend', () => {
+      state.isDragging = false;
+      lastTouchDist = null;
+    });
+
+    // Toolbar Zoom Buttons
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      const newK = Math.min(2.2, state.transform.k * 1.25);
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      state.transform.x = cx - (cx - state.transform.x) * (newK / state.transform.k);
+      state.transform.y = cy - (cy - state.transform.y) * (newK / state.transform.k);
+      state.transform.k = newK;
+      applyTransform(true);
+    });
+
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      const newK = Math.max(0.24, state.transform.k * 0.8);
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      state.transform.x = cx - (cx - state.transform.x) * (newK / state.transform.k);
+      state.transform.y = cy - (cy - state.transform.y) * (newK / state.transform.k);
+      state.transform.k = newK;
+      applyTransform(true);
+    });
+
+    document.getElementById('btn-reset-view').addEventListener('click', () => fitMapToScreen(true));
+
+    /**
+     * 5. SIDEBAR ATLAS & SEARCH FILTERING
+     */
+    const sidebarEl = document.getElementById('atlas-sidebar');
+    document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+      sidebarEl.classList.toggle('-translate-x-[115%]');
+    });
+    document.getElementById('btn-close-sidebar').addEventListener('click', () => {
+      sidebarEl.classList.add('-translate-x-[115%]');
+    });
+
+    function renderSidebar() {
+      const container = document.getElementById('sidebar-list');
+      container.innerHTML = '';
+
+      const groups = [
+        { key: 'origins', label: '起源与历史' },
+        { key: 'foundations', label: '数学基础' },
+        { key: 'pure', label: '纯粹数学' },
+        { key: 'applied', label: '应用数学' }
+      ];
+
+      groups.forEach(grp => {
+        const items = TOPICS.filter(t => t.region === grp.key && matchesFilter(t));
+        if (items.length === 0) return;
+
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">${grp.label} (${items.length})</div>`;
+        const list = document.createElement('div');
+        list.className = 'space-y-1 mt-1';
+
+        items.forEach(item => {
+          const isMastered = state.masteredIds.has(item.id);
+          const btn = document.createElement('button');
+          btn.className = 'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs hover:bg-slate-800/90 text-slate-200 transition';
+          btn.innerHTML = `
+            <span class="flex items-center gap-2 truncate">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${item.color}"></span>
+              <span class="truncate font-medium">${item.tourOrder}. ${item.title}</span>
+            </span>
+            ${isMastered ? '<span class="text-emerald-400 font-bold text-xs">✓</span>' : `<span class="text-[10px] font-mono-code text-slate-500">${item.timestamp}</span>`}
+          `;
+          btn.addEventListener('click', () => {
+            focusOnPoint(item.x, item.y, 1.0);
+            openTopicModal(item.id);
+          });
+          list.appendChild(btn);
+        });
+        sec.appendChild(list);
+        container.appendChild(sec);
+      });
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      document.getElementById('sidebar-search-input').value = e.target.value;
+      renderNodes();
+      renderSidebar();
+    });
+
+    document.getElementById('sidebar-search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      document.getElementById('search-input').value = e.target.value;
+      renderNodes();
+      renderSidebar();
+    });
+
+    document.querySelectorAll('.filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach(p => {
+          p.classList.remove('active', 'bg-sky-500/20', 'text-sky-300', 'border-sky-400/40');
+          p.classList.add('text-slate-300', 'border-transparent');
+        });
+        pill.classList.add('active', 'bg-sky-500/20', 'text-sky-300', 'border-sky-400/40');
+        pill.classList.remove('text-slate-300', 'border-transparent');
+        state.activeFilter = pill.dataset.filter;
+        renderNodes();
+        renderSidebar();
+      });
+    });
+
+    document.getElementById('btn-toggle-links').addEventListener('click', (e) => {
+      state.showLinks = !state.showLinks;
+      const btn = e.currentTarget;
+      btn.classList.toggle('opacity-50', !state.showLinks);
+      renderConnections();
+    });
+
+    /**
+     * 6. GUIDED VIDEO TOUR MODE
+     */
+    const tourBanner = document.getElementById('tour-banner');
+
+    function updateTourStep() {
+      const topic = sortedTourTopics[state.tourIndex];
+      document.getElementById('tour-step-badge').textContent = `${state.tourIndex + 1} / ${sortedTourTopics.length}`;
+      document.getElementById('tour-time-badge').textContent = `视频时间轴 ${topic.timestamp}`;
+      document.getElementById('tour-region-badge').textContent = topic.subRegion;
+      document.getElementById('tour-title').textContent = topic.title;
+      document.getElementById('tour-desc').textContent = topic.summary;
+
+      focusOnPoint(topic.x, topic.y, 0.98);
+      renderTourPath();
+      renderNodes();
+    }
+
+    document.getElementById('btn-start-tour').addEventListener('click', () => {
+      state.tourActive = true;
+      state.tourIndex = 0;
+      tourBanner.classList.remove('translate-y-[140%]', 'opacity-0');
+      updateTourStep();
+    });
+
+    document.getElementById('btn-exit-tour').addEventListener('click', () => {
+      state.tourActive = false;
+      tourBanner.classList.add('translate-y-[140%]', 'opacity-0');
+      renderTourPath();
+      renderNodes();
+      fitMapToScreen(true);
+    });
+
+    document.getElementById('btn-tour-prev').addEventListener('click', () => {
+      state.tourIndex = (state.tourIndex - 1 + sortedTourTopics.length) % sortedTourTopics.length;
+      updateTourStep();
+    });
+
+    document.getElementById('btn-tour-next').addEventListener('click', () => {
+      state.tourIndex = (state.tourIndex + 1) % sortedTourTopics.length;
+      updateTourStep();
+    });
+
+    document.getElementById('btn-tour-inspect').addEventListener('click', () => {
+      const topic = sortedTourTopics[state.tourIndex];
+      openTopicModal(topic.id);
+    });
+
+    /**
+     * 7. KNOWLEDGE POPUP MODAL & BESPOKE INTERACTIVE VISUALIZATION LAB (ALL 37 TOPICS)
+     */
+    const modalEl = document.getElementById('knowledge-modal');
+    const vizCanvas = document.getElementById('topic-viz-canvas');
+    const vizControls = document.getElementById('viz-controls');
+
+    function updateModalMasteryButton(topicId) {
+      const btn = document.getElementById('btn-toggle-mastered');
+      const label = document.getElementById('mastered-btn-label');
+      const isMastered = state.masteredIds.has(topicId);
+      if (isMastered) {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 transition';
+        label.textContent = '已掌握 ✓';
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition';
+        label.textContent = '标记已掌握';
+      }
+    }
+
+    document.getElementById('btn-toggle-mastered').addEventListener('click', () => {
+      if (!state.selectedTopicId) return;
+      if (state.masteredIds.has(state.selectedTopicId)) {
+        state.masteredIds.delete(state.selectedTopicId);
+      } else {
+        state.masteredIds.add(state.selectedTopicId);
+      }
+      saveMastered();
+    });
+
+    function closeTopicModal() {
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+      state.selectedTopicId = null;
+      if (state.vizAnimId) {
+        cancelAnimationFrame(state.vizAnimId);
+        state.vizAnimId = null;
+      }
+    }
+
+    document.getElementById('btn-close-modal').addEventListener('click', closeTopicModal);
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) closeTopicModal();
+    });
+
+    function openTopicModal(topicId) {
+      const topic = topicMap.get(topicId);
+      if (!topic) return;
+      state.selectedTopicId = topicId;
+
+      const regInfo = REGIONS[topic.region];
+      const catBadge = document.getElementById('modal-category-badge');
+      catBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${regInfo.badgeBg}`;
+      catBadge.textContent = topic.subRegion;
+
+      document.getElementById('modal-timestamp').textContent = `视频时间 ${topic.timestamp}`;
+      document.getElementById('modal-en-name').textContent = topic.en;
+      document.getElementById('modal-title').textContent = `${topic.tourOrder}. ${topic.title}`;
+      document.getElementById('modal-summary').textContent = topic.summary;
+      document.getElementById('modal-example').textContent = topic.example;
+      document.getElementById('modal-formula-box').textContent = topic.formula;
+
+      updateModalMasteryButton(topicId);
+
+      // Connected Nodes Pills
+      const connBox = document.getElementById('modal-connections');
+      connBox.innerHTML = '';
+      topic.connections.forEach(cid => {
+        const target = topicMap.get(cid);
+        if (!target) return;
+        const chip = document.createElement('button');
+        chip.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition';
+        chip.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${target.color}"></span><span>${target.title}</span><span>→</span>`;
+        chip.addEventListener('click', () => {
+          focusOnPoint(target.x, target.y, 0.98);
+          openTopicModal(target.id);
+        });
+        connBox.appendChild(chip);
+      });
+
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+
+      // Launch Interactive Canvas Visualization for this topic
+      requestAnimationFrame(() => startTopicVisualization(topic));
+    }
+
+    /**
+     * BESPOKE INTERACTIVE CANVAS SIMULATIONS FOR ALL 37 TOPICS
+     */
+    function startTopicVisualization(topic) {
+      if (state.vizAnimId) {
+        cancelAnimationFrame(state.vizAnimId);
+        state.vizAnimId = null;
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = vizCanvas.parentElement.getBoundingClientRect();
+      vizCanvas.width = rect.width * dpr;
+      vizCanvas.height = rect.height * dpr;
+      const ctx = vizCanvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const W = rect.width;
+      const H = rect.height;
+
+      vizControls.innerHTML = '';
+      document.getElementById('viz-title').textContent = `🔬 交互实验室 · ${topic.title}`;
+
+      let t = 0;
+
+      // Helper for adding slider control
+      function addSlider(label, min, max, step, val, onChange) {
+        const wrap = document.createElement('label');
+        wrap.className = 'flex items-center gap-2 text-slate-300 flex-1 min-w-[160px]';
+        const valSpan = document.createElement('span');
+        valSpan.className = 'font-mono-code text-sky-300 font-bold';
+        valSpan.textContent = val;
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.min = min;
+        input.max = max;
+        input.step = step;
+        input.value = val;
+        input.className = 'flex-1 accent-sky-400 cursor-pointer';
+        input.addEventListener('input', () => {
+          valSpan.textContent = input.value;
+          onChange(parseFloat(input.value));
+        });
+        wrap.innerHTML = `<span class="shrink-0">${label}:</span>`;
+        wrap.appendChild(input);
+        wrap.appendChild(valSpan);
+        vizControls.appendChild(wrap);
+        return input;
+      }
+
+      function addButton(text, onClick) {
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 font-semibold transition';
+        btn.textContent = text;
+        btn.addEventListener('click', onClick);
+        vizControls.appendChild(btn);
+        return btn;
+      }
+
+      // Dispatch per topic vizType
+      switch (topic.vizType) {
+        case 'monte_carlo_pi': {
+          let inside = 0, total = 0;
+          const pts = [];
+          const size = Math.min(W, H) - 36;
+          const ox = (W - size) / 2, oy = (H - size) / 2;
+
+          function spawnBatch(n = 25) {
+            for (let i = 0; i < n; i++) {
+              const rx = Math.random() * 2 - 1;
+              const ry = Math.random() * 2 - 1;
+              const isIn = rx * rx + ry * ry <= 1;
+              if (isIn) inside++;
+              total++;
+              if (pts.length < 1800) pts.push({ rx, ry, isIn });
+            }
+          }
+          addButton('撒 +200 随机点', () => spawnBatch(200));
+          addButton('清空重测', () => { inside = 0; total = 0; pts.length = 0; });
+
+          function loop() {
+            spawnBatch(4);
+            ctx.clearRect(0, 0, W, H);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(ox, oy, size, size);
+            ctx.beginPath();
+            ctx.arc(ox + size / 2, oy + size / 2, size / 2, 0, Math.PI * 2);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.stroke();
+
+            pts.forEach(p => {
+              ctx.fillStyle = p.isIn ? '#34d399' : '#f43f5e';
+              ctx.fillRect(ox + (p.rx + 1) * 0.5 * size, oy + (p.ry + 1) * 0.5 * size, 2.2, 2.2);
+            });
+
+            const est = total > 0 ? (4 * inside / total).toFixed(5) : '0.00000';
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 12px JetBrains Mono, monospace';
+            ctx.fillText(`N=${total}  π ≈ ${est}`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'calculus_lab': {
+          let xVal = 1.0;
+          addSlider('采样点 x', -2.2, 2.2, 0.05, xVal, v => { xVal = v; });
+          const f = x => 0.35 * x * x * x - 0.9 * x + 1.4;
+          const df = x => 1.05 * x * x - 0.9;
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H * 0.62, scale = 42;
+
+            // Axes
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(W - 20, cy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx, 15); ctx.lineTo(cx, H - 15); ctx.stroke();
+
+            // Shaded Integral from -1.5 to xVal
+            const startX = -1.5;
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
+            ctx.beginPath();
+            ctx.moveTo(cx + startX * scale, cy);
+            const steps = 60;
+            for (let i = 0; i <= steps; i++) {
+              const xx = startX + (xVal - startX) * (i / steps);
+              ctx.lineTo(cx + xx * scale, cy - f(xx) * scale);
+            }
+            ctx.lineTo(cx + xVal * scale, cy);
+            ctx.closePath();
+            ctx.fill();
+
+            // Function Curve
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let px = 20; px < W - 20; px += 2) {
+              const xx = (px - cx) / scale;
+              const yy = cy - f(xx) * scale;
+              if (px === 20) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+            }
+            ctx.stroke();
+
+            // Tangent Line at xVal
+            const y0 = f(xVal), slope = df(xVal);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + (xVal - 1.2) * scale, cy - (y0 - 1.2 * slope) * scale);
+            ctx.lineTo(cx + (xVal + 1.2) * scale, cy - (y0 + 1.2 * slope) * scale);
+            ctx.stroke();
+
+            // Point
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(cx + xVal * scale, cy - y0 * scale, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`导数斜率 f'(${xVal.toFixed(2)}) = ${slope.toFixed(2)}`, 14, 22);
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillText(`阴影面积 = ∫ f(x)dx`, 14, 40);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'lorenz_chaos': {
+          let pts1 = [], pts2 = [];
+          function resetLorenz(delta = 0.001) {
+            pts1 = [{ x: 0.1, y: 0, z: 0 }];
+            pts2 = [{ x: 0.1 + delta, y: 0, z: 0 }];
+          }
+          resetLorenz(0.001);
+          addButton('微调初始值 Δx = 0.001', () => resetLorenz(0.001));
+          addButton('极微扰动 Δx = 0.00001', () => resetLorenz(0.00001));
+
+          function stepLorenz(arr) {
+            const p = arr[arr.length - 1];
+            const dt = 0.006, sigma = 10, rho = 28, beta = 8 / 3;
+            const nx = p.x + sigma * (p.y - p.x) * dt;
+            const ny = p.y + (p.x * (rho - p.z) - p.y) * dt;
+            const nz = p.z + (p.x * p.y - beta * p.z) * dt;
+            arr.push({ x: nx, y: ny, z: nz });
+            if (arr.length > 750) arr.shift();
+          }
+
+          function drawTrail(arr, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            arr.forEach((p, idx) => {
+              const sx = W / 2 + p.x * 6.5;
+              const sy = H - 22 - p.z * 4.2;
+              if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            });
+            ctx.stroke();
+          }
+
+          function loop() {
+            for (let i = 0; i < 3; i++) { stepLorenz(pts1); stepLorenz(pts2); }
+            ctx.clearRect(0, 0, W, H);
+            drawTrail(pts1, '#38bdf8');
+            drawTrail(pts2, '#f43f5e');
+            const p1 = pts1[pts1.length - 1], p2 = pts2[pts2.length - 1];
+            const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y, p1.z - p2.z);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`轨迹间距 Δ = ${dist.toFixed(2)} (蓝色 vs 红色)`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'koch_fractal': {
+          let depth = 3;
+          addSlider('分形迭代层级', 0, 5, 1, depth, v => { depth = v; });
+
+          function koch(p1, p2, d) {
+            if (d === 0) {
+              ctx.lineTo(p2.x, p2.y);
+              return;
+            }
+            const dx = (p2.x - p1.x) / 3;
+            const dy = (p2.y - p1.y) / 3;
+            const a = { x: p1.x + dx, y: p1.y + dy };
+            const b = { x: p1.x + 2 * dx, y: p1.y + 2 * dy };
+            const angle = -Math.PI / 3;
+            const peak = {
+              x: a.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+              y: a.y + dx * Math.sin(angle) + dy * Math.cos(angle)
+            };
+            koch(p1, a, d - 1);
+            koch(a, peak, d - 1);
+            koch(peak, b, d - 1);
+            koch(b, p2, d - 1);
+          }
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const r = Math.min(W, H) * 0.36;
+            const cx = W / 2, cy = H / 2 + 12;
+            const p1 = { x: cx + r * Math.cos(-Math.PI / 2), y: cy + r * Math.sin(-Math.PI / 2) };
+            const p2 = { x: cx + r * Math.cos(Math.PI / 6), y: cy + r * Math.sin(Math.PI / 6) };
+            const p3 = { x: cx + r * Math.cos(5 * Math.PI / 6), y: cy + r * Math.sin(5 * Math.PI / 6) };
+
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            koch(p1, p2, depth);
+            koch(p2, p3, depth);
+            koch(p3, p1, depth);
+            ctx.stroke();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`边数 = ${3 * Math.pow(4, depth)}  (自相似维度 ≈ 1.2619)`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'topology_morph': {
+          let morph = 0.5;
+          addSlider('连续形变 (0=咖啡杯 → 1=甜甜圈)', 0, 1, 0.01, morph, v => { morph = v; });
+
+          function loop() {
+            t += 0.02;
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 8;
+
+            // Morph body width & cup height into a symmetric torus
+            const cupBodyW = 46 * (1 - morph);
+            const cupBodyH = 68 * (1 - morph);
+            const handleRx = 32 + morph * 26;
+            const handleRy = 34 + morph * 24;
+            const handleOx = (34 * (1 - morph));
+
+            // Draw Torus / Handle Ring (Always 1 topological hole!)
+            ctx.save();
+            ctx.translate(cx + handleOx, cy);
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 16 + morph * 8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, handleRx, handleRy, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, handleRx, handleRy, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Cup cylinder shrinking smoothly into the torus wall
+            if (morph < 0.98) {
+              ctx.fillStyle = '#065f46';
+              ctx.strokeStyle = '#34d399';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.roundRect(cx - 46, cy - cupBodyH / 2, cupBodyW * 1.45, cupBodyH, 12);
+              ctx.fill();
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`拓扑不变量：洞的数量 (亏格 g) = 1`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'unit_circle_trig': {
+          let deg = 38;
+          addSlider('角度 θ (°)', 0, 360, 1, deg, v => { deg = v; });
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const cx = W * 0.38, cy = H * 0.54, R = Math.min(W, H) * 0.34;
+            const rad = (deg * Math.PI) / 180;
+            const px = cx + R * Math.cos(rad);
+            const py = cy - R * Math.sin(rad);
+
+            // Axes & Circle
+            ctx.strokeStyle = '#334155';
+            ctx.beginPath(); ctx.moveTo(cx - R - 20, cy); ctx.lineTo(cx + R + 20, cy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx, cy - R - 20); ctx.lineTo(cx, cy + R + 20); ctx.stroke();
+            ctx.strokeStyle = '#475569';
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+            // Adjacent (cos)
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, cy); ctx.stroke();
+
+            // Opposite (sin)
+            ctx.strokeStyle = '#f43f5e';
+            ctx.beginPath(); ctx.moveTo(px, cy); ctx.lineTo(px, py); ctx.stroke();
+
+            // Hypotenuse (1)
+            ctx.strokeStyle = '#fbbf24';
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`cos(${deg}°) = 邻边/斜边 = ${Math.cos(rad).toFixed(3)}`, W * 0.62, H * 0.36);
+            ctx.fillStyle = '#fb7185';
+            ctx.fillText(`sin(${deg}°) = 对边/斜边 = ${Math.sin(rad).toFixed(3)}`, W * 0.62, H * 0.52);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText(`斜边 (半径) = 1.000`, W * 0.62, H * 0.68);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'complex_plane': {
+          let rotDeg = 90;
+          addSlider('旋转角 (× e^iθ)', 0, 360, 5, rotDeg, v => { rotDeg = v; });
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 6, scale = 55;
+            ctx.strokeStyle = '#334155';
+            ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(W - 30, cy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx, 25); ctx.lineTo(cx, H - 25); ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '11px JetBrains Mono, monospace';
+            ctx.fillText('实轴 Real (Re)', W - 115, cy - 8);
+            ctx.fillText('虚轴 Imaginary (Im)', cx + 8, 36);
+
+            // Base complex number z = 1.5 + 0.8i
+            const a = 1.5, b = 0.8;
+            const rad = (rotDeg * Math.PI) / 180;
+            const ra = a * Math.cos(rad) - b * Math.sin(rad);
+            const rb = a * Math.sin(rad) + b * Math.cos(rad);
+
+            // Original vector
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + a * scale, cy - b * scale); ctx.stroke();
+
+            // Rotated vector
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + ra * scale, cy - rb * scale); ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(cx + ra * scale, cy - rb * scale, 5, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(`z' = ${ra.toFixed(2)} + ${rb.toFixed(2)}i`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'matrix_transform': {
+          let shear = 0.6;
+          addSlider('矩阵剪切变换参数', -1.2, 1.2, 0.05, shear, v => { shear = v; });
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 8, s = 34;
+
+            // Transformed grid
+            ctx.strokeStyle = 'rgba(20, 184, 166, 0.28)';
+            ctx.lineWidth = 1;
+            for (let i = -4; i <= 4; i++) {
+              ctx.beginPath();
+              ctx.moveTo(cx + (-4 + shear * i) * s, cy - i * s);
+              ctx.lineTo(cx + (4 + shear * i) * s, cy - i * s);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(cx + (i + shear * -4) * s, cy - (-4) * s);
+              ctx.lineTo(cx + (i + shear * 4) * s, cy - 4 * s);
+              ctx.stroke();
+            }
+
+            // Basis vectors i-hat & j-hat
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + s, cy); ctx.stroke();
+
+            ctx.strokeStyle = '#34d399';
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + shear * s, cy - s); ctx.stroke();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`矩阵 [[1, ${shear.toFixed(2)}], [0, 1]] 变换空间网格`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'gradient_descent': {
+          let bx = -2.1;
+          let lr = 0.08;
+          addSlider('学习率 η', 0.02, 0.25, 0.01, lr, v => { lr = v; });
+          addButton('重置小球到山坡顶部', () => { bx = -2.1; });
+
+          const loss = x => 0.35 * x * x + 0.4 * Math.sin(2.5 * x) + 0.6;
+          const dLoss = x => 0.7 * x + 1.0 * Math.cos(2.5 * x);
+
+          function loop() {
+            bx = bx - lr * dLoss(bx) * 0.25;
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H * 0.82, sx = 55, sy = 55;
+
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let px = 20; px < W - 20; px += 2) {
+              const xx = (px - cx) / sx;
+              const yy = cy - loss(xx) * sy;
+              if (px === 20) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+            }
+            ctx.stroke();
+
+            const by = cy - loss(bx) * sy;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(cx + bx * sx, by - 6, 7, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`当前位置 x = ${bx.toFixed(3)}, 损失值 L(x) = ${loss(bx).toFixed(3)}`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'galton_board': {
+          const bins = 13;
+          const counts = new Array(bins).fill(0);
+          addButton('清空直方图', () => counts.fill(0));
+
+          function dropBall() {
+            let pos = 0;
+            for (let i = 0; i < bins - 1; i++) {
+              if (Math.random() > 0.5) pos++;
+            }
+            counts[pos]++;
+          }
+
+          function loop() {
+            for (let i = 0; i < 4; i++) dropBall();
+            ctx.clearRect(0, 0, W, H);
+            const maxC = Math.max(10, ...counts);
+            const barW = (W - 80) / bins;
+
+            counts.forEach((c, i) => {
+              const bh = (c / maxC) * (H - 65);
+              ctx.fillStyle = '#f43f5e';
+              ctx.fillRect(40 + i * barW + 2, H - 25 - bh, barW - 4, bh);
+            });
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`中心极限定理：随机二项分布收敛为正态钟形曲线`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        case 'curved_triangle': {
+          let curvature = 0.85;
+          addSlider('空间正曲率 (0=平面 → 1=球面)', 0, 1, 0.05, curvature, v => { curvature = v; });
+
+          function loop() {
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 12, r = 82;
+
+            // Sphere circle
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+            // Curved Triangle
+            const top = { x: cx, y: cy - r * 0.72 };
+            const left = { x: cx - r * 0.68, y: cy + r * 0.48 };
+            const right = { x: cx + r * 0.68, y: cy + r * 0.48 };
+            const bulge = curvature * 28;
+
+            ctx.strokeStyle = '#34d399';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(top.x, top.y);
+            ctx.quadraticCurveTo(cx - r * 0.45 - bulge, cy - 8, left.x, left.y);
+            ctx.quadraticCurveTo(cx, cy + r * 0.55 + bulge, right.x, right.y);
+            ctx.quadraticCurveTo(cx + r * 0.45 + bulge, cy - 8, top.x, top.y);
+            ctx.fill();
+            ctx.stroke();
+
+            const angleSum = Math.round(180 + curvature * 90);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '12px JetBrains Mono, monospace';
+            ctx.fillText(`三角形内角和 = ${angleSum}° ${angleSum > 180 ? '(> 180° 非欧几何)' : '(= 180° 欧氏平面)'}`, 14, 22);
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+
+        // Rich animated visualizations for all remaining 26 topics
+        default: {
+          let param = 50;
+          addSlider('动态参数调节', 10, 100, 5, param, v => { param = v; });
+
+          function loop() {
+            t += 0.03 * (param / 50);
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 6;
+
+            if (topic.vizType === 'tally' || topic.vizType === 'number_line_hops' || topic.vizType === 'real_zoom') {
+              ctx.strokeStyle = '#475569';
+              ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(W - 30, cy); ctx.stroke();
+              const count = Math.floor(param / 10) + 3;
+              for (let i = 0; i < count; i++) {
+                const x = 50 + (i / (count - 1)) * (W - 100);
+                ctx.fillStyle = topic.color;
+                ctx.beginPath(); ctx.arc(x, cy, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '11px JetBrains Mono, monospace';
+                ctx.fillText(topic.vizType === 'real_zoom' ? (i * 0.314).toFixed(2) : `${i + 1}`, x - 10, cy + 20);
+              }
+              const hopX = 50 + ((Math.sin(t) + 1) / 2) * (W - 100);
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath(); ctx.arc(hopX, cy - 18, 6, 0, Math.PI * 2); ctx.fill();
+            } else if (topic.vizType === 'prime_sieve') {
+              const primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+              for (let n = 1; n <= 30; n++) {
+                const col = (n - 1) % 10;
+                const row = Math.floor((n - 1) / 10);
+                const bx = 48 + col * ((W - 96) / 9);
+                const by = 58 + row * 56;
+                const isP = primes.includes(n);
+                ctx.fillStyle = isP ? '#0ea5e9' : '#1e293b';
+                ctx.beginPath(); ctx.arc(bx, by, 16, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = isP ? '#ffffff' : '#64748b';
+                ctx.font = 'bold 11px JetBrains Mono, monospace';
+                ctx.fillText(n, bx - (n > 9 ? 7 : 4), by + 4);
+              }
+              ctx.fillStyle = '#38bdf8';
+              ctx.font = '12px JetBrains Mono, monospace';
+              ctx.fillText('蓝色高亮为素数（注意 1 不是素数）', 14, 22);
+            } else if (topic.vizType === 'modular_clock' || topic.vizType === 'rsa_crypto') {
+              const mod = 12;
+              const r = 74;
+              ctx.strokeStyle = '#334155';
+              ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+              const activeIdx = Math.floor(t * 2) % mod;
+              for (let i = 0; i < mod; i++) {
+                const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
+                const px = cx + r * Math.cos(ang), py = cy + r * Math.sin(ang);
+                ctx.fillStyle = i === activeIdx ? '#fb923c' : '#334155';
+                ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.fillText(i, px - 4, py + 3);
+              }
+              ctx.fillStyle = '#fb923c';
+              ctx.font = '12px JetBrains Mono, monospace';
+              ctx.fillText(`模 12 同余时钟算术: 当前余数 ≡ ${activeIdx} (mod 12)`, 14, 22);
+            } else if (topic.vizType === 'neural_net' || topic.vizType === 'graph_network' || topic.vizType === 'category_arrows' || topic.vizType === 'hasse_diagram') {
+              const layers = [[{ x: cx - 120, y: cy - 45 }, { x: cx - 120, y: cy + 45 }], [{ x: cx, y: cy - 60 }, { x: cx, y: cy }, { x: cx, y: cy + 60 }], [{ x: cx + 120, y: cy - 30 }, { x: cx + 120, y: cy + 30 }]];
+              layers[0].forEach(a => layers[1].forEach(b => {
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+              }));
+              layers[1].forEach(a => layers[2].forEach(b => {
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+              }));
+              layers.flat().forEach((n, idx) => {
+                const pulse = 8 + Math.sin(t * 2 + idx) * 2.5;
+                ctx.fillStyle = topic.color;
+                ctx.beginPath(); ctx.arc(n.x, n.y, pulse, 0, Math.PI * 2); ctx.fill();
+              });
+            } else if (topic.vizType === 'vector_field' || topic.vizType === 'phase_portrait' || topic.vizType === 'conformal_grid') {
+              for (let x = 45; x < W - 30; x += 34) {
+                for (let y = 40; y < H - 20; y += 30) {
+                  const dx = x - cx, dy = y - cy;
+                  const ang = Math.atan2(dy, dx) + Math.PI / 2 + Math.sin(t) * 0.4;
+                  ctx.strokeStyle = '#06b6d4';
+                  ctx.beginPath();
+                  ctx.moveTo(x, y);
+                  ctx.lineTo(x + Math.cos(ang) * 14, y + Math.sin(ang) * 14);
+                  ctx.stroke();
+                }
+              }
+            } else {
+              // Harmonic wave / symmetry / Turing tape / SIR curve animation
+              ctx.strokeStyle = topic.color;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              for (let x = 25; x < W - 25; x += 3) {
+                const norm = (x - cx) / 90;
+                const y = cy + Math.sin(norm * 3 + t) * Math.cos(norm * 1.2 - t * 0.5) * (45 * (param / 65));
+                if (x === 25) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+              ctx.beginPath();
+              for (let x = 25; x < W - 25; x += 3) {
+                const norm = (x - cx) / 90;
+                const y = cy - Math.cos(norm * 2.5 - t) * 35;
+                if (x === 25) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+            }
+
+            state.vizAnimId = requestAnimationFrame(loop);
+          }
+          loop();
+          break;
+        }
+      }
+    }
+
+    /**
+     * 8. ACTIVE-RECALL FLASHCARDS & QUIZ MODAL
+     */
+    const studyModal = document.getElementById('study-modal');
+    const fcCardInner = document.getElementById('fc-card-inner');
+
+    document.getElementById('btn-open-study').addEventListener('click', () => {
+      studyModal.classList.remove('hidden');
+      studyModal.classList.add('flex');
+      renderFlashcard();
+      renderQuiz();
+    });
+
+    document.getElementById('btn-close-study').addEventListener('click', () => {
+      studyModal.classList.add('hidden');
+      studyModal.classList.remove('flex');
+    });
+
+    document.getElementById('tab-flashcards').addEventListener('click', () => {
+      document.getElementById('view-flashcards').classList.remove('hidden');
+      document.getElementById('view-quiz').classList.add('hidden');
+      document.getElementById('tab-flashcards').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition';
+      document.getElementById('tab-quiz').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 border border-transparent transition';
+    });
+
+    document.getElementById('tab-quiz').addEventListener('click', () => {
+      document.getElementById('view-quiz').classList.remove('hidden');
+      document.getElementById('view-flashcards').classList.add('hidden');
+      document.getElementById('tab-quiz').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition';
+      document.getElementById('tab-flashcards').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 border border-transparent transition';
+    });
+
+    document.getElementById('fc-card-wrapper').addEventListener('click', () => {
+      fcCardInner.classList.toggle('rotate-y-180');
+    });
+
+    function renderFlashcard() {
+      fcCardInner.classList.remove('rotate-y-180');
+      const topic = sortedTourTopics[state.flashcardIndex];
+      document.getElementById('fc-counter').textContent = `卡片 ${state.flashcardIndex + 1} / ${sortedTourTopics.length}`;
+      document.getElementById('fc-region').textContent = topic.subRegion;
+      document.getElementById('fc-en').textContent = topic.en;
+      document.getElementById('fc-front-title').textContent = topic.title;
+      document.getElementById('fc-back-summary').textContent = topic.summary;
+      document.getElementById('fc-back-example').textContent = topic.example;
+      document.getElementById('fc-back-formula').textContent = topic.formula;
+
+      const isMastered = state.masteredIds.has(topic.id);
+      const mBtn = document.getElementById('btn-fc-master');
+      mBtn.textContent = isMastered ? '已掌握 ✓' : '✓ 标记为已掌握';
+    }
+
+    document.getElementById('btn-fc-prev').addEventListener('click', () => {
+      state.flashcardIndex = (state.flashcardIndex - 1 + sortedTourTopics.length) % sortedTourTopics.length;
+      renderFlashcard();
+    });
+
+    document.getElementById('btn-fc-next').addEventListener('click', () => {
+      state.flashcardIndex = (state.flashcardIndex + 1) % sortedTourTopics.length;
+      renderFlashcard();
+    });
+
+    document.getElementById('btn-fc-master').addEventListener('click', () => {
+      const topic = sortedTourTopics[state.flashcardIndex];
+      if (state.masteredIds.has(topic.id)) {
+        state.masteredIds.delete(topic.id);
+      } else {
+        state.masteredIds.add(topic.id);
+      }
+      saveMastered();
+      renderFlashcard();
+    });
+
+    function renderQuiz() {
+      state.quizAnswered = false;
+      const item = QUIZ_BANK[state.quizIndex % QUIZ_BANK.length];
+      document.getElementById('quiz-progress').textContent = `第 ${(state.quizIndex % QUIZ_BANK.length) + 1} / ${QUIZ_BANK.length} 题`;
+      document.getElementById('quiz-score').textContent = `得分: ${state.quizScore}`;
+      document.getElementById('quiz-question').textContent = item.q;
+
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.add('hidden');
+
+      const optsBox = document.getElementById('quiz-options');
+      optsBox.innerHTML = '';
+
+      item.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-4 py-3 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 border border-slate-700 transition';
+        btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+        btn.addEventListener('click', () => {
+          if (state.quizAnswered) return;
+          state.quizAnswered = true;
+          const isCorrect = idx === item.answer;
+          if (isCorrect) {
+            state.quizScore += 10;
+            btn.className = 'w-full text-left px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400 transition';
+            fb.className = 'mt-4 p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed bg-emerald-950/70 border border-emerald-500/40 text-emerald-200';
+            fb.textContent = `🎉 回答正确！${item.explain}`;
+          } else {
+            btn.className = 'w-full text-left px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/25 text-rose-200 border border-rose-400 transition';
+            fb.className = 'mt-4 p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed bg-rose-950/70 border border-rose-500/40 text-rose-200';
+            fb.textContent = `💡 正确答案是 ${String.fromCharCode(65 + item.answer)}。${item.explain}`;
+          }
+          fb.classList.remove('hidden');
+          document.getElementById('quiz-score').textContent = `得分: ${state.quizScore}`;
+        });
+        optsBox.appendChild(btn);
+      });
+    }
+
+    document.getElementById('btn-quiz-next').addEventListener('click', () => {
+      state.quizIndex++;
+      renderQuiz();
+    });
+
+    /**
+     * 9. INITIALIZE APPLICATION
+     */
+    window.addEventListener('load', () => {
+      renderContinents();
+      renderConnections();
+      renderNodes();
+      renderSidebar();
+      updateMasteryUI();
+      fitMapToScreen(false);
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.selectedTopicId) {
+        const topic = topicMap.get(state.selectedTopicId);
+        if (topic) startTopicVisualization(topic);
+      }
+    });
+  </script>
+</body>
+</html>
