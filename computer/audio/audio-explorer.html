@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音频数据处理实验室</title>
+<meta name="claude:search" content="一张可交互的音频数据处理知识地图与动手实验室，讲解采样与量化、傅里叶分析、STFT 声谱图、Mel 与 MFCC、音频特征、节奏检测、变速变调、HPSS 分离和音频分类。每个概念都有可拖动参数、在浏览器里实时计算并能播放的演示，外观像一张带等高线和洋红路线的测绘地图。也可称为 librosa 学习路线、数字信号处理互动教程、音频 DSP 讲解。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#11303c);--pan:light-dark(#ffffff,#14303c);
+--ink:light-dark(#13242e,#e8f0ec);--mut:light-dark(#4b616c,#a3b8c0);--br:light-dark(#a8551b,#e39a5c);
+--mag:light-dark(#d6127e,#ff5cae);--blue:light-dark(#1f6f96,#6cc3e8);--och:light-dark(#9a7300,#e6c04a);
+--line:light-dark(rgba(19,36,46,.14),rgba(232,240,236,.16));--tint:light-dark(#eef4ee,#1a3946)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Overpass,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.12;margin:0 0 .55em;letter-spacing:-.01em}
+h1{font-size:clamp(36px,4.6vw,52px);line-height:1.05}
+h2{font-size:clamp(26px,3vw,38px);max-width:22em}
+h3{font-size:19px;line-height:1.3}
+p{margin:0 0 .9em;max-width:42em}
+ul,ol{padding-left:1.25em;margin:0 0 1em}
+li{margin-bottom:.3em}
+a{color:var(--mag);text-underline-offset:3px}
+sub,sup{line-height:0}
+code,.mono{font-family:"Overpass Mono",ui-monospace,Menlo,monospace;font-size:.86em}
+code{background:var(--tint);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--tint);padding:14px 16px;border-radius:10px;font:14px/1.6 "Overpass Mono",ui-monospace,Menlo,monospace;margin:0}
+pre code{background:none;padding:0;font-size:inherit}
+.cpw{position:relative;margin:0 0 1em}
+.cp{position:absolute;top:6px;right:6px;min-height:36px;padding:4px 12px;font-size:13px;border-width:1px}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea)}
+.small{font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+nav{background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:2px;padding:6px max(5vw,16px);white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
+nav a:hover{background:var(--sea)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:20}}
+button,select{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
+select{font-size:16px;border-radius:10px;padding:8px 12px}
+button:hover{background:var(--tint)}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+button.play{background:var(--ink);color:var(--bg)}
+button.play::before{content:"\25B6\FE0E";margin-right:.5em;font-size:.8em}
+button.play.on{background:var(--mag);border-color:var(--mag);color:#fff}
+button.play.on::before{content:"\25A0\FE0E"}
+button.play.ghost{background:var(--pan);color:var(--ink)}
+button.play.ghost.on{background:var(--mag);color:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:6px 14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+output{font-family:"Overpass Mono",monospace;color:var(--mag);font-weight:600;font-size:15px;white-space:nowrap}
+input[type=range]{width:100%;height:40px;accent-color:var(--mag);margin:0;background:transparent}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.file{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px dashed var(--ink);font-weight:600;font-size:15px;cursor:pointer;position:relative}
+.file:focus-within{outline:3px solid var(--mag);outline-offset:2px}
+.ctl{display:grid;gap:4px 20px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.ctl>div{display:grid;gap:2px;align-content:start}
+.ctl .seg{margin-top:4px}
+.mod{color:var(--br);font-weight:700;margin-bottom:.5em;font-size:15px}
+.lab{display:grid;gap:clamp(22px,3vw,52px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:1020px){.lab{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}}
+.pnl{background:var(--pan);border-radius:16px;padding:clamp(14px,2vw,22px);display:grid;gap:14px}
+.cv{display:block;width:100%;border-radius:8px;background:var(--bg)}
+.cap{font-size:14px;color:var(--mut);margin:-6px 0 0}
+.ro{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px 16px}
+.ro div{display:grid;align-content:start}
+.ro b{font-size:clamp(19px,2vw,24px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.ro span{font-size:13px;color:var(--mut);line-height:1.35}
+.ro .hot b{color:var(--mag)}
+.msg{margin:0;padding:10px 14px;border-radius:10px;background:var(--tint);font-size:15px;max-width:none}
+.msg.warn{background:color-mix(in srgb,var(--mag) 16%,var(--pan))}
+.fx{font-family:"Times New Roman",Georgia,"Noto Serif SC",serif;font-size:21px;padding:8px 0 14px;overflow-x:auto;white-space:nowrap}
+.fx i{font-style:italic}
+.steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:8px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;margin:0}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:14px;margin-top:1px}
+dl.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0 0 1em}
+dl.dl dt{font-weight:700}
+dl.dl dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chips span{background:var(--tint);padding:3px 10px;border-radius:999px;font-size:14px}
+/* hero */
+.hero{padding-top:clamp(18px,3vw,40px)}
+.hg{display:grid;gap:clamp(14px,2.5vw,34px);grid-template-columns:minmax(0,1fr);grid-template-areas:"hh" "hm" "hd"}
+@media(min-width:1000px){.hg{grid-template-columns:minmax(0,7fr) minmax(0,4fr);grid-template-areas:"hm hh" "hm hd";align-items:start}}
+.hh{grid-area:hh}.hm{grid-area:hm}.hd{grid-area:hd}
+.hh h1{margin-bottom:.3em}
+.lead{font-size:clamp(18px,1.6vw,20px);line-height:1.5}
+.mapw svg{display:block;width:100%;min-width:600px;height:auto}
+.hd{background:var(--pan);border-radius:16px;padding:20px 22px}
+.hd .q{font-size:18px;font-weight:600}
+.hd .mt{font-size:24px;margin-bottom:.3em}
+.lk{min-height:36px;padding:4px 12px;margin:0 6px 6px 0;font-size:14px;border-width:1px}
+#map .ct{fill:none;stroke:var(--br);stroke-width:1.1;opacity:.3}
+#map .ct.ix{stroke-width:2;opacity:.42}
+#map .sg{stroke:var(--br);stroke-dasharray:2 7;opacity:.6}
+#map .st{font-size:21px;font-weight:800;text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:7px}
+#map .sp{font-size:17px;text-anchor:middle;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:7px}
+#map .ed{fill:none;stroke:var(--br);stroke-width:1.8;stroke-dasharray:6 6;opacity:.6}
+#map .ed.in{stroke:var(--ink);stroke-dasharray:none;stroke-width:3;opacity:1}
+#map .ed.out{opacity:.95}
+#map .ed.h{display:none}
+#map .rc{fill:none;stroke:var(--bg);stroke-width:15;stroke-linecap:round}
+#map .rt{fill:none;stroke:var(--mag);stroke-width:7;stroke-linecap:round}
+#map .nd{cursor:pointer}
+#map .nd circle{fill:var(--pan);stroke:var(--ink);stroke-width:3.5}
+#map .nd .num{font-size:20px;font-weight:800;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+#map .nd .lb{font-size:22px;font-weight:800;text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:8px}
+#map .nd:hover circle{stroke:var(--mag)}
+#map .nd.dep circle{fill:var(--ink)}
+#map .nd.dep .num{fill:var(--bg)}
+#map .nd.sel circle{fill:var(--mag);stroke:var(--mag)}
+#map .nd.sel .num{fill:#fff}
+#map .nd.sel .lb{fill:var(--mag)}
+#map .nd:focus{outline:none}
+#map .nd:focus-visible circle{stroke:var(--mag);stroke-width:6}
+#map .rl{font-size:17px;font-weight:700;fill:var(--mag);paint-order:stroke;stroke:var(--bg);stroke-width:6px}
+/* overview */
+.six{list-style:none;padding:0;margin:0 0 clamp(28px,4vw,48px);display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.six li{background:var(--pan);border-radius:12px;padding:14px 16px;display:grid;gap:2px;align-content:start;margin:0}
+.six .n{color:var(--br);font-weight:800;font-size:14px}
+.six b{font-size:18px}
+.six span:not(.n){color:var(--mut);font-size:15px}
+.six a{font-weight:600;font-size:15px;margin-top:4px}
+.g3{display:grid;gap:clamp(20px,3vw,40px);grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.layers{list-style:none;padding:0;display:grid;gap:6px;margin:0 0 10px}
+.layers li{background:var(--pan);border-radius:10px;padding:10px 14px;display:grid;margin:0}
+.layers li b{font-size:16px}
+.layers li span{font-size:14px;color:var(--mut)}
+.layers li em{font-style:normal;font-size:14px;color:var(--br);font-weight:600}
+.layers li.hi{background:var(--ink);color:var(--bg)}
+.layers li.hi span{color:inherit;opacity:.8}
+.layers li.hi em{color:var(--sea)}
+.tl{list-style:none;padding:0;margin:0;display:grid;gap:0}
+.tl li{position:relative;padding:0 0 12px 22px;margin:0}
+.tl li::before{content:"";position:absolute;left:4px;top:8px;width:9px;height:9px;border-radius:50%;background:var(--mag)}
+.tl li::after{content:"";position:absolute;left:8px;top:18px;bottom:-4px;width:1.5px;background:var(--br);opacity:.5}
+.tl li:last-child::after{display:none}
+.tl b{display:block;font-size:16px}
+.tl span{font-size:14px;color:var(--mut)}
+.bars{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:7px}
+.bars li{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:10px;align-items:center;margin:0;font-size:15px}
+.bars i{display:block;height:24px;width:var(--w);background:var(--br);border-radius:4px;position:relative}
+.bars i em{position:absolute;left:8px;top:1px;font-style:normal;font-size:13px;color:#fff;font-weight:600;white-space:nowrap}
+.bars i.lo em{left:calc(100% + 8px);color:var(--mut)}
+.principle{margin-top:clamp(24px,3vw,36px);font-size:18px;font-weight:600;max-width:46em}
+/* lab specifics */
+#fsCv{touch-action:none;cursor:ns-resize}
+#stCv{cursor:crosshair;touch-action:pan-y}
+.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.two figure{margin:0;display:grid;gap:4px}
+figcaption{font-size:13px;color:var(--mut)}
+.four{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.snd{display:flex;flex-wrap:wrap;gap:6px}
+.snd button{padding:6px 14px}
+.snd button[aria-pressed=true]{background:var(--mag);border-color:var(--mag);color:#fff}
+.fr{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:4px 16px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.fr:last-child{border-bottom:0}
+.fn b{display:block;font-size:15px}
+.fn span{font-size:13px;color:var(--mut);line-height:1.35;display:block}
+.trk{position:relative;height:46px}
+.trk::before{content:"";position:absolute;left:0;right:0;top:30px;height:2px;background:var(--line)}
+.trk i{position:absolute;top:25px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--mut);opacity:.45}
+.trk i.me{width:18px;height:18px;margin-left:-9px;top:22px;background:var(--mag);opacity:1;box-shadow:0 0 0 3px var(--pan)}
+.trk em{position:absolute;top:0;transform:translateX(-50%);font-style:normal;font-weight:700;font-size:14px;color:var(--mag);white-space:nowrap}
+@media(max-width:560px){.fr{grid-template-columns:minmax(0,1fr)}}
+.chroma{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;height:110px}
+.chroma div{display:grid;grid-template-rows:1fr auto;height:100%;text-align:center}
+.chroma i{align-self:end;display:block;background:var(--blue);border-radius:3px 3px 0 0}
+.chroma span{font-size:13px;color:var(--mut)}
+.orow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.orow:last-child{border-bottom:0}
+.orow .ot b{font-size:15px}
+.orow .ot span{font-size:13px;color:var(--mut);display:block}
+.orow .wv{grid-column:1/-1;height:44px;position:relative}
+.orow .wv canvas{height:44px;display:block;border-radius:6px;background:var(--bg)}
+.hrow{display:grid;gap:6px}
+.hrow .btns{justify-content:space-between}
+.hrow .btns b{font-size:15px}
+/* relations */
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.chain span{background:var(--pan);padding:4px 10px;border-radius:6px;font-size:14px}
+.chain span{position:relative}
+.chain span+span{margin-left:16px}
+.chain span+span::before{content:"→";position:absolute;left:-17px;color:var(--mag);font-weight:800}
+.rel{list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin:0}
+.rel li{background:var(--pan);border-radius:10px;padding:10px 14px;margin:0}
+.rel b{font-size:15px}
+.rel em{font-style:normal;color:var(--mag);font-weight:700;font-size:14px;margin:0 6px}
+.rel span{display:block;font-size:14px;color:var(--mut)}
+.tr{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.tr li{background:var(--pan);border-radius:10px;padding:12px 16px;margin:0}
+.tr .ends{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px;align-items:center}
+.tr .ends i{flex:1;height:2px;background:linear-gradient(90deg,var(--br),var(--mag));position:relative;margin:0 4px}
+.tr p{font-size:15px;margin:6px 0 0;color:var(--mut);max-width:none}
+/* route */
+.stg{list-style:none;padding:0;margin:0 0 clamp(28px,4vw,44px);display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.stg>li{background:var(--pan);border-radius:14px;padding:16px 18px;margin:0;display:grid;gap:6px;align-content:start}
+.stg h3{margin:0}
+.pri{display:inline-block;background:var(--mag);color:#fff;font-weight:800;font-size:13px;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:2px}
+.pri.p1{background:var(--br)}.pri.p2{background:var(--mut)}
+.stg p{font-size:15px;margin:0}
+details{font-size:15px}
+summary{cursor:pointer;font-weight:700;min-height:32px;padding-top:4px}
+details ul{margin:6px 0 4px}
+.chk{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.chk li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+.chk input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--mag)}
+.chk label{font-weight:400;display:block;font-size:15px}
+.chk a{font-size:14px;white-space:nowrap}
+.lines{display:grid;gap:10px}
+.lines div b{display:block;margin-bottom:4px}
+.books{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px;counter-reset:b}
+.books li{background:var(--tint);border-radius:10px;padding:10px 14px;margin:0;font-size:15px}
+.books li b{font-size:16px}
+.books li span{display:block;color:var(--mut);font-size:14px}
+/* api */
+.api-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.api-top input{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);flex:1 1 220px}
+table{border-collapse:collapse;width:100%;background:var(--pan);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:700}
+td code{cursor:copy}
+tr:last-child td{border-bottom:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+#toast.on{opacity:1}
+/* quiz */
+.quiz{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.quiz>li{background:var(--pan);border-radius:14px;padding:16px 18px;margin:0}
+.quiz .qq{font-weight:700;margin-bottom:10px}
+.quiz .op{display:grid;gap:6px}
+.quiz .op button{text-align:left;border-radius:10px;border-width:1px;font-weight:400}
+.quiz .op button.ok{background:var(--ink);color:var(--bg)}
+.quiz .op button.no{background:color-mix(in srgb,var(--mag) 18%,var(--pan));border-color:var(--mag)}
+.quiz .why{margin:10px 0 0;font-size:15px;color:var(--mut);display:none}
+.quiz li.done .why{display:block}
+.score{font-size:clamp(22px,2.4vw,30px);font-weight:800;color:var(--mag)}
+footer{padding-block:28px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(6.5em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="probe" hidden><i data-c="bg" style="color:var(--bg)"></i><i data-c="ink" style="color:var(--ink)"></i><i data-c="mut" style="color:var(--mut)"></i><i data-c="br" style="color:var(--br)"></i><i data-c="mag" style="color:var(--mag)"></i><i data-c="blue" style="color:var(--blue)"></i><i data-c="och" style="color:var(--och)"></i><i data-c="line" style="color:var(--line)"></i><i data-c="pan" style="color:var(--pan)"></i><i data-c="sea" style="color:var(--sea)"></i><i data-c="tint" style="color:var(--tint)"></i></div>
+
+<nav aria-label="章节"><div class="scroll"><a href="#top">地图</a><a href="#overview">全局</a><a href="#sampling">采样</a><a href="#fourier">傅里叶</a><a href="#stft">STFT</a><a href="#mfcc">Mel 与 MFCC</a><a href="#features">特征</a><a href="#rhythm">节奏</a><a href="#stretch">变速变调</a><a href="#hpss">HPSS</a><a href="#classify">分类</a><a href="#relations">关系与权衡</a><a href="#route">学习路线</a><a href="#api">API 速查</a><a href="#quiz">自测</a></div></nav>
+
+<header class="band hero" id="top"><div class="in hg">
+ <div class="hh">
+  <h1>音频数据处理</h1>
+  <p class="lead">把连续、复杂、混合的声音变成数字，再从中提取信息，或按目标重新构造声音：整个领域都在回答这一个问题。</p>
+  <p class="small">地图上每个圆点是一个研究模块，洋红线是推荐的学习路线，虚线表示前置依赖。点一个模块，看它研究什么、依赖谁、用哪些 librosa 函数。往下每一节都是可拖动、可播放的实验，所有声音都在浏览器里实时合成和计算。</p>
+ </div>
+ <div class="hm"><div class="scroll mapw"><svg id="map" viewBox="0 0 1000 560" role="group" aria-label="音频数据处理八大模块知识地图"></svg></div></div>
+ <aside class="hd" id="modCard" aria-live="polite"></aside>
+</div></header>
+
+<section class="band sea" id="overview"><div class="in">
+ <h2>六个根本问题前后相接，从“表示”一路走到“生成”</h2>
+ <ol class="six">
+  <li><span class="n">表示</span><b>如何表示声音？</b><span>采样、量化、编码</span><a href="#sampling">去实验</a></li>
+  <li><span class="n">观察</span><b>如何观察声音？</b><span>波形、频谱、声谱图</span><a href="#stft">去实验</a></li>
+  <li><span class="n">改变</span><b>如何改变声音？</b><span>滤波、变速、变调</span><a href="#stretch">去实验</a></li>
+  <li><span class="n">提取</span><b>如何提取信息？</b><span>音高、节奏、音色特征</span><a href="#features">去实验</a></li>
+  <li><span class="n">理解</span><b>如何理解声音？</b><span>分类、识别、机器学习</span><a href="#classify">去实验</a></li>
+  <li><span class="n">生成</span><b>如何生成声音？</b><span>合成、重建、编码</span><a href="#fourier">去实验</a></li>
+ </ol>
+ <div class="g3">
+  <div>
+   <h3>四层认知：DSP 是中间那座桥</h3>
+   <ol class="layers">
+    <li><b>信息应用层</b><span>音频语义与特征：如何识别声音、理解音乐？</span><em>类比：具体业务应用</em></li>
+    <li class="hi"><b>信号处理层</b><span>数值序列：如何分析和改变声音？</span><em>类比：算法与数学基础</em></li>
+    <li><b>数字表示层</b><span>数字采样：如何存储声音？</span><em>类比：数据结构</em></li>
+    <li><b>物理层</b><span>声波：声音如何产生和传播？</span><em>类比：现实问题的物理基础</em></li>
+   </ol>
+   <p class="small">librosa 相当于开发框架：它把算法封装成函数，但不能替代对算法本身的理解，所以不要把学习目标缩减为记忆 API。</p>
+  </div>
+  <div>
+   <h3>发展脉络：从物理到智能</h3>
+   <ol class="tl">
+    <li><b>声学与声音的物理研究</b><span>声波、振动、频率、共振、人类听觉</span></li>
+    <li><b>数学信号处理理论</b><span>傅里叶分析、滤波器理论、线性系统</span></li>
+    <li><b>数字信号处理</b><span>PCM、FFT、数字滤波、数字音频编码</span></li>
+    <li><b>音频特征与音乐信息检索</b><span>MFCC、音高、节奏、调性、音乐相似度</span></li>
+    <li><b>机器学习与深度学习</b><span>语音识别、音乐分类、音源分离、环境声识别</span></li>
+    <li><b>通用音频模型与智能应用</b><span>理解、对话、生成、编辑与多模态交互融合</span></li>
+   </ol>
+  </div>
+  <div>
+   <h3>研究边界：先学哪些</h3>
+   <ul class="bars">
+    <li><span>数字音频基础</span><i style="--w:100%"><em>必须掌握</em></i></li>
+    <li><span>数字信号处理</span><i style="--w:100%"><em>必须掌握</em></i></li>
+    <li><span>音频特征分析</span><i style="--w:100%"><em>必须掌握</em></i></li>
+    <li><span>音频效果处理</span><i style="--w:78%"><em>核心实践</em></i></li>
+    <li><span>音乐信息处理</span><i style="--w:58%"><em>重要扩展</em></i></li>
+    <li><span>机器学习应用</span><i style="--w:44%"><em>进阶扩展</em></i></li>
+    <li><span>音频生成</span><i class="lo" style="--w:26%"><em>后续研究</em></i></li>
+   </ul>
+   <p class="small">暂不深入：模拟电路与音频硬件、音箱和麦克风的物理设计、录音棚混音与母带、DAW 工程操作、音频大模型的底层训练。</p>
+  </div>
+ </div>
+ <p class="principle">核心原则：音频信号处理本身是知识主体，librosa 是学习、实验和实现算法的入口。先理解理论，再研究 API。</p>
+</div></section>
+
+<section class="band" id="sampling"><div class="in lab">
+ <div>
+  <p class="mod">模块 01 · 理论链 A：连续声音 → 采样 → 量化 → PCM</p>
+  <h2>采样率决定能表示的最高频率，位深决定每个点有多精确</h2>
+  <p>现实中的声音是连续变化的声压。计算机每隔 1/f<sub>s</sub> 秒记录一次（<b>采样</b>），把每个值归到有限个等级（<b>量化</b>），再按 PCM 存成整数或浮点数。读进内存后，它只是一个数组 <i>x</i>[<i>n</i>]，第 <i>n</i> 个点对应时间 <i>t<sub>n</sub></i> = <i>n</i> / <i>f<sub>s</sub></i>。一段 10 秒、44,100 Hz 的单声道音频，就是 441,000 个数。</p>
+  <p><b>Nyquist–Shannon 采样定理：</b>采样率为 f<sub>s</sub> 时，只有低于 f<sub>s</sub>/2 的频率能被无歧义地记录。更高的频率会折叠成一个假的低频，这就是<b>混叠</b>。混叠发生在采样的那一刻，事后的软件处理无法分辨，所以采样或重采样之前必须先做抗混叠低通滤波。</p>
+  <p><b>量化：</b>b 位能表示 2<sup>b</sup> 个等级，每多 1 位，理论信噪比约高 6 dB（≈ 6.02b + 1.76 dB）：16 bit 约 98 dB，24 bit 约 146 dB。</p>
+  <h3>五个常被混淆的事实</h3>
+  <ul>
+   <li>采样率不等于音频质量。</li>
+   <li>位深主要影响量化精度和可表示的动态范围。</li>
+   <li>码率与文件大小密切相关，但不能单独代表音质。</li>
+   <li>WAV 是容器格式，PCM 是编码方式，两者不能混为一谈。</li>
+   <li>MP3 是有损编码，FLAC 是无损编码。</li>
+  </ul>
+  <pre data-copy><code>y, sr = librosa.load("input.wav", sr=None, mono=False)
+# 不写 sr=None 时，librosa 默认重采样到 22,050 Hz
+print(sr, y.shape, y.dtype)
+print(librosa.get_duration(y=y, sr=sr))</code></pre>
+ </div>
+ <div class="pnl">
+  <canvas id="smpCv" class="cv" style="aspect-ratio:16/8.5" aria-label="采样与量化示意图"></canvas>
+  <div class="ctl">
+   <div><label for="smpF">信号频率 <output id="smpFo"></output></label><input type="range" id="smpF" min="0" max="1000" value="530"></div>
+   <div><label for="smpB">位深 <output id="smpBo"></output></label><input type="range" id="smpB" min="1" max="16" value="4"></div>
+   <div style="grid-column:1/-1"><label for="smpS"><span>采样率 f<sub>s</sub></span><output id="smpSo"></output></label><input type="range" id="smpS" min="8000" max="48000" step="50" value="8000">
+    <div class="seg" id="smpSp"><button data-v="8000" aria-pressed="true">8 kHz 电话</button><button data-v="16000" aria-pressed="false">16 kHz 语音</button><button data-v="22050" aria-pressed="false">22.05 kHz librosa 默认</button><button data-v="44100" aria-pressed="false">44.1 kHz CD</button><button data-v="48000" aria-pressed="false">48 kHz 视频</button></div></div>
+  </div>
+  <div class="ro" id="smpRo"></div>
+  <p class="msg" id="smpMsg"></p>
+  <div class="btns"><button class="play" id="smpPlay">听采样后的结果</button><button class="play ghost" id="smpOrig">对照：不经采样的原始频率</button></div>
+ </div>
+</div></section>
+
+<section class="band sea" id="fourier"><div class="in lab">
+ <div>
+  <p class="mod">模块 02 · 理论链 B：时域信号 → DFT → FFT → 频谱</p>
+  <h2>复杂声音是正弦波的叠加，音色就是谐波的配方</h2>
+  <p class="fx"><i>x</i>[<i>n</i>] = Σ<sub><i>k</i></sub> <i>A<sub>k</sub></i> sin(2π <i>f<sub>k</sub></i> · <i>n</i>/<i>f<sub>s</sub></i> + <i>φ<sub>k</sub></i>)</p>
+  <p>傅里叶变换把“振幅随时间怎样变”换成“每个频率有多强（幅度 <i>A<sub>k</sub></i>）、从哪里起步（相位 <i>φ<sub>k</sub></i>）”。同样是 220 Hz，钢琴、单簧管和小号听起来不同，正是因为它们的谐波配方不同。</p>
+  <p>直接计算离散傅里叶变换（DFT）需要约 N² 次运算，FFT 把它降到 N·log N，这才让实时频谱分析成为可能。用 N 个采样点做 FFT，频率分辨率是 Δf = f<sub>s</sub> / N。</p>
+  <p><b>试一试：</b>选“方波”，再点“打乱相位”。波形面目全非，频谱一点没变，听起来几乎一样。这就是特征通常只用幅度谱的原因；但要把频谱还原成波形，相位必不可少，Griffin-Lim 算法做的就是估计丢掉的相位。</p>
+  <pre data-copy><code>D = librosa.stft(y)           # 复数矩阵：幅度 + 相位
+S = np.abs(D)                 # 幅度谱
+phase = np.angle(D)           # 相位谱
+freqs = librosa.fft_frequencies(sr=sr, n_fft=2048)
+y_hat = librosa.griffinlim(S) # 只有幅度时估计相位</code></pre>
+ </div>
+ <div class="pnl">
+  <canvas id="fwCv" class="cv" style="aspect-ratio:16/6.5" aria-label="波形"></canvas>
+  <canvas id="fsCv" class="cv" style="aspect-ratio:16/6" aria-label="谐波频谱，可拖动"></canvas>
+  <p class="cap">上：两个周期的波形，细线是各个谐波，粗线是它们的和。下：每根柱子是一个谐波（标注频率，Hz），上下拖动改变它的幅度。</p>
+  <div class="seg" id="fwPre"><button data-v="sine" aria-pressed="false">正弦</button><button data-v="square" aria-pressed="true">方波</button><button data-v="saw" aria-pressed="false">锯齿波</button><button data-v="tri" aria-pressed="false">三角波</button><button data-v="clar" aria-pressed="false">像单簧管</button><button data-v="brass" aria-pressed="false">像铜管</button></div>
+  <div class="ctl"><div><label for="fwF"><span>基频 f<sub>0</sub></span><output id="fwFo"></output></label><input type="range" id="fwF" min="80" max="880" value="220"></div></div>
+  <div class="ro" id="fwRo"></div>
+  <div class="btns"><button class="play" id="fwPlay">持续播放（边听边拖）</button><button id="fwRnd">打乱相位</button><button id="fwZero">相位归零</button></div>
+ </div>
+</div></section>
+
+<section class="band" id="stft"><div class="in lab">
+ <div>
+  <p class="mod">模块 04 · 理论链 C：波形 → 分帧 → 加窗 → FFT → STFT</p>
+  <h2>STFT 把声音铺成时间 × 频率的图：窗口越长，频率越准、时间越糊</h2>
+  <p>对整段音频做一次 FFT，只能知道有哪些频率，不知道它们什么时候出现。STFT 用长度为 N 的窗口每次前进 H 个采样点，对每一帧分别做 FFT，再把结果按时间排成矩阵：</p>
+  <p class="fx"><i>X</i>(<i>m</i>,<i>k</i>) = Σ<sub><i>n</i></sub> <i>x</i>[<i>n</i>] <i>w</i>[<i>n</i> − <i>mH</i>] <i>e</i><sup>−<i>j</i>2π<i>kn</i>/<i>N</i></sup></p>
+  <dl class="dl"><dt><i>w</i></dt><dd>窗函数，如 Hann</dd><dt><i>N</i></dt><dd><code>n_fft</code>，窗长与 FFT 长度</dd><dt><i>H</i></dt><dd><code>hop_length</code>，帧移</dd><dt><i>m</i>, <i>k</i></dt><dd>帧索引、频率索引</dd></dl>
+  <p><b>时间与频率不能同时无限精细：</b>频率分辨率 Δf = f<sub>s</sub>/N，而一帧覆盖 N/f<sub>s</sub> 秒，两者成反比。只把 <code>n_fft</code> 补零加大、不加长真实窗口，频谱只会插值得更平滑，并不会带来真实的分辨率。</p>
+  <p><b>窗函数：</b>矩形窗的硬截断会让能量向相邻频率“泄漏”，Hann 窗两端平滑归零，泄漏小得多，代价是主瓣稍宽。</p>
+  <p><b>试一试：</b><code>n_fft</code>=256 时右侧的两连击能分开，但 150 Hz 和 180 Hz 两条线合成一条；改成 4096，两条线分开了，连击却糊成一团。点击声谱图任意位置，看这一帧怎样被加窗、频谱长什么样。</p>
+  <pre data-copy><code id="stCode"></code></pre>
+ </div>
+ <div class="pnl">
+  <div class="btns"><div class="seg" id="stSrc"><button data-v="demo" aria-pressed="true">合成测试信号</button><button data-v="user" aria-pressed="false" disabled>我的音频</button></div><label class="file">载入音频文件<input type="file" id="stFile" accept="audio/*"></label></div>
+  <p class="small" id="stInfo" style="margin:0">测试信号：150 Hz 和 180 Hz 两个持续音、1.5→7 kHz 滑音、三次单击和两组相隔 12 ms 的连击（合成示例）。载入的文件会被解码、混为单声道、重采样到 22,050 Hz 并截取前 10 秒，正是模块 03 的预处理流程。</p>
+  <canvas id="stCv" class="cv" style="aspect-ratio:16/8" aria-label="声谱图，点击选择帧"></canvas>
+  <div class="two">
+   <figure><canvas id="stFr" class="cv" style="aspect-ratio:16/9"></canvas><figcaption>选中帧：原始片段（灰）× 窗函数（棕）= 加窗后（洋红）</figcaption></figure>
+   <figure><canvas id="stSl" class="cv" style="aspect-ratio:16/9"></canvas><figcaption id="stSlCap">该帧频谱，0–400 Hz 放大；圆点是 FFT 的频率格点</figcaption></figure>
+  </div>
+  <div class="ctl">
+   <div><label>n_fft 窗长</label><div class="seg" id="stN"><button data-v="256" aria-pressed="false">256</button><button data-v="512" aria-pressed="false">512</button><button data-v="1024" aria-pressed="false">1024</button><button data-v="2048" aria-pressed="true">2048</button><button data-v="4096" aria-pressed="false">4096</button></div></div>
+   <div><label>hop_length 帧移</label><div class="seg" id="stH"><button data-v="2" aria-pressed="false">N/2</button><button data-v="4" aria-pressed="true">N/4</button><button data-v="8" aria-pressed="false">N/8</button></div></div>
+   <div><label>窗函数</label><div class="seg" id="stW"><button data-v="hann" aria-pressed="true">Hann</button><button data-v="rect" aria-pressed="false">矩形</button></div></div>
+   <div><label>频率轴</label><div class="seg" id="stA"><button data-v="log" aria-pressed="true">对数</button><button data-v="lin" aria-pressed="false">线性</button></div></div>
+  </div>
+  <div class="ro" id="stRo"></div>
+  <div class="btns"><button class="play" id="stPlay">播放并看播放头</button></div>
+ </div>
+</div></section>
+
+<section class="band sea" id="mfcc"><div class="in lab">
+ <div>
+  <p class="mod">模块 04、05 · 理论链 D：STFT → Mel 滤波器组 → log → DCT → MFCC</p>
+  <h2>Mel 与 MFCC：按人耳的刻度压缩频谱，只留下音色的轮廓</h2>
+  <p>人耳对低频变化更敏感：100→200 Hz 听起来的跨度远大于 5000→5100 Hz。Mel 刻度把频率轴“拉伸低频、压缩高频”。librosa 默认用 Slaney 版本，1 kHz 以下近似线性、以上按对数增长；常见公式 m = 2595·log<sub>10</sub>(1 + f/700) 是 HTK 版本（<code>htk=True</code>）。</p>
+  <ol class="steps">
+   <li><span><b>功率谱：</b>|STFT|²，<code>n_fft</code>=2048 时每帧 1025 个数。</span></li>
+   <li><span><b>Mel 滤波器组：</b><code>n_mels</code> 个三角滤波器，低频窄而密、高频宽而疏，把 1025 个数加权求和成 <code>n_mels</code> 个。</span></li>
+   <li><span><b>取对数：</b>接近人耳的响度感知，也把“声源 × 声道滤波”的乘法变成加法。</span></li>
+   <li><span><b>DCT：</b>去相关，并按变化快慢排序。低阶系数描述谱包络的大致形状，只保留前 13～20 个，就是 MFCC。</span></li>
+  </ol>
+  <p><b>MFCC 丢掉了什么：</b>谐波的精细结构（也就是音高）和相位。所以它擅长回答“是哪个元音、什么音色”，不擅长回答“唱的是什么音高”。在右边点“固定”，然后只在 80–160 Hz 之间改基频，距离只有个位数；换一个元音，距离跳到 20–50。</p>
+  <p><b>但它并非完全不受音高影响：</b>把基频推过约 170 Hz，谐波间隔超过了最低几个 Mel 滤波器的宽度，低频频带出现空洞，MFCC 开始随音高剧烈变化。这是 MFCC 处理高音人声和儿童语音时的已知弱点。</p>
+  <p class="small">MFCC 在早期语音识别中很重要，但它不是所有任务的最佳特征：它对很多细节做了压缩。</p>
+  <pre data-copy><code>S = librosa.feature.melspectrogram(y=y, sr=sr, n_fft=2048, n_mels=40)
+log_S = librosa.power_to_db(S)
+mfcc = librosa.feature.mfcc(S=log_S, n_mfcc=13)   # 形状 (13, 帧数)</code></pre>
+ </div>
+ <div class="pnl">
+  <div class="ctl">
+   <div><label>元音（合成的一帧）</label><div class="seg" id="mfV"><button data-v="a" aria-pressed="true">a 啊</button><button data-v="i" aria-pressed="false">i 衣</button><button data-v="u" aria-pressed="false">u 乌</button></div></div>
+   <div><label for="mfF">基频（音高） <output id="mfFo"></output></label><input type="range" id="mfF" min="80" max="400" value="140"></div>
+   <div><label for="mfM">n_mels <output id="mfMo"></output></label><input type="range" id="mfM" min="16" max="128" step="4" value="40"></div>
+   <div><label for="mfC">n_mfcc <output id="mfCo"></output></label><input type="range" id="mfC" min="5" max="30" value="13"></div>
+  </div>
+  <div class="four">
+   <figure style="margin:0"><canvas id="mfA" class="cv" style="aspect-ratio:16/10"></canvas><figcaption>① 功率谱（0–8 kHz，dB）与 Mel 三角滤波器</figcaption></figure>
+   <figure style="margin:0"><canvas id="mfB" class="cv" style="aspect-ratio:16/10"></canvas><figcaption>② 每个 Mel 频带的对数能量</figcaption></figure>
+   <figure style="margin:0"><canvas id="mfCv" class="cv" style="aspect-ratio:16/10"></canvas><figcaption>③ DCT 得到 MFCC（c1 起；空心框是固定的对比值）</figcaption></figure>
+   <figure style="margin:0"><canvas id="mfD" class="cv" style="aspect-ratio:16/10"></canvas><figcaption>④ 只用这些 MFCC 还原出的包络（洋红）</figcaption></figure>
+  </div>
+  <div class="ro" id="mfRo"></div>
+  <div class="btns"><button class="play" id="mfPlay">听这个元音</button><button id="mfPin">固定当前 MFCC 作对比</button><button id="mfClr" disabled>清除对比</button></div>
+ </div>
+</div></section>
+
+<section class="band" id="features"><div class="in lab">
+ <div>
+  <p class="mod">模块 05 · 从信号处理走向信息理解的关键一步</p>
+  <h2>特征把一段声音压缩成几个有含义的数字</h2>
+  <dl class="dl">
+   <dt>RMS</dt><dd>均方根能量 √(mean x²)，局部音量；用于音量变化、静音检测。</dd>
+   <dt>ZCR</dt><dd>过零率，波形穿过零线的频繁程度；噪声和高频越多越高，可粗略区分声音类型。</dd>
+   <dt>频谱质心</dt><dd>Σ f·S(f) / Σ S(f)，频谱的重心，对应“明亮度”。</dd>
+   <dt>频谱带宽</dt><dd>能量围绕质心分布得多宽。</dd>
+   <dt>频谱滚降</dt><dd>85% 的能量位于这个频率以下，描述主要能量范围。</dd>
+   <dt>平坦度</dt><dd>几何平均 / 算术平均：噪声接近 1，纯音接近 0，区分噪声性与谐波性。</dd>
+   <dt>Chroma</dt><dd>把能量折叠到 12 个音名上，用于和弦、调性与音乐检索。</dd>
+   <dt>其他</dt><dd>MFCC 与 Mel 频谱描述音色、用于事件分类；Onset Strength 用于鼓点节奏；F0 基频用于音高与旋律（<code>librosa.pyin</code>、<code>yin</code>）。</dd>
+  </dl>
+  <pre data-copy><code>librosa.feature.rms(y=y)
+librosa.feature.zero_crossing_rate(y)
+librosa.feature.spectral_centroid(y=y, sr=sr)
+librosa.feature.spectral_bandwidth(y=y, sr=sr)
+librosa.feature.spectral_rolloff(y=y, sr=sr, roll_percent=0.85)
+librosa.feature.spectral_flatness(y=y)
+librosa.feature.chroma_stft(y=y, sr=sr)</code></pre>
+ </div>
+ <div class="pnl">
+  <div class="snd" id="ftS"></div>
+  <div class="btns"><button class="play" id="ftPlay">播放</button><canvas id="ftWv" class="cv" style="height:52px;flex:1 1 200px;width:auto"></canvas></div>
+  <div id="ftRows"></div>
+  <div><h3 style="margin-bottom:6px">Chroma：12 个音名上的能量</h3><div class="chroma" id="ftCh"></div></div>
+  <p class="small" style="margin:0">每一行的灰点是其他 8 种声音，洋红点是当前声音。librosa 返回的是逐帧曲线，这里显示整段的能量加权平均（9 种声音均为合成示例）。</p>
+ </div>
+</div></section>
+
+<section class="band sea" id="rhythm"><div class="in lab">
+ <div>
+  <p class="mod">案例三 · 模块 05：音乐节奏与拍点识别</p>
+  <h2>节奏分析：先找“新声音从哪里冒出来”，再找它们的周期</h2>
+  <ol class="steps">
+   <li><span><b>起音强度：</b>比较相邻两帧的 log-Mel 频谱，把“变大”的部分加起来（频谱通量）。鼓点处能量突增，曲线出现尖峰。</span></li>
+   <li><span><b>速度估计：</b>对起音强度做自相关，周期越吻合的间隔相关越高；再乘一个以 120 BPM 为中心的先验，选出最可能的速度。</span></li>
+   <li><span><b>拍点追踪：</b>动态规划在“落在强起音上”和“间隔接近估计周期”之间取平衡，输出每一拍的位置。</span></li>
+  </ol>
+  <p><b>局限：</b>估计的速度常是真实速度的一半或两倍，因为自相关在两倍周期处同样有峰。复杂音乐还有切分、变拍号、弱拍和多重节奏，需要人工标注与评价方法验证。试试把摇滚型拉到 70 BPM 以下或 140 BPM 以上，结果会变成倍速或半速；放克切分型则常被带偏到 4/3 倍。</p>
+  <pre data-copy><code>y, sr = librosa.load("music.wav")
+onset_env = librosa.onset.onset_strength(y=y, sr=sr)
+tempo, beat_frames = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
+beat_times = librosa.frames_to_time(beat_frames, sr=sr)</code></pre>
+ </div>
+ <div class="pnl">
+  <canvas id="rhCv" class="cv" style="aspect-ratio:16/6.5" aria-label="起音强度与拍点"></canvas>
+  <p class="cap">灰色：鼓组波形；蓝色：起音强度；洋红竖线：算法找到的拍点；底部棕色刻度：真实的四分音符位置。</p>
+  <canvas id="rhAc" class="cv" style="aspect-ratio:16/5.5" aria-label="自相关与速度"></canvas>
+  <p class="cap">起音强度的自相关（横轴换算成 BPM）。棕色虚线是 120 BPM 先验，洋红点是最终估计。</p>
+  <div class="ctl">
+   <div><label for="rhB">真实速度 <output id="rhBo"></output></label><input type="range" id="rhB" min="60" max="180" value="100"></div>
+   <div><label>鼓组型</label><div class="seg" id="rhP"><button data-v="four" aria-pressed="false">四拍底鼓</button><button data-v="rock" aria-pressed="true">摇滚</button><button data-v="funk" aria-pressed="false">放克切分</button><button data-v="half" aria-pressed="false">半速律动</button></div></div>
+  </div>
+  <div class="ro" id="rhRo"></div>
+  <div class="btns"><button class="play" id="rhPlay">播放</button><button id="rhJ" aria-pressed="false">加入演奏抖动 ±15 ms</button></div>
+ </div>
+</div></section>
+
+<section class="band" id="stretch"><div class="in lab">
+ <div>
+  <p class="mod">案例四 · 模块 06：音频变速与变调</p>
+  <h2>变速、变调、重采样是三件不同的事</h2>
+  <dl class="dl">
+   <dt>Time Stretch</dt><dd><b>变速：</b>改变时长，保持音高。librosa 用相位声码器：在 STFT 上按新的时间步长插值幅度，逐帧累加相位保证连续，再 ISTFT 还原。</dd>
+   <dt>Pitch Shift</dt><dd><b>变调：</b>改变音高，尽量保持时长。librosa 的做法是先 <code>time_stretch(rate=1/比例)</code> 把声音拉长，再重采样回原来的长度。</dd>
+   <dt>Resampling</dt><dd><b>重采样：</b>改变采样率。重算样本后若仍按原速播放，时长和音高会一起变，就像磁带加速。只改文件里的采样率标记而不重算样本，并不是真正的重采样。</dd>
+  </dl>
+  <p><b>局限：</b>大幅度处理会让瞬态（鼓点、拨弦的起音）变模糊，出现“相位感”或金属声。把速度拉到 0.5 或半音拉到 ±12，仔细听每个音头的那一下。</p>
+  <pre data-copy><code>y, sr = librosa.load("music.wav", sr=None)
+fast = librosa.effects.time_stretch(y, rate=1.5)      # 速度 1.5 倍
+high = librosa.effects.pitch_shift(y, sr=sr, n_steps=2) # 升高 2 个半音
+sf.write("fast.wav", fast, sr)</code></pre>
+ </div>
+ <div class="pnl">
+  <canvas id="sdCv" class="cv" style="aspect-ratio:16/8.5" aria-label="时长与音高坐标图"></canvas>
+  <div class="ctl">
+   <div><label for="sdR">速度倍率 rate <output id="sdRo"></output></label><input type="range" id="sdR" min="0.5" max="2" step="0.05" value="1.5"></div>
+   <div><label for="sdN">变调 n_steps <output id="sdNo"></output></label><input type="range" id="sdN" min="-12" max="12" step="1" value="2"></div>
+  </div>
+  <div id="sdRows"></div>
+  <p class="small" style="margin:0" id="sdSt">旋律为合成示例；变速与变调由本页实现的相位声码器实时计算。</p>
+ </div>
+</div></section>
+
+<section class="band sea" id="hpss"><div class="in lab">
+ <div>
+  <p class="mod">案例五 · 模块 06：谐波与打击乐分离（FitzGerald, 2010）</p>
+  <h2>HPSS：横线是谐波，竖线是打击乐，中值滤波把它们分开</h2>
+  <ol class="steps">
+   <li><span>STFT 得到幅度谱 |D|。持续的音在声谱图上是<b>横线</b>，短促的鼓点是<b>竖线</b>。</span></li>
+   <li><span>沿时间方向做中值滤波：横线保留，竖线被当作离群值抹掉，得到谐波估计 H。</span></li>
+   <li><span>沿频率方向做中值滤波：竖线保留，横线被抹掉，得到打击乐估计 P。</span></li>
+   <li><span>构造掩码：软掩码 M<sub>H</sub> = H² / (H² + P²)，或硬掩码 H &gt; P。</span></li>
+   <li><span>把掩码乘到原始复数频谱上（保留原相位），ISTFT 得到两段音频。</span></li>
+  </ol>
+  <p><b>局限：</b>HPSS 不按乐器分离。钢琴既有打击性的起音，也有持续的谐波；鼓也会有带音高的共振。它更不是人声与伴奏分离工具，那需要深度学习源分离模型。</p>
+  <pre data-copy><code>y, sr = librosa.load("music.wav")
+harmonic, percussive = librosa.effects.hpss(y)  # 默认 kernel_size=31
+sf.write("harmonic.wav", harmonic, sr)
+sf.write("percussive.wav", percussive, sr)</code></pre>
+ </div>
+ <div class="pnl">
+  <div class="btns"><div class="seg" id="hpSrc"><button data-v="demo" aria-pressed="true">合成示例：和弦 + 鼓</button><button data-v="user" aria-pressed="false" disabled>我的音频</button></div><label class="file">载入音频文件<input type="file" id="hpFile" accept="audio/*"></label></div>
+  <div class="ctl">
+   <div><label for="hpK">中值滤波核大小 <output id="hpKo"></output></label><input type="range" id="hpK" min="3" max="41" step="2" value="17"></div>
+   <div><label>掩码</label><div class="seg" id="hpM"><button data-v="soft" aria-pressed="true">软掩码</button><button data-v="hard" aria-pressed="false">硬掩码</button></div></div>
+  </div>
+  <div class="hrow"><div class="btns"><b>原始混合</b><button class="play ghost" data-i="0">听</button></div><canvas id="hpO" class="cv" style="aspect-ratio:16/4.6"></canvas></div>
+  <div class="hrow"><div class="btns"><b>谐波成分：横线留下</b><button class="play ghost" data-i="1">听</button></div><canvas id="hpH" class="cv" style="aspect-ratio:16/4.6"></canvas></div>
+  <div class="hrow"><div class="btns"><b>打击成分：竖线留下</b><button class="play ghost" data-i="2">听</button></div><canvas id="hpP" class="cv" style="aspect-ratio:16/4.6"></canvas></div>
+  <p class="small" style="margin:0" id="hpSt">计算中…</p>
+ </div>
+</div></section>
+
+<section class="band" id="classify"><div class="in lab">
+ <div>
+  <p class="mod">案例六 · 模块 07 · 理论链 F：Waveform → Feature → Model → Prediction</p>
+  <h2>好的特征让同类声音聚成一团，模型只需划清边界</h2>
+  <p><b>传统特征工程：</b>人根据任务规律设计 MFCC、频谱、Chroma 等特征，再交给 SVM、随机森林、k 近邻这类分类器。<b>端到端学习：</b>把 Log-Mel 声谱图甚至原始波形交给 CNN 或 Transformer，让模型自己学表示。</p>
+  <p>右边是 5 类合成声音各 14 段，每段提取 5 个特征，用 k 近邻（k=5）分类，背景色是模型划出的区域。换两个坐标轴看看：有的组合让类别分得很开，有的混成一片。这就是“特征具有任务依赖性”。</p>
+  <p><b>评价：</b>除了准确率，还要看精确率、召回率、F1 和混淆矩阵；同一来源的相似音频不能同时出现在训练集和测试集，否则分数虚高（数据泄漏）。效果也取决于训练集的多样性、标注质量和类别是否均衡。</p>
+  <p class="small">librosa 适合做特征工程和预处理，它不是深度学习训练框架；模型训练通常交给 scikit-learn 或 PyTorch。</p>
+  <pre data-copy><code>mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=20)
+x = np.concatenate([mfcc.mean(axis=1), mfcc.std(axis=1)])  # 一段音频 → 一个向量
+# 再交给 sklearn.svm.SVC / RandomForestClassifier 训练</code></pre>
+ </div>
+ <div class="pnl">
+  <div class="ctl">
+   <div><label for="clX">横轴特征</label><select id="clX"></select></div>
+   <div><label for="clY">纵轴特征</label><select id="clY"></select></div>
+  </div>
+  <canvas id="clCv" class="cv" style="aspect-ratio:4/3.1" aria-label="特征空间散点图"></canvas>
+  <div class="btns"><button class="play" id="clGo">生成一个新声音并识别</button></div>
+  <p class="msg" id="clMsg">点按钮：页面随机合成一段没见过的声音，播放它，算出特征，放进特征空间，再由 k 近邻给出预测。</p>
+ </div>
+</div></section>
+
+<section class="band sea" id="relations"><div class="in">
+ <h2>四条主线把八个模块串起来，五组约束决定每一步的取舍</h2>
+ <div class="g3" style="margin-bottom:clamp(24px,3vw,40px)">
+  <div>
+   <h3>数字化与数据处理</h3>
+   <div class="chain"><span>物理声音</span><span>抗混叠滤波</span><span>采样</span><span>量化</span><span>PCM 编码</span><span>WAV / FLAC / MP3</span><span>解码</span><span>标准化数组</span></div>
+   <h3 style="margin-top:14px">信号分析与特征提取</h3>
+   <div class="chain"><span>波形</span><span>分帧加窗</span><span>STFT</span><span>幅度 / 功率谱</span><span>Mel 滤波器组</span><span>Log-Mel</span><span>DCT</span><span>MFCC</span><span>特征矩阵</span><span>模型</span></div>
+  </div>
+  <div>
+   <h3>音频变换与信号重建</h3>
+   <div class="chain"><span>原始音频</span><span>STFT</span><span>幅度 / 相位调整、频谱掩码</span><span>ISTFT 或相位重建</span><span>处理后音频</span></div>
+   <p class="small">只有幅度谱通常不足以完整重建波形；Mel、MFCC 等变换是有损的，不能简单逆向恢复。</p>
+   <h3 style="margin-top:14px">分析结果与智能应用</h3>
+   <div class="chain"><span>音频文件</span><span>预处理</span><span>特征提取</span><span>特征标准化</span><span>模型</span><span>分类 / 检测 / 相似度</span><span>应用系统</span><span>评价反馈，回到特征</span></div>
+  </div>
+  <div>
+   <h3>五组约束</h3>
+   <ul class="tr">
+    <li><div class="ends"><span>时间分辨率</span><i></i><span>频率分辨率</span></div><p>时频分析的基本约束。鼓点要短窗，持续音高要长窗。<a href="#stft">去 STFT 实验</a></p></li>
+    <li><div class="ends"><span>信息压缩</span><i></i><span>信息保留</span></div><p>Mel、MFCC 降低复杂度，也意味着信息损失。<a href="#mfcc">去 MFCC 实验</a></p></li>
+    <li><div class="ends"><span>算法效果</span><i></i><span>计算成本</span></div><p>高精度重采样、长窗口、复杂降噪和深度模型都更耗资源。</p></li>
+    <li><div class="ends"><span>离线质量</span><i></i><span>实时性能</span></div><p>离线能利用未来样本修正，实时必须遵守严格的延迟约束。</p></li>
+    <li><div class="ends"><span>可解释性</span><i></i><span>自动学习</span></div><p>手工特征便于解释，深度特征更适应任务但更难解释。<a href="#classify">去分类实验</a></p></li>
+   </ul>
+  </div>
+ </div>
+ <h3>十组关键知识关系</h3>
+ <ul class="rel">
+  <li><b>采样率</b><em>约束</em><b>Nyquist 定理</b><span>采样率决定可表达的最高频率范围</span></li>
+  <li><b>FFT</b><em>基础与扩展</em><b>STFT</b><span>STFT 把傅里叶分析应用于局部时间窗口</span></li>
+  <li><b>窗长</b><em>权衡</em><b>频率分辨率</b><span>窗长改变时频局部化能力</span></li>
+  <li><b>Hop Length</b><em>控制</em><b>时间采样密度</b><span>决定相邻分析帧的间隔</span></li>
+  <li><b>Mel</b><em>上下游</em><b>MFCC</b><span>MFCC 建立在 Mel 频谱之上</span></li>
+  <li><b>MFCC</b><em>输入</em><b>机器学习</b><span>MFCC 可作为传统模型的输入</span></li>
+  <li><b>Chroma</b><em>特征与应用</em><b>和弦识别</b><span>Chroma 保留音级相关信息</span></li>
+  <li><b>HPSS</b><em>方法与实现</em><b>中值滤波</b><span>在频谱上沿两个方向做中值滤波实现分解</span></li>
+  <li><b>STFT</b><em>基础与应用</em><b>Phase Vocoder</b><span>相位声码器基于时频表示调整时间结构</span></li>
+  <li><b>特征提取</b><em>反馈</em><b>模型评价</b><span>特征设计影响模型表现，需要实验验证</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="route"><div class="in">
+ <h2>按依赖顺序学：数字表示 → 数学理论 → 时频分析 → 特征 → 变换 → 智能 → 工程</h2>
+ <ol class="stg">
+  <li><h3>第一阶段 基础认知<span class="pri">P0</span></h3><p class="small">模块 01、02、03</p><p>理解声音如何数字化，掌握 NumPy 音频数组，理解采样、量化、FFT 和滤波。</p>
+   <details><summary>核心问题与实践任务</summary><ul><li>声音如何转换成 PCM 数据？采样率和位深分别代表什么？</li><li>FFT 为什么可以分析声音频率？重采样为什么要考虑抗混叠？</li><li>实践：读取 WAV、MP3、FLAC，输出采样率、时长、声道和数组信息；自己生成正弦波；对比不同采样率；做低通、高通滤波实验。</li></ul></details>
+   <p class="small">成果：能独立解释数字音频数据结构和基本信号处理操作。</p></li>
+  <li><h3>第二阶段 核心分析<span class="pri">P0</span></h3><p class="small">模块 04、05</p><p>掌握波形、频谱、声谱图、Mel、MFCC 等表示，能提取音高、节奏和音色。</p>
+   <details><summary>核心问题与实践任务</summary><ul><li>为什么需要 STFT？窗长和帧移如何影响结果？Mel 和 MFCC 分别解决什么问题？</li><li>实践：绘制波形、FFT 频谱、STFT 和 Mel 声谱图；提取 MFCC、RMS、ZCR、频谱质心；实现音高、节奏和起音检测；对比不同 <code>n_fft</code>、<code>hop_length</code>。</li></ul></details>
+   <p class="small">成果：能通过可视化和特征分析解释一段声音的基本结构。</p></li>
+  <li><h3>第三阶段 高级算法<span class="pri p1">P1</span></h3><p class="small">模块 06、07</p><p>掌握效果处理、信号分解、传统机器学习和基本音频分类。</p>
+   <details><summary>核心问题与实践任务</summary><ul><li>怎样降噪？怎样变速而保持音高？HPSS 如何分离？怎样把特征交给模型并评价？</li><li>实践：变速和变调；简单滤波与降噪；HPSS 分离；DTW 序列匹配；MFCC + SVM 分类器；比较 MFCC 和 Log-Mel。</li></ul></details>
+   <p class="small">成果：能针对具体问题选择算法，并理解效果与局限。</p></li>
+  <li><h3>第四阶段 工程应用<span class="pri p2">P2</span></h3><p class="small">模块 08，综合前七个模块</p><p>把多个算法组合成可复用的音频处理系统。</p>
+   <details><summary>核心问题与实践任务</summary><ul><li>如何批量处理、处理长音频、做流式处理？如何记录参数、建立质量评价？</li><li>实践：批量读取；统一格式和采样率；批量特征提取；质量检测模块；分析报告；封装为命令行工具或 REST API。</li><li>注意：librosa 的流式读取不等于低延迟实时系统，两者在缓冲、状态管理和延迟约束上不同。</li></ul></details>
+   <p class="small">成果：能独立设计一套有实际用途的音频处理工具。</p></li>
+ </ol>
+ <div class="g3">
+  <div>
+   <h3>优先研究的十个问题（勾选会保存在本机浏览器）</h3>
+   <ul class="chk" id="q10"></ul>
+  </div>
+  <div>
+   <h3>三条并行的主线</h3>
+   <div class="lines">
+    <div><b>理论研究线：理解算法为什么成立</b><div class="chain"><span>声学</span><span>数字音频</span><span>DSP</span><span>Fourier</span><span>STFT</span><span>Mel</span><span>MFCC</span><span>音频算法</span></div></div>
+    <div><b>工具实践线：真正用工具解决问题</b><div class="chain"><span>Python</span><span>NumPy</span><span>librosa</span><span>SciPy</span><span>SoundFile</span><span>FFmpeg</span><span>PyTorch</span></div></div>
+    <div><b>应用研究线：把理论变成能力</b><div class="chain"><span>可视化</span><span>特征分析</span><span>音频编辑</span><span>音频分离</span><span>智能识别</span><span>音频系统</span></div></div>
+   </div>
+   <h3 style="margin-top:18px">工具分工</h3>
+   <p class="small" style="font-size:15px">librosa：分析、特征、音乐信号处理 · NumPy：数组计算 · SciPy：数字滤波与科学算法 · SoundFile：读写音频文件 · FFmpeg：解码、转码、容器处理 · Matplotlib：可视化 · PyTorch：深度学习。</p>
+   <h3 style="margin-top:18px">数学前置</h3>
+   <div class="chips"><span>三角函数：熟悉</span><span>复数：理解</span><span>微积分：基础理解</span><span>线性代数：掌握基础</span><span>概率统计：掌握基础</span><span>离散数学：基础理解</span></div>
+  </div>
+  <div>
+   <h3>资料：按这个顺序读</h3>
+   <ol class="books">
+    <li><b><a href="https://www.dspguide.com/">The Scientist and Engineer's Guide to DSP</a></b><span>Steven W. Smith · 先建立工程直觉：采样、卷积、傅里叶、滤波（可在线阅读）</span></li>
+    <li><b><a href="https://link.springer.com/book/10.1007/978-3-030-69808-9">Fundamentals of Music Processing</a></b><span>Meinard Müller，第二版 2021 · 本专题最值得精读：Python + Jupyter 连接原理与代码</span></li>
+    <li><b><a href="https://ocw.mit.edu/courses/res-6-dtsp-discrete-time-signal-processing/">Discrete-Time Signal Processing</a></b><span>Oppenheim、Schafer · 再深入数学：DFT、Z 变换、多速率处理，不必一开始通读</span></li>
+    <li><b><a href="https://www.audiolabs-erlangen.de/fau/professor/mueller/publications">Information Retrieval for Music and Motion</a></b><span>Müller 2007 · 最后扩展：音乐相似性、DTW、检索</span></li>
+   </ol>
+   <p class="small" style="font-size:15px">论文：<a href="https://doi.org/10.1109/TASSP.1980.1163420">Davis &amp; Mermelstein 1980</a>（MFCC）· <a href="https://brianmcfee.net/papers/scipy2015_librosa.pdf">McFee 等 2015</a>（librosa）· <a href="https://www.audiolabs-erlangen.de/resources/aps-w23/papers/2010_FitzGerald_HarmonicPercussiveSep_DAFx.pdf">FitzGerald 2010</a>（HPSS）。文档：<a href="https://librosa.org/doc/latest/index.html">librosa</a> 与其 <a href="https://librosa.org/doc/latest/auto_tutorials/">Tutorials</a>、<a href="https://docs.scipy.org/doc/scipy/tutorial/signal.html">SciPy Signal</a>、<a href="https://www.ffmpeg.org/documentation.html">FFmpeg</a>。社区：<a href="https://ismir.net/">ISMIR</a>、<a href="https://www.audiolabs-erlangen.de/">AudioLabs Erlangen</a>。</p>
+   <p class="small" style="font-size:15px">每次实验记录 librosa 版本、采样率、<code>n_fft</code>、<code>hop_length</code>、窗函数和 Mel 参数，否则结果无法比较。文档核对时（2026-12-14）稳定版为 1.0.1，1.1.0rc0 为预发布版，使用前请查看官方发布记录。</p>
+  </div>
+ </div>
+ <h3 style="margin-top:clamp(24px,3vw,36px)">学习环境</h3>
+ <pre data-copy><code>python3 -m venv .venv && source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install librosa numpy scipy matplotlib soundfile jupyterlab pandas</code></pre>
+ <h3>值得长期开展的六个专题</h3>
+ <ul class="rel">
+  <li><b>数字音频降噪</b><span>从滤波、谱减法到自适应滤波和深度学习增强，重点是噪声建模与质量评价</span></li>
+  <li><b>音乐音源分离</b><span>从 HPSS、NMF 到神经网络源分离</span></li>
+  <li><b>语音识别与处理</b><span>特征提取、语音转文本、说话人识别、语音活动检测</span></li>
+  <li><b>音乐信息检索</b><span>音乐指纹、相似音乐搜索、旋律检索、和弦与结构分析</span></li>
+  <li><b>数字音频生成</b><span>振荡器、滤波器、粒子合成到神经网络音频生成</span></li>
+  <li><b>实时音频处理系统</b><span>Buffer、Chunk、延迟、吞吐量、线程安全与流式 DSP</span></li>
+ </ul>
+</div></section>
+
+<section class="band sea" id="api"><div class="in">
+ <h2>librosa API 速查：每个函数背后都对应一段理论</h2>
+ <div class="api-top"><input id="apiQ" type="search" placeholder="搜索任务、函数或理论，例如 mfcc、重采样" aria-label="搜索 API"><div class="seg" id="apiM"></div></div>
+ <div class="scroll"><table class="stack" id="apiT"><thead><tr><th>任务</th><th>API（点击复制）</th><th>模块</th><th>对应理论</th><th>本页实验</th></tr></thead><tbody></tbody></table></div>
+ <p class="small" style="margin-top:10px">API 会随版本调整，使用前请查看当前稳定版的 API Reference，尤其是参数名、默认值和返回类型。</p>
+</div></section>
+
+<section class="band" id="quiz"><div class="in">
+ <h2>自测：这些误区你踩过几个？</h2>
+ <p class="score" id="qzS"></p>
+ <ul class="quiz" id="qz"></ul>
+</div></section>
+
+<footer class="band sea"><div class="in"><p class="small" style="margin:0">内容依据知识库笔记《音频数据处理：完整研究专题知识架构》（2026-12-14）。页面上的所有声音、频谱和特征都由浏览器内的 JavaScript 实时合成与计算，未使用外部音频。</p></div></footer>
+<div id="toast" role="status"></div>
+
+<script>
+const SR=22050,TAU=2*Math.PI;
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const nf=(x,d=0)=>Number(x).toLocaleString('zh-CN',{maximumFractionDigits:d,minimumFractionDigits:d});
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let COL={},LUT=[],LUTV=0,DARK=false;
+function parseC(s){const m=(s.match(/[\d.]+/g)||[0,0,0]).map(Number);return s.startsWith('color(')?m.slice(0,3).map(v=>Math.round(v*255)):m.slice(0,3)}
+function readColors(){for(const i of $$('#probe i'))COL[i.dataset.c]=getComputedStyle(i).color;const b=parseC(COL.bg);DARK=(b[0]+b[1]+b[2])<380;
+ const st=DARK?[[0,'#0d1c24'],[.3,'#173f50'],[.55,'#2f7fa3'],[.76,'#c06a2a'],[.9,'#f0b070'],[1,'#fbfbf2']]:[[0,'#f6f7ef'],[.3,'#bfe3ee'],[.55,'#4f9fc0'],[.76,'#a8551b'],[.9,'#5c250b'],[1,'#13242e']];
+ const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));LUT=[];
+ for(let i=0;i<256;i++){const u=i/255;let j=0;while(j<st.length-2&&u>st[j+1][0])j++;const a=st[j][0],b2=st[j+1][0],A=hx(st[j][1]),B=hx(st[j+1][1]),t=(u-a)/(b2-a);LUT.push(A.map((v,k)=>Math.round(v+(B[k]-v)*t)))}
+ LUTV++}
+readColors();
+const REG=new Map();
+const roAll=new ResizeObserver(es=>{for(const e of es){const f=REG.get(e.target);if(f)f()}});
+function reg(el,fn){REG.set(el,fn);roAll.observe(el)}
+function redrawAll(){readColors();for(const f of REG.values())f()}
+new MutationObserver(redrawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+function fit(cv){const r=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight,W=Math.max(1,Math.round(w*r)),H=Math.max(1,Math.round(h*r));if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return{g,w,h,r}}
+function txt(g,s,x,y,{c,size=13,w=400,align='left',base='alphabetic',halo=false}={}){g.font=`${w} ${size}px Overpass,"Noto Sans SC",sans-serif`;g.textAlign=align;g.textBaseline=base;if(halo){g.lineWidth=4;g.strokeStyle=COL.bg;g.lineJoin='round';g.strokeText(s,x,y)}g.fillStyle=c||COL.mut;g.fillText(s,x,y)}
+function seg(el,cb){el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!el.contains(b))return;for(const x of el.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));cb(b.dataset.v,b)})}
+function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1400)}
+/* audio */
+let AC=null,stopper=null;
+function actx(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function stopAll(){if(stopper){const f=stopper;stopper=null;f()}}
+function playBuf(data,sr=SR,{rate=1,onFrame=null,btn=null}={}){let ac;try{ac=actx()}catch(e){toast('此浏览器无法播放音频');return null}
+ stopAll();const b=ac.createBuffer(1,data.length,sr);b.copyToChannel(data,0);const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=rate;const gn=ac.createGain();gn.gain.value=.85;s.connect(gn).connect(ac.destination);
+ const t0=ac.currentTime+.03,dur=data.length/sr/rate;s.start(t0);let live=true,raf=0;if(btn)btn.classList.add('on');
+ const end=()=>{if(!live)return;live=false;cancelAnimationFrame(raf);try{s.stop()}catch(e){}if(btn)btn.classList.remove('on');if(onFrame)onFrame(null)};
+ stopper=end;s.onended=()=>{if(stopper===end)stopper=null;end()};
+ if(onFrame){const step=()=>{if(!live)return;onFrame(clamp((ac.currentTime-t0)/dur,0,1));raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+ return end}
+function toggle(btn,fn){if(btn.classList.contains('on')){stopAll();return}fn()}
+function normPeak(a,p=.8){let m=0;for(let i=0;i<a.length;i++){const x=Math.abs(a[i]);if(x>m)m=x}if(m>0){const k=p/m;for(let i=0;i<a.length;i++)a[i]*=k}return a}
+function fade(a,ms=10,sr=SR){const n=Math.min(a.length>>1,Math.round(ms/1000*sr));for(let i=0;i<n;i++){const g=i/n;a[i]*=g;a[a.length-1-i]*=g}return a}
+/* synthesis */
+function tone(out,start,dur,f,amp,{harm=[1],decay=0,sr=SR}={}){const s0=Math.round(start*sr),n=Math.round(dur*sr),at=.006*sr,rl=.012*sr;for(let i=0;i<n&&s0+i<out.length;i++){if(s0+i<0)continue;const t=i/sr;let v=0;for(let k=0;k<harm.length;k++){const fk=f*(k+1);if(fk<sr/2&&harm[k])v+=harm[k]*Math.sin(TAU*fk*t)}const env=(decay?Math.exp(-t/decay):1)*Math.min(1,i/at,(n-i)/rl);out[s0+i]+=amp*v*env}}
+function kick(out,t,amp=1,sr=SR){const s0=Math.round(t*sr),n=Math.round(.25*sr);let ph=0;for(let i=0;i<n&&s0+i<out.length;i++){const tt=i/sr,f=50+110*Math.exp(-tt/.03);ph+=TAU*f/sr;out[s0+i]+=amp*Math.sin(ph)*Math.exp(-tt/.09)}}
+function snare(out,t,amp=1,R=Math.random,sr=SR){const s0=Math.round(t*sr),n=Math.round(.2*sr);for(let i=0;i<n&&s0+i<out.length;i++){const tt=i/sr;out[s0+i]+=amp*((R()*2-1)*.7*Math.exp(-tt/.05)+.4*Math.sin(TAU*185*tt)*Math.exp(-tt/.03))}}
+function hat(out,t,amp=1,R=Math.random,sr=SR){const s0=Math.round(t*sr),n=Math.round(.06*sr);let p=0;for(let i=0;i<n&&s0+i<out.length;i++){const x=R()*2-1;out[s0+i]+=amp*.5*(x-p)*Math.exp(-i/sr/.015);p=x}}
+const VOW={a:[[730,90],[1090,110],[2440,170]],i:[[270,60],[2290,200],[3010,250]],u:[[300,70],[870,100],[2240,150]]};
+function vEnv(f,v){const G=[1,.6,.35];let s=.02;VOW[v].forEach(([F,B],i)=>{const r=f/F;s+=G[i]/Math.sqrt((1-r*r)**2+(f*B/(F*F))**2)});return s}
+function vAmps(v,f0,fmax=SR/2-100){const A=[];for(let k=1;k*f0<fmax;k++)A.push(vEnv(k*f0,v)/k);const s=Math.sqrt(A.reduce((a,b)=>a+b*b,0))||1;return A.map(a=>a/s)}
+function vowelSig(n,v,f0,{vib=0,fmax=5500,R=Math.random}={}){const A=vAmps(v,f0,fmax),y=new Float32Array(n),ph=A.map(()=>R()*TAU);let p0=0;for(let i=0;i<n;i++){p0+=TAU*f0*(1+vib*Math.sin(TAU*5.5*i/SR))/SR;let s=0;for(let k=0;k<A.length;k++)s+=A[k]*Math.sin((k+1)*p0+ph[k]);y[i]=s}return y}
+/* DSP */
+const FFTC={};
+function plan(n){if(FFTC[n])return FFTC[n];const bits=Math.round(Math.log2(n)),rev=new Uint32Array(n);for(let i=0;i<n;i++){let r=0,x=i;for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1}rev[i]=r}const c=new Float64Array(n/2),s=new Float64Array(n/2);for(let i=0;i<n/2;i++){c[i]=Math.cos(TAU*i/n);s[i]=-Math.sin(TAU*i/n)}return FFTC[n]={rev,c,s}}
+function fft(re,im,inv=false){const n=re.length,{rev,c,s}=plan(n);for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let size=2;size<=n;size<<=1){const half=size>>1,step=n/size;for(let i=0;i<n;i+=size){for(let j=0,k=0;j<half;j++,k+=step){const wr=c[k],wi=inv?-s[k]:s[k],a=i+j,b=a+half,tr=re[b]*wr-im[b]*wi,ti=re[b]*wi+im[b]*wr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+ if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+function hann(n){const w=new Float64Array(n);for(let i=0;i<n;i++)w[i]=.5-.5*Math.cos(TAU*i/n);return w}
+function stft(y,nfft,hop,win){win=win||hann(nfft);const pad=nfft>>1,L=y.length,frames=1+Math.floor(L/hop),bins=nfft/2+1,re=new Float32Array(frames*bins),im=new Float32Array(frames*bins),fr=new Float64Array(nfft),fi=new Float64Array(nfft);
+ for(let t=0;t<frames;t++){const s=t*hop-pad;for(let i=0;i<nfft;i++){const k=s+i;fr[i]=(k>=0&&k<L?y[k]:0)*win[i];fi[i]=0}fft(fr,fi);const o=t*bins;for(let k=0;k<bins;k++){re[o+k]=fr[k];im[o+k]=fi[k]}}
+ return{re,im,frames,bins,nfft,hop}}
+function istft(S,length,win){const{re,im,frames,bins,nfft,hop}=S;win=win||hann(nfft);const pad=nfft>>1,size=Math.max(length+nfft,(frames-1)*hop+nfft)+1,out=new Float64Array(size),ws=new Float64Array(size),fr=new Float64Array(nfft),fi=new Float64Array(nfft);
+ for(let t=0;t<frames;t++){const o=t*bins;for(let k=0;k<bins;k++){fr[k]=re[o+k];fi[k]=im[o+k]}for(let k=1;k<nfft/2;k++){fr[nfft-k]=fr[k];fi[nfft-k]=-fi[k]}fft(fr,fi,true);const s=t*hop;for(let i=0;i<nfft;i++){out[s+i]+=fr[i]*win[i];ws[s+i]+=win[i]*win[i]}}
+ const y=new Float32Array(length);for(let i=0;i<length;i++){const j=i+pad;y[i]=ws[j]>1e-6?out[j]/ws[j]:0}return y}
+function magOf(S){const{re,im}=S,m=new Float32Array(re.length);for(let i=0;i<re.length;i++)m[i]=Math.sqrt(re[i]*re[i]+im[i]*im[i]);return m}
+function hz2mel(f){const fsp=200/3,ls=Math.log(6.4)/27;return f<1000?f/fsp:15+Math.log(f/1000)/ls}
+function mel2hz(m){const fsp=200/3,ls=Math.log(6.4)/27;return m<15?m*fsp:1000*Math.exp(ls*(m-15))}
+function melFB(nM,nfft,sr=SR){const bins=nfft/2+1,m0=hz2mel(0),m1=hz2mel(sr/2),hz=[];for(let i=0;i<nM+2;i++)hz.push(mel2hz(m0+(m1-m0)*i/(nM+1)));const W=[],rg=[];
+ for(let m=0;m<nM;m++){const row=new Float32Array(bins),l=hz[m],c=hz[m+1],r=hz[m+2],en=2/(r-l);let a=-1,b=-1;for(let k=0;k<bins;k++){const f=k*sr/nfft,v=Math.max(0,Math.min((f-l)/(c-l),(r-f)/(r-c)));row[k]=v*en;if(v>0){if(a<0)a=k;b=k}}W.push(row);rg.push([Math.max(0,a),Math.max(0,b)])}
+ return{W,hz,rg}}
+function dct(x,K){const N=x.length,out=new Float64Array(K);for(let k=0;k<K;k++){let s=0;for(let n=0;n<N;n++)s+=x[n]*Math.cos(Math.PI*k*(2*n+1)/(2*N));out[k]=s*Math.sqrt((k?2:1)/N)}return out}
+function idct(c,N){const out=new Float64Array(N);for(let n=0;n<N;n++){let s=0;for(let k=0;k<c.length;k++)s+=c[k]*Math.sqrt((k?2:1)/N)*Math.cos(Math.PI*k*(2*n+1)/(2*N));out[n]=s}return out}
+function feats(y,nfft=2048,hop=512){const S=stft(y,nfft,hop),{frames,bins}=S,M=magOf(S),df=SR/nfft;let e2=0;for(let i=0;i<y.length;i++)e2+=y[i]*y[i];let zc=0;for(let i=1;i<y.length;i++)if((y[i]>=0)!==(y[i-1]>=0))zc++;
+ let cs=0,bs=0,rs=0,fl=0,W=0;const ch=new Float64Array(12),fe=[];
+ for(let t=0;t<frames;t++){const o=t*bins;let s=0,sf=0,e=0;for(let k=0;k<bins;k++){const m=M[o+k];s+=m;sf+=m*k*df;e+=m*m}fe.push(Math.sqrt(e));if(s<1e-4)continue;const c=sf/s;let bw=0,acc=0,ro=-1,lg=0,ar=0;
+  for(let k=0;k<bins;k++){const m=M[o+k],f=k*df;bw+=m*(f-c)*(f-c);acc+=m;if(ro<0&&acc>=.85*s)ro=f;const p=Math.max(1e-10,m*m);lg+=Math.log(p);ar+=p;if(k>0&&f>=60&&f<=5000){const pc=((Math.round(12*Math.log2(f/440))+9)%12+12)%12;ch[pc]+=m*m}}
+  const wt=Math.sqrt(e);cs+=c*wt;bs+=Math.sqrt(bw/s)*wt;rs+=ro*wt;fl+=Math.exp(lg/bins)/(ar/bins)*wt;W+=wt}
+ W=W||1;const cm=Math.max(...ch)||1;let mu=0;for(const v of fe)mu+=v;mu/=fe.length;let sd=0;for(const v of fe)sd+=(v-mu)**2;sd=Math.sqrt(sd/fe.length);
+ return{rms:Math.sqrt(e2/y.length),zcr:zc/y.length,cent:cs/W,bw:bs/W,ro:rs/W,flat:fl/W,rv:mu>0?sd/mu:0,chroma:[...ch].map(v=>v/cm)}}
+/* spectrogram rendering */
+function specImg(M,frames,bins,H,{logf=true,fmin=40,fmax=SR/2,range=80,ref=0}={}){let mx=ref;if(!mx){mx=1e-12;for(let i=0;i<M.length;i++)if(M[i]>mx)mx=M[i]}
+ const c=document.createElement('canvas');c.width=frames;c.height=H;const g=c.getContext('2d'),img=g.createImageData(frames,H),d=img.data,nyq=SR/2,rb=new Float32Array(H);
+ for(let r=0;r<H;r++){const u=1-(r+.5)/H,f=logf?fmin*Math.pow(fmax/fmin,u):fmin+u*(fmax-fmin);rb[r]=Math.min(bins-1.001,f/nyq*(bins-1))}
+ const inv=1/mx;for(let t=0;t<frames;t++){const o=t*bins;for(let r=0;r<H;r++){const b=rb[r],b0=b|0,a=b-b0,v=(M[o+b0]*(1-a)+M[o+b0+1]*a)*inv,u=clamp(1+20*Math.log10(v+1e-12)/range,0,1),col=LUT[(u*255)|0],p=(r*frames+t)*4;d[p]=col[0];d[p+1]=col[1];d[p+2]=col[2];d[p+3]=255}}
+ g.putImageData(img,0,0);c._v=LUTV;return c}
+function chip(g,s,x,y,align='left'){g.font='13px Overpass,"Noto Sans SC",sans-serif';g.textBaseline='middle';const w=g.measureText(s).width,x0=align==='left'?x:align==='right'?x-w-8:x-w/2-4;g.fillStyle=DARK?'rgba(13,28,36,.78)':'rgba(251,251,242,.85)';g.fillRect(x0,y-9,w+8,18);g.fillStyle=COL.ink;g.textAlign='left';g.fillText(s,x0+4,y+1)}
+function fAxis(g,w,h,logf=true,fmin=40,fmax=SR/2){const ticks=logf?[100,250,500,1000,2000,4000,8000]:[1000,2000,4000,6000,8000,10000];for(const f of ticks){if(f<=fmin||f>=fmax)continue;const u=logf?Math.log(f/fmin)/Math.log(fmax/fmin):(f-fmin)/(fmax-fmin);chip(g,f>=1000?f/1000+' kHz':f+' Hz',3,h-u*h)}}
+function tAxis(g,w,h,dur){const st=dur>6?2:dur>2.5?.5:.25;for(let t=st;t<dur-st*.4;t+=st)chip(g,+t.toFixed(2)+' s',t/dur*w,h-11,'center')}
+function drawWave(cv,y,{head=null,color=null}={}){const{g,w,h}=fit(cv);if(!y)return;const n=y.length,st=n/w;g.fillStyle=color||COL.ink;for(let x=0;x<w;x++){let mn=1,mx=-1;const a=Math.floor(x*st),b=Math.min(n,Math.floor((x+1)*st)+1);for(let i=a;i<b;i++){const v=y[i];if(v<mn)mn=v;if(v>mx)mx=v}if(mx<mn)continue;g.fillRect(x,h/2-mx*h*.47,1,Math.max(1,(mx-mn)*h*.47))}if(head!=null){g.fillStyle=COL.mag;g.fillRect(head*w-1,0,2,h)}}
+/* user audio */
+let USER=null,USERINFO=null;
+function wavRate(ab){try{const v=new DataView(ab),t=o=>String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3));if(t(0)!=='RIFF'||t(8)!=='WAVE')return 0;for(let o=12;o+8<=Math.min(v.byteLength,4096);o+=8+v.getUint32(o+4,true)){if(t(o)==='fmt ')return v.getUint32(o+12,true)}}catch(e){}return 0}
+async function loadUser(file,from){const ab=await file.arrayBuffer(),osr=wavRate(ab);const tmp=new OfflineAudioContext(1,1,SR);const buf=await tmp.decodeAudioData(ab);const dur=Math.min(buf.duration,10);const off=new OfflineAudioContext(1,Math.max(1,Math.ceil(dur*SR)),SR);const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start(0,0,dur);const r=await off.startRendering();
+ USER=normPeak(Float32Array.from(r.getChannelData(0)),.85);USERINFO={name:file.name,sr:osr,ch:buf.numberOfChannels,dur:buf.duration};document.dispatchEvent(new CustomEvent('useraudio',{detail:from}))}
+function userText(){const u=USERINFO;return`原始：${u.sr?nf(u.sr)+' Hz · ':''}${u.ch} 声道 · ${nf(u.dur,1)} 秒 → 处理后：22,050 Hz · 单声道 · ${nf(Math.min(u.dur,10),1)} 秒 · 峰值归一化到 0.85`}
+/* copy buttons */
+for(const pre of $$('pre[data-copy]')){const w=document.createElement('div');w.className='cpw';pre.before(w);w.append(pre);const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='复制';b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.innerText);b.textContent='已复制'}catch(e){b.textContent='复制失败'}setTimeout(()=>b.textContent='复制',1500)});w.append(b)}
+</script>
+<script>
+/* hero map */
+{
+const svg=$('#map');
+const MODS=[
+ {id:'01',n:'数字音频',full:'声音物理与数字音频表示',type:'基础',q:'声音从哪里来，如何变成数字数据？',c:['声学','波形','采样','量化','PCM','音频格式'],api:['load()','get_duration()','get_samplerate()','resample()','to_mono()'],dep:[],out:'数字音频信号',lab:'sampling',labn:'动手：采样与量化',x:105,y:395},
+ {id:'02',n:'DSP 基础',full:'数字信号处理基础',type:'理论基础',q:'计算机如何对数字音频进行数学运算？这是整个体系最值得投入时间的部分。',c:['离散信号','傅里叶变换','FFT','卷积','滤波','重采样'],api:['stft()','istft()','fft_frequencies()','frames_to_time()','amplitude_to_db()'],dep:['01'],out:'信号变换算法',lab:'fourier',labn:'动手：正弦波叠加与频谱',x:245,y:235},
+ {id:'03',n:'数据预处理',full:'音频数据读取与预处理',type:'数据工程',q:'如何获取、解析、组织和准备音频数据？',c:['文件格式','解码','声道','采样率统一','切片','归一化','数据集'],api:['load()','stream()','resample()','to_mono()','effects.trim()','effects.split()'],dep:['01','02'],out:'标准化音频数据',lab:'stft',labn:'动手：载入并标准化你的音频',x:345,y:425},
+ {id:'04',n:'时频分析',full:'时频分析与感知表示',type:'核心理论',q:'如何观察声音内部的频率结构？',c:['频谱','STFT','声谱图','Mel','CQT','时频分辨率','相位与重建'],api:['stft()','feature.melspectrogram()','filters.mel()','cqt()','griffinlim()','display.specshow()'],dep:['01','02'],out:'频谱及声谱图',lab:'stft',labn:'动手：STFT 声谱图',x:485,y:215},
+ {id:'05',n:'特征提取',full:'音频特征提取与音乐分析',type:'信息分析',q:'如何把声音转换成有意义的特征？',c:['MFCC','RMS','音高','音色','节奏','和弦','Chroma'],api:['feature.mfcc()','feature.rms()','feature.chroma_stft()','pyin()','onset.onset_detect()','beat.beat_track()'],dep:['03','04'],out:'特征矩阵',lab:'features',labn:'动手：特征提取',x:595,y:410},
+ {id:'06',n:'变换与分离',full:'音频变换、增强与分离',type:'算法应用',q:'如何改变声音、改善声音、分解声音？',c:['滤波','降噪','变速','变调','混音','HPSS','源分离'],api:['effects.time_stretch()','effects.pitch_shift()','effects.hpss()','effects.preemphasis()','decompose.decompose()'],dep:['02','04'],out:'处理后的音频',lab:'stretch',labn:'动手：变速变调与 HPSS',x:715,y:205},
+ {id:'07',n:'智能分析',full:'音频智能分析与机器学习',type:'高级应用',q:'如何让计算机识别和理解声音？',c:['分类','事件检测','语音任务','相似度','特征工程','深度学习'],api:['feature.mfcc()','feature.melspectrogram()','sequence.dtw()'],dep:['03','05','06'],out:'分类、识别、预测结果',lab:'classify',labn:'动手：特征空间分类',x:815,y:400},
+ {id:'08',n:'工程化',full:'音频工程化与应用系统',type:'系统应用',q:'如何将算法变成可靠、可复用的应用？',c:['Python 工具链','处理管线','性能优化','流式处理','质量评价','部署'],api:['stream()','util.frame()'],dep:['01','02','03','04','05','06','07'],out:'可运行的处理系统',lab:'route',labn:'查看工程化阶段',x:920,y:245},
+];
+const by=Object.fromEntries(MODS.map(m=>[m.id,m]));
+const ED=[['01','02'],['01','03'],['02','03'],['01','04'],['02','04'],['03','05'],['04','05'],['02','06'],['04','06'],['03','07'],['05','07'],['06','07']].concat(['01','02','03','04','05','06','07'].map(a=>[a,'08']));
+const R=rng(7);let s='';
+for(let j=0;j<14;j++){const y0=40+j*38,a1=6+R()*14,l1=200+R()*240,p1=R()*6,a2=2+R()*5,l2=60+R()*70,p2=R()*6;let d='';for(let x=-10;x<=1010;x+=10){const y=y0+a1*Math.sin(x/l1*TAU+p1)+a2*Math.sin(x/l2*TAU+p2);d+=(x<0?'M':'L')+x+' '+y.toFixed(1)}s+=`<path class="ct${j%5===2?' ix':''}" d="${d}"/>`}
+const ST=[[30,390,'阶段一','基础认知 · P0'],[395,650,'阶段二','核心分析 · P0'],[655,862,'阶段三','高级算法 · P1'],[866,990,'阶段四','工程应用 · P2']];
+s+=ST.map(([a,b,t,p],i)=>`${i?`<line class="sg" x1="${a-3}" y1="96" x2="${a-3}" y2="548"/>`:''}<text class="st" x="${(a+b)/2}" y="42">${t}</text><text class="sp" x="${(a+b)/2}" y="68">${p}</text>`).join('');
+const ep=(a,b)=>{const A=by[a],B=by[b],mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy),o=L*.13;return`M${A.x} ${A.y} Q${(mx-dy/L*o).toFixed(1)} ${(my+dx/L*o).toFixed(1)} ${B.x} ${B.y}`};
+const cr=p=>{let d=`M${p[0][0]} ${p[0][1]}`;for(let i=0;i<p.length-1;i++){const p0=p[i-1]||p[i],p1=p[i],p2=p[i+1],p3=p[i+2]||p2;d+=` C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0]} ${p2[1]}`}return d};
+s+=ED.map(([a,b])=>`<path class="ed" data-a="${a}" data-b="${b}" d="${ep(a,b)}"/>`).join('');
+const rp=cr(MODS.map(m=>[m.x,m.y]));
+s+=`<path class="rc" d="${rp}"/><path class="rt" d="${rp}"/><text class="rl" x="105" y="350" text-anchor="middle">从这里出发</text>`;
+s+=MODS.map(m=>{const up=m.y<300;return`<g class="nd" data-id="${m.id}" tabindex="0" role="button" aria-label="模块 ${m.id} ${m.full}"><circle cx="${m.x}" cy="${m.y}" r="27"/><text class="num" x="${m.x}" y="${m.y}">${m.id}</text><text class="lb" x="${m.x}" y="${up?m.y-42:m.y+58}">${m.n}</text></g>`}).join('');
+svg.innerHTML=s;
+function pick(id){const m=by[id];for(const g of $$('.nd',svg)){const i=g.dataset.id;g.classList.toggle('sel',i===id);g.classList.toggle('dep',m.dep.includes(i))}
+ for(const p of $$('.ed',svg)){const a=p.dataset.a,b=p.dataset.b;p.classList.toggle('in',b===id);p.classList.toggle('out',a===id);p.classList.toggle('h',b==='08'&&id!=='08')}
+ $('#modCard').innerHTML=`<p class="mod">模块 ${m.id} · ${m.type}</p><h3 class="mt">${m.full}</h3><p class="q">${m.q}</p><div class="chips">${m.c.map(x=>`<span>${x}</span>`).join('')}</div><dl class="dl"><dt>前置</dt><dd>${m.dep.length?m.dep.map(d=>`<button class="lk" data-go="${d}">${d} ${by[d].n}</button>`).join(''):'数学、物理（起点）'}</dd><dt>产出</dt><dd>${m.out}</dd><dt>librosa</dt><dd>${m.api.map(a=>`<code>${a}</code>`).join(' ')}</dd></dl><p style="margin:0"><a href="#${m.lab}"><b>${m.labn} →</b></a></p>`}
+svg.addEventListener('click',e=>{const g=e.target.closest('.nd');if(g)pick(g.dataset.id)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.nd');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g.dataset.id)}});
+$('#modCard').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)pick(b.dataset.go)});
+pick('04');
+}
+</script>
+<script>
+/* sampling */
+{
+const cv=$('#smpCv'),F=$('#smpF'),S=$('#smpS'),B=$('#smpB');
+const fOf=v=>Math.round(50*Math.pow(400,v/1000));
+const q=(x,L)=>Math.round((x+1)/2*(L-1))/(L-1)*2-1;
+const st=()=>({f:fOf(+F.value),fs:+S.value,b:+B.value});
+function draw(){const{g,w,h}=fit(cv),{f,fs,b}=st(),L=2**b,fr=f-fs*Math.round(f/fs),fa=Math.abs(fr),al=f>fs/2;
+ const T=clamp(3/Math.max(fa,1),16/fs,400/fs),p=16,top=30,X=t=>p+t/T*(w-2*p),Y=v=>top+(1-v)/2*(h-top-p);
+ if(L<=32){g.strokeStyle=COL.line;g.lineWidth=1;for(let i=0;i<L;i++){const y=Y(i/(L-1)*2-1);g.beginPath();g.moveTo(p,y);g.lineTo(w-p,y);g.stroke()}}
+ g.strokeStyle=COL.mut;g.globalAlpha=.4;g.beginPath();g.moveTo(p,Y(0));g.lineTo(w-p,Y(0));g.stroke();g.globalAlpha=1;
+ const steps=Math.min(6000,Math.max(500,Math.ceil(f*T*40)));g.strokeStyle=COL.br;g.lineWidth=2;g.beginPath();for(let i=0;i<=steps;i++){const t=i/steps*T,v=.92*Math.sin(TAU*f*t);i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v))}g.stroke();
+ if(al){g.strokeStyle=COL.mag;g.lineWidth=3;g.setLineDash([8,6]);g.beginPath();for(let i=0;i<=500;i++){const t=i/500*T,v=.92*Math.sin(TAU*fr*t);i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v))}g.stroke();g.setLineDash([])}
+ const N=Math.floor(T*fs+1e-9);g.strokeStyle=COL.ink;g.lineWidth=1.4;g.beginPath();
+ for(let n=0;n<=N;n++){const t=n/fs,v=q(.92*Math.sin(TAU*f*t),L),x=X(t),x2=X(Math.min(T,(n+1)/fs));n?g.lineTo(x,Y(v)):g.moveTo(x,Y(v));g.lineTo(x2,Y(v))}g.stroke();
+ const r=N>140?1.8:N>60?2.8:4.5;g.fillStyle=COL.ink;for(let n=0;n<=N;n++){const t=n/fs,v=q(.92*Math.sin(TAU*f*t),L);g.beginPath();g.arc(X(t),Y(v),r,0,TAU);g.fill()}
+ let lx=p;for(const[s,c]of[['原始连续信号',COL.br],['量化后的采样点',COL.ink]].concat(al?[['采样点实际代表的频率',COL.mag]]:[])){txt(g,s,lx,8,{c,w:700,base:'top',size:14});lx+=g.measureText(s).width+18}
+ txt(g,`窗口 ${nf(T*1000,2)} ms · ${N+1} 个采样点`,w-p,h-4,{align:'right'})}
+function ro(){const{f,fs,b}=st(),L=2**b,fa=Math.abs(f-fs*Math.round(f/fs)),al=f>fs/2,bytes=10*fs*b/8;
+ $('#smpFo').textContent=nf(f)+' Hz';$('#smpSo').textContent=nf(fs)+' Hz';$('#smpBo').textContent=b+' bit';
+ const it=[[nf(fs/2)+' Hz','Nyquist 频率 fs/2'],[nf(fa)+' Hz',al?'实际被记录的频率（混叠）':'被记录的频率',al],[nf(fs/f,1),'每个周期的采样点'],[nf(L),'量化等级 2^b'],[nf(6.02*b+1.76,1)+' dB','理论信噪比'],[nf(10*fs),'10 秒的采样点数'],[bytes>=1e6?nf(bytes/1e6,2)+' MB':nf(bytes/1e3,1)+' KB','10 秒单声道数据量']];
+ $('#smpRo').innerHTML=it.map(([v,l,hot])=>`<div${hot?' class="hot"':''}><b>${v}</b><span>${l}</span></div>`).join('');
+ const m=$('#smpMsg');m.className='msg';
+ if(al){m.className='msg warn';m.textContent=`${nf(f)} Hz 超过了 Nyquist 频率 ${nf(fs/2)} Hz。采样点和一条 ${nf(fa)} Hz 的正弦（洋红虚线）完全重合，计算机无法区分它们：播放时你听到的就是 ${nf(fa)} Hz。`}
+ else if(fs/f<3){m.textContent=`每个周期只有 ${nf(fs/f,1)} 个采样点，看起来很粗糙；但只要多于 2 个，理论上就能完整重建原来的正弦。继续往右拖，越过 ${nf(fs/2)} Hz 看看会发生什么。`}
+ else if(b<=5){m.textContent=`${b} bit 只有 ${L} 个等级，台阶与曲线之间的误差就是量化噪声，播放时能听到明显的沙沙声。把位深拉到 16 再听一次。`}
+ else m.textContent='把信号频率拖过 fs/2，观察洋红虚线如何出现；或把位深降到 3 bit，听听量化噪声。'}
+function upd(){ro();draw();const v=+S.value;for(const x of $$('#smpSp button'))x.setAttribute('aria-pressed',String(+x.dataset.v===v))}
+[F,S,B].forEach(el=>el.addEventListener('input',upd));
+seg($('#smpSp'),v=>{S.value=v;upd()});
+reg(cv,draw);ro();
+$('#smpPlay').addEventListener('click',e=>{const btn=e.currentTarget;toggle(btn,()=>{const{f,fs,b}=st(),L=2**b,n=Math.round(1.3*fs),y=new Float32Array(n);for(let i=0;i<n;i++)y[i]=q(.9*Math.sin(TAU*f*i/fs),L)*.32;fade(y,15,fs);playBuf(y,fs,{btn})})});
+$('#smpOrig').addEventListener('click',e=>{const btn=e.currentTarget;toggle(btn,()=>{const{f}=st(),sr=48000,n=Math.round(1.3*sr),y=new Float32Array(n);if(f>=sr/2){toast('超出 48 kHz 能播放的范围');return}for(let i=0;i<n;i++)y[i]=.3*Math.sin(TAU*f*i/sr);fade(y,15,sr);playBuf(y,sr,{btn})})});
+}
+</script>
+<script>
+/* fourier */
+{
+const wv=$('#fwCv'),sp=$('#fsCv'),N=10,fS=$('#fwF');
+let A=[],P=new Array(N).fill(0),f0=220,osc=null,hov=-1,drag=false;
+const PRE={sine:k=>k===1?1:0,square:k=>k%2?1/k:0,saw:k=>1/k,tri:k=>k%2?1/(k*k):0,clar:k=>[1,0,.75,0,.5,0,.14,0,.5,0][k-1],brass:k=>[1,.9,.8,.7,.6,.5,.45,.4,.35,.3][k-1]};
+function setPre(n){A=Array.from({length:N},(_,i)=>PRE[n](i+1));P=Array.from({length:N},(_,i)=>n==='tri'&&(i+1)%4===3?Math.PI:0);upd()}
+function sum(u){let s=0;for(let k=0;k<N;k++)if(A[k])s+=A[k]*Math.sin(TAU*(k+1)*u+P[k]);return s}
+function drawW(){const{g,w,h}=fit(wv),M=480,vals=new Float32Array(M+1);let mx=1e-6;for(let i=0;i<=M;i++){vals[i]=sum(i/M*2);mx=Math.max(mx,Math.abs(vals[i]))}const sc=(h/2-14)/mx,X=i=>i/M*w;
+ g.strokeStyle=COL.line;g.lineWidth=1;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+ g.lineWidth=1.3;g.strokeStyle=COL.br;g.globalAlpha=.5;for(let k=0;k<N;k++){if(!A[k])continue;g.beginPath();for(let i=0;i<=M;i++){const v=A[k]*Math.sin(TAU*(k+1)*i/M*2+P[k]);i?g.lineTo(X(i),h/2-v*sc):g.moveTo(X(i),h/2-v*sc)}g.stroke()}g.globalAlpha=1;
+ g.lineWidth=2.8;g.strokeStyle=COL.ink;g.beginPath();for(let i=0;i<=M;i++){i?g.lineTo(X(i),h/2-vals[i]*sc):g.moveTo(X(i),h/2-vals[i]*sc)}g.stroke()}
+function drawS(){const{g,w,h}=fit(sp),pb=24,pt=10,bw=w/N;for(let k=0;k<N;k++){const x=k*bw+bw*.16,ww=bw*.68,hh=A[k]*(h-pb-pt);g.fillStyle=COL.line;g.fillRect(x,pt,ww,h-pb-pt);g.fillStyle=k===hov?COL.mag:COL.br;g.fillRect(x,h-pb-hh,ww,hh);txt(g,String(Math.round((k+1)*f0)),x+ww/2,h-6,{align:'center',c:COL.ink})}}
+function wave(ac){const re=new Float32Array(N+1),im=new Float32Array(N+1);for(let k=0;k<N;k++){re[k+1]=A[k]*Math.sin(P[k]);im[k+1]=A[k]*Math.cos(P[k])}return ac.createPeriodicWave(re,im)}
+function upd(){drawW();drawS();let s=0,sf=0,n=0;for(let k=0;k<N;k++){s+=A[k];sf+=A[k]*(k+1)*f0;if(A[k]>0)n++}
+ $('#fwFo').textContent=f0+' Hz';$('#fwRo').innerHTML=[[f0+' Hz','基频（决定音高）'],[s?nf(sf/s)+' Hz':'—','频谱质心（越高越“亮”）'],[n+' 个','非零谐波'],[P.some(p=>p&&p!==Math.PI)?'已打乱':'整齐','相位']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+ if(osc&&AC){try{osc.setPeriodicWave(wave(AC))}catch(e){}osc.frequency.setTargetAtTime(f0,AC.currentTime,.02)}}
+function setAt(e){const r=sp.getBoundingClientRect(),k=clamp(Math.floor((e.clientX-r.left)/r.width*N),0,N-1),v=clamp(1-(e.clientY-r.top-10)/(r.height-34),0,1);A[k]=Math.round(v*100)/100;hov=k;for(const b of $$('#fwPre button'))b.setAttribute('aria-pressed','false');upd()}
+sp.addEventListener('pointerdown',e=>{drag=true;sp.setPointerCapture(e.pointerId);setAt(e)});
+sp.addEventListener('pointermove',e=>{if(drag)setAt(e)});
+sp.addEventListener('pointerup',()=>{drag=false;hov=-1;drawS()});
+sp.addEventListener('pointercancel',()=>{drag=false;hov=-1;drawS()});
+seg($('#fwPre'),setPre);
+fS.addEventListener('input',()=>{f0=+fS.value;upd()});
+$('#fwRnd').addEventListener('click',()=>{P=P.map(()=>Math.random()*TAU);upd()});
+$('#fwZero').addEventListener('click',()=>{P=P.map(()=>0);upd()});
+$('#fwPlay').addEventListener('click',e=>{const btn=e.currentTarget;if(osc){stopAll();return}let ac;try{ac=actx()}catch(_){return}stopAll();
+ const o=ac.createOscillator(),gn=ac.createGain();gn.gain.setValueAtTime(0,ac.currentTime);gn.gain.linearRampToValueAtTime(.16,ac.currentTime+.05);o.setPeriodicWave(wave(ac));o.frequency.value=f0;o.connect(gn).connect(ac.destination);o.start();osc=o;btn.classList.add('on');
+ stopper=()=>{const t=ac.currentTime;gn.gain.cancelScheduledValues(t);gn.gain.setValueAtTime(gn.gain.value,t);gn.gain.linearRampToValueAtTime(0,t+.05);o.stop(t+.07);btn.classList.remove('on');if(osc===o)osc=null}});
+reg(wv,drawW);reg(sp,drawS);setPre('square');
+}
+</script>
+<script>
+/* STFT */
+{
+const cv=$('#stCv'),fr=$('#stFr'),sl=$('#stSl'),DEMO_INFO=$('#stInfo').textContent;
+let N=2048,hd=4,win='hann',logf=true,src='demo',selT=1.2,sel=0,S=null,M=null,img=null,head=null,Y=null;
+const DEMO=(()=>{const y=new Float32Array(3*SR);tone(y,0,3,150,.22);tone(y,0,3,180,.22);let ph=0;const a=Math.round(.6*SR),b=Math.round(2.6*SR);for(let i=a;i<b;i++){const u=(i-a)/(b-a),f=1500*Math.pow(7000/1500,u);ph+=TAU*f/SR;y[i]+=.12*Math.sin(ph)*Math.min(1,u*20,(1-u)*20)}
+ const click=t=>{const s=Math.round(t*SR);[.9,-.6,.3,-.1].forEach((v,i)=>{y[s+i]+=v})};[.35,.9,1.45].forEach(click);[2.05,2.7].forEach(t=>{click(t);click(t+.012)});return normPeak(y,.85)})();
+const sig=()=>src==='user'&&USER?USER:DEMO;
+function setSel(){const H=N/hd;sel=clamp(Math.round(selT*SR/H),0,S.frames-1)}
+function compute(){Y=sig();const H=N/hd,w=win==='hann'?hann(N):new Float64Array(N).fill(1);S=stft(Y,N,H,w);M=magOf(S);img=null;setSel();
+ $('#stRo').innerHTML=[[nf(SR/N,1)+' Hz','频率分辨率 sr / n_fft'],[nf(N/SR*1000,1)+' ms','窗长 n_fft / sr'],[nf(H/SR*1000,1)+' ms','帧移 hop / sr'],[Math.round((1-1/hd)*100)+'%','相邻帧重叠'],[`${S.bins} × ${S.frames}`,'D.shape（频率 × 帧）']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+ $('#stCode').textContent=`D = librosa.stft(y, n_fft=${N}, hop_length=${H}, window="${win==='hann'?'hann':'boxcar'}")\nS_db = librosa.amplitude_to_db(np.abs(D), ref=np.max)\nprint(D.shape)   # (${S.bins}, ${S.frames})`;
+ $('#stSlCap').textContent=src==='user'&&USER?'该帧频谱，0–5 kHz':'该帧频谱，0–400 Hz 放大；圆点是 FFT 的频率格点，虚线是 150 / 180 Hz';
+ draw();drawFr();drawSl()}
+function draw(){const{g,w,h}=fit(cv);if(!S)return;if(!img||img._v!==LUTV||img.height!==cv.height||img._l!==logf){img=specImg(M,S.frames,S.bins,cv.height,{logf,fmin:logf?60:0});img._l=logf}
+ g.imageSmoothingEnabled=true;g.drawImage(img,0,0,w,h);const dur=Y.length/SR,x=sel*(N/hd)/SR/dur*w,ww=N/SR/dur*w;
+ g.fillStyle=COL.mag;g.globalAlpha=.18;g.fillRect(x-ww/2,0,ww,h);g.globalAlpha=1;g.fillRect(x-1,0,2,h);
+ fAxis(g,w,h,logf,logf?60:0);tAxis(g,w,h,dur);if(head!=null){g.fillStyle=COL.ink;g.fillRect(head*w-1,0,2,h)}}
+function drawFr(){const{g,w,h}=fit(fr);if(!S)return;const c=sel*(N/hd),s0=c-N/2,wn=win==='hann'?hann(N):null,get=i=>{const k=s0+i;return k>=0&&k<Y.length?Y[k]:0};let mx=1e-6;for(let i=0;i<N;i++)mx=Math.max(mx,Math.abs(get(i)));const A=h/2-10,sc=A/mx,X=i=>i/(N-1)*w;
+ g.strokeStyle=COL.mut;g.globalAlpha=.5;g.lineWidth=1;g.beginPath();for(let i=0;i<N;i++){const y=h/2-get(i)*sc;i?g.lineTo(X(i),y):g.moveTo(X(i),y)}g.stroke();g.globalAlpha=1;
+ g.strokeStyle=COL.br;g.lineWidth=2;g.beginPath();for(let i=0;i<N;i++){const y=h/2-(wn?wn[i]:1)*A;i?g.lineTo(X(i),y):g.moveTo(X(i),y)}g.stroke();
+ g.strokeStyle=COL.mag;g.lineWidth=1.4;g.beginPath();for(let i=0;i<N;i++){const y=h/2-get(i)*(wn?wn[i]:1)*sc;i?g.lineTo(X(i),y):g.moveTo(X(i),y)}g.stroke();
+ txt(g,`t = ${nf(c/SR,3)} s · ${N} 个点`,6,6,{base:'top',c:COL.ink,halo:true})}
+function drawSl(){const{g,w,h}=fit(sl);if(!S)return;const user=src==='user'&&USER,fmax=user?5000:400,df=SR/N,o=sel*S.bins,kmax=Math.min(S.bins-1,Math.floor(fmax/df));let mx=1e-12;for(let k=0;k<S.bins;k++)mx=Math.max(mx,M[o+k]);
+ const pl=6,pr=6,pt=10,pb=22,X=f=>pl+f/fmax*(w-pl-pr),Yd=d=>pt+(-d/80)*(h-pt-pb),db=k=>Math.max(-80,20*Math.log10(M[o+k]/mx+1e-12));
+ for(const f of user?[1000,2000,3000,4000]:[100,200,300]){g.strokeStyle=COL.line;g.lineWidth=1;g.beginPath();g.moveTo(X(f),pt);g.lineTo(X(f),h-pb);g.stroke();txt(g,(f>=1000?f/1000+'k':f)+' Hz',X(f),h-5,{align:'center'})}
+ if(!user){g.strokeStyle=COL.br;g.setLineDash([3,4]);for(const f of[150,180]){g.beginPath();g.moveTo(X(f),pt);g.lineTo(X(f),h-pb);g.stroke()}g.setLineDash([])}
+ g.beginPath();g.moveTo(X(0),h-pb);for(let k=0;k<=kmax;k++)g.lineTo(X(k*df),Yd(db(k)));g.lineTo(X(kmax*df),h-pb);g.closePath();g.fillStyle=COL.sea;g.globalAlpha=.8;g.fill();g.globalAlpha=1;
+ g.strokeStyle=COL.ink;g.lineWidth=1.8;g.beginPath();for(let k=0;k<=kmax;k++){const y=Yd(db(k));k?g.lineTo(X(k*df),y):g.moveTo(X(k*df),y)}g.stroke();
+ if(kmax<130){g.fillStyle=COL.mag;for(let k=0;k<=kmax;k++){g.beginPath();g.arc(X(k*df),Yd(db(k)),2.6,0,TAU);g.fill()}}
+ txt(g,`Δf = ${nf(df,1)} Hz`,w-8,8,{align:'right',base:'top',c:COL.ink,w:700,halo:true})}
+function pickAt(e){if(!S)return;const r=cv.getBoundingClientRect();selT=clamp((e.clientX-r.left)/r.width,0,1)*Y.length/SR;setSel();draw();drawFr();drawSl()}
+let dn=false;cv.addEventListener('pointerdown',e=>{dn=true;pickAt(e)});cv.addEventListener('pointermove',e=>{if(dn)pickAt(e)});addEventListener('pointerup',()=>{dn=false});
+seg($('#stN'),v=>{N=+v;compute()});seg($('#stH'),v=>{hd=+v;compute()});seg($('#stW'),v=>{win=v;compute()});seg($('#stA'),v=>{logf=v==='log';draw()});
+function info(){$('#stInfo').textContent=src==='user'&&USERINFO?`${USERINFO.name}：${userText()}`:DEMO_INFO}
+seg($('#stSrc'),v=>{src=v;selT=Math.min(1.2,sig().length/SR/2);compute();info()});
+$('#stFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#stInfo').textContent='正在解码…';try{await loadUser(f,'stft')}catch(err){$('#stInfo').textContent='无法解码这个文件，请换一个常见格式（WAV、MP3、FLAC、OGG、M4A）。'}e.target.value=''});
+document.addEventListener('useraudio',e=>{const b=$('#stSrc [data-v=user]');b.disabled=false;if(e.detail==='stft'){for(const x of $$('#stSrc button'))x.setAttribute('aria-pressed',String(x===b));src='user';selT=Math.min(1.2,USER.length/SR/2);compute()}else if(src==='user')compute();info()});
+$('#stPlay').addEventListener('click',e=>{const btn=e.currentTarget;toggle(btn,()=>playBuf(Y,SR,{btn,onFrame:p=>{head=p;draw()}}))});
+reg(cv,draw);reg(fr,drawFr);reg(sl,drawSl);compute();
+}
+</script>
+<script>
+/* Mel / MFCC */
+{
+const cA=$('#mfA'),cB=$('#mfB'),cC=$('#mfCv'),cD=$('#mfD'),fS=$('#mfF'),mS=$('#mfM'),cS=$('#mfC');
+let V='a',f0=140,nM=40,nC=13,pin=null,pinL='',osc=null,P=null,fb=null,lm=null,mf=null,rec=null;
+function frame(){const N=2048,w=hann(N),re=new Float64Array(N),im=new Float64Array(N),A=vAmps(V,f0);for(let n=0;n<N;n++){const ph=TAU*f0*n/SR;let s=0;for(let k=0;k<A.length;k++)s+=A[k]*Math.sin((k+1)*ph+k*.7);re[n]=s*w[n]}fft(re,im);const P=new Float64Array(N/2+1);for(let k=0;k<=N/2;k++)P[k]=re[k]*re[k]+im[k]*im[k];return P}
+function compute(){P=frame();fb=melFB(nM,2048);lm=fb.W.map((r,m)=>{const[a,b]=fb.rg[m];let s=0;for(let k=a;k<=b;k++)s+=r[k]*P[k];return 10*Math.log10(Math.max(s,1e-10))});const top=Math.max(...lm);lm=lm.map(v=>Math.max(v,top-80));mf=dct(lm,nC);rec=idct(mf,nM);ro();drawA();drawB();drawC();drawD();
+ if(osc&&AC){try{osc.setPeriodicWave(vw(AC))}catch(e){}osc.frequency.setTargetAtTime(f0,AC.currentTime,.02)}}
+function sc(){let mx=-1e9;for(const v of lm)mx=Math.max(mx,v);return{mx,lo:mx-70}}
+function drawA(){const{g,w,h}=fit(cA);if(!P)return;const fmax=8000,df=SR/2048,kmax=Math.floor(fmax/df),pt=8,pb=20,X=f=>f/fmax*w,Yd=d=>pt+(-d/80)*(h-pt-pb);let mx=1e-12;for(let k=0;k<=kmax;k++)mx=Math.max(mx,P[k]);
+ g.lineWidth=1.2;for(let m=0;m<nM;m++){const l=fb.hz[m],c=fb.hz[m+1],r=fb.hz[m+2];if(l>fmax)break;g.strokeStyle=m%2?COL.br:COL.mag;g.globalAlpha=.6;g.beginPath();g.moveTo(X(l),h-pb);g.lineTo(X(c),pt+(h-pt-pb)*.42);g.lineTo(X(r),h-pb);g.stroke()}g.globalAlpha=1;
+ g.strokeStyle=COL.ink;g.lineWidth=1.6;g.beginPath();for(let k=0;k<=kmax;k++){const y=Yd(Math.max(-80,10*Math.log10(P[k]/mx+1e-12)));k?g.lineTo(X(k*df),y):g.moveTo(X(k*df),y)}g.stroke();
+ for(const f of[1000,2000,4000,6000])txt(g,f/1000+'k',X(f),h-5,{align:'center'});txt(g,'Hz',w-4,h-5,{align:'right'})}
+function drawB(){const{g,w,h}=fit(cB);if(!lm)return;const{mx,lo}=sc(),pt=8,pb=20,bw=w/nM;g.fillStyle=COL.blue;for(let m=0;m<nM;m++){const hh=clamp((lm[m]-lo)/(mx-lo),0,1)*(h-pt-pb);g.fillRect(m*bw+.5,h-pb-hh,Math.max(1,bw-1),hh)}txt(g,'低频',2,h-5);txt(g,`第 ${nM} 个 Mel 频带`,w-2,h-5,{align:'right'})}
+function drawC(){const{g,w,h}=fit(cC);if(!mf)return;const K=nC-1;let ma=1e-6;for(let k=1;k<nC;k++)ma=Math.max(ma,Math.abs(mf[k]));if(pin)for(let k=1;k<Math.min(nC,pin.length);k++)ma=Math.max(ma,Math.abs(pin[k]));const pb=22,mid=(h-pb)/2+4,s=(mid-8)/ma,bw=w/K;
+ g.strokeStyle=COL.line;g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(w,mid);g.stroke();
+ for(let k=1;k<nC;k++){const x=(k-1)*bw+bw*.17,ww=bw*.66,v=mf[k]*s;g.fillStyle=COL.ink;g.fillRect(x,v>0?mid-v:mid,ww,Math.max(1,Math.abs(v)));if(pin&&k<pin.length){const pv=pin[k]*s;g.strokeStyle=COL.mag;g.lineWidth=2;g.strokeRect(x-1.5,pv>0?mid-pv:mid,ww+3,Math.max(1,Math.abs(pv)))}}
+ txt(g,'c1',bw*.5,h-5,{align:'center'});txt(g,'c'+(nC-1),w-bw*.5,h-5,{align:'center'});txt(g,`c0 = ${nf(mf[0],0)}，整体能量，未画出`,w/2,h-5,{align:'center'})}
+function drawD(){const{g,w,h}=fit(cD);if(!lm)return;const{mx,lo}=sc(),pt=8,pb=20,bw=w/nM,Yv=v=>h-pb-clamp((v-lo)/(mx-lo),0,1.05)*(h-pt-pb);g.fillStyle=COL.line;for(let m=0;m<nM;m++){const y=Yv(lm[m]);g.fillRect(m*bw+.5,y,Math.max(1,bw-1),h-pb-y)}
+ g.strokeStyle=COL.mag;g.lineWidth=2.8;g.beginPath();for(let m=0;m<nM;m++){const x=(m+.5)*bw,y=Yv(rec[m]);m?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();txt(g,`${nC} 个系数还原 ${nM} 个频带：只剩轮廓`,w-4,h-5,{align:'right'})}
+function ro(){$('#mfFo').textContent=f0+' Hz';$('#mfMo').textContent=nM;$('#mfCo').textContent=nC;let d='—';if(pin){let s=0;const K=Math.min(pin.length,nC);for(let k=1;k<K;k++)s+=(mf[k]-pin[k])**2;d=nf(Math.sqrt(s),1)}
+ $('#mfRo').innerHTML=[[`1025 → ${nM} → ${nC}`,'每帧的数字个数：功率谱 → Mel → MFCC'],[nf(1025/nC,0)+' 倍','压缩比例'],[d,pin?`与固定值（${pinL}）的距离`:'与固定 MFCC 的距离：先点“固定”',!!pin]].map(([v,l,hot])=>`<div${hot?' class="hot"':''}><b>${v}</b><span>${l}</span></div>`).join('')}
+function vw(ac){const A=vAmps(V,f0),re=new Float32Array(A.length+1),im=new Float32Array(A.length+1);A.forEach((a,k)=>{im[k+1]=a});return ac.createPeriodicWave(re,im)}
+seg($('#mfV'),v=>{V=v;compute()});
+fS.addEventListener('input',()=>{f0=+fS.value;compute()});mS.addEventListener('input',()=>{nM=+mS.value;compute()});cS.addEventListener('input',()=>{nC=+cS.value;compute()});
+$('#mfPin').addEventListener('click',()=>{pin=Array.from(mf);pinL=`${{a:'a 啊',i:'i 衣',u:'u 乌'}[V]} · ${f0} Hz`;$('#mfClr').disabled=false;ro();drawC()});
+$('#mfClr').addEventListener('click',e=>{pin=null;e.currentTarget.disabled=true;ro();drawC()});
+$('#mfPlay').addEventListener('click',e=>{const btn=e.currentTarget;if(osc){stopAll();return}let ac;try{ac=actx()}catch(_){return}stopAll();const o=ac.createOscillator(),gn=ac.createGain();gn.gain.setValueAtTime(0,ac.currentTime);gn.gain.linearRampToValueAtTime(.2,ac.currentTime+.06);o.setPeriodicWave(vw(ac));o.frequency.value=f0;o.connect(gn).connect(ac.destination);o.start();osc=o;btn.classList.add('on');
+ stopper=()=>{const t=ac.currentTime;gn.gain.cancelScheduledValues(t);gn.gain.setValueAtTime(gn.gain.value,t);gn.gain.linearRampToValueAtTime(0,t+.05);o.stop(t+.07);btn.classList.remove('on');if(osc===o)osc=null}});
+reg(cA,drawA);reg(cB,drawB);reg(cC,drawC);reg(cD,drawD);compute();
+}
+</script>
+<script>
+/* features */
+{
+const R=rng(11),NOTES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],wv=$('#ftWv');
+const SOUNDS=[
+ ['纯音 440 Hz',y=>tone(y,0,1,440,1)],
+ ['方波 220 Hz',y=>tone(y,0,1,220,1,{harm:Array.from({length:49},(_,i)=>i%2?0:1/(i+1))})],
+ ['白噪声',y=>{for(let i=0;i<y.length;i++)y[i]=R()*2-1}],
+ ['低沉嗡嗡',y=>tone(y,0,1,90,1,{harm:Array.from({length:30},(_,i)=>1/((i+1)**2))})],
+ ['鸟鸣',y=>{for(const t0 of[.05,.38,.7]){let ph=0;const n=Math.round(.18*SR),s=Math.round(t0*SR);for(let i=0;i<n;i++){const u=i/n,f=2600+1800*Math.sin(Math.PI*u)+600*Math.sin(TAU*u*6);ph+=TAU*f/SR;y[s+i]+=Math.sin(ph)*Math.sin(Math.PI*u)}}}],
+ ['鼓点',y=>{kick(y,0);kick(y,.5);snare(y,.25,.8,R);snare(y,.75,.8,R);for(let t=0;t<.95;t+=.125)hat(y,t,.6,R)}],
+ ['元音“啊”',y=>{y.set(vowelSig(y.length,'a',140,{vib:.01,R}))}],
+ ['C 大三和弦',y=>{for(const f of[261.63,329.63,392])tone(y,0,1,f,.33,{harm:[1,.5,.3,.2],decay:.8})}],
+ ['A 小三和弦',y=>{for(const f of[220,261.63,329.63])tone(y,0,1,f,.33,{harm:[1,.5,.3,.2],decay:.8})}],
+].map(([n,fn])=>{const y=new Float32Array(SR);fn(y);fade(y,8);normPeak(y,.8);return{n,y,f:feats(y)}});
+const FT=[
+ {k:'rms',n:'RMS 能量',d:'信号幅度的均方根：局部音量',log:false,fmt:v=>nf(v,3)},
+ {k:'zcr',n:'过零率 ZCR',d:'穿过零线的比例：噪声、高频越多越高',log:true,fmt:v=>nf(v,3)},
+ {k:'cent',n:'频谱质心',d:'频谱的重心：越高越“亮”',log:true,fmt:v=>nf(v)+' Hz'},
+ {k:'bw',n:'频谱带宽',d:'能量围绕质心分布得多宽',log:true,fmt:v=>nf(v)+' Hz'},
+ {k:'ro',n:'频谱滚降 85%',d:'85% 的能量在这个频率以下',log:true,fmt:v=>nf(v)+' Hz'},
+ {k:'flat',n:'频谱平坦度',d:'噪声接近 1，纯音接近 0',log:true,fmt:v=>v<.001?v.toExponential(1):nf(v,3)},
+];
+const tf=(ft,v)=>ft.log?Math.log10(Math.max(v,1e-9)):v;
+for(const ft of FT){const v=SOUNDS.map(s=>tf(ft,s.f[ft.k])),lo=Math.min(...v),hi=Math.max(...v),p=(hi-lo)*.06||1;ft.lo=lo-p;ft.hi=hi+p}
+let cur=7,head=null;
+$('#ftS').innerHTML=SOUNDS.map((s,i)=>`<button data-v="${i}" aria-pressed="${i===cur}">${s.n}</button>`).join('');
+function render(){const me=SOUNDS[cur],pos=(ft,s)=>(tf(ft,s.f[ft.k])-ft.lo)/(ft.hi-ft.lo)*100;
+ $('#ftRows').innerHTML=FT.map(ft=>{const pm=pos(ft,me);return`<div class="fr"><div class="fn"><b>${ft.n}</b><span>${ft.d}</span></div><div class="trk">${SOUNDS.map((s,i)=>i===cur?'':`<i style="left:${pos(ft,s).toFixed(1)}%" title="${s.n}：${ft.fmt(s.f[ft.k])}"></i>`).join('')}<i class="me" style="left:${pm.toFixed(1)}%"></i><em style="left:${clamp(pm,12,88).toFixed(1)}%">${ft.fmt(me.f[ft.k])}</em></div></div>`}).join('');
+ $('#ftCh').innerHTML=NOTES.map((n,i)=>`<div><i style="height:${Math.max(2,me.f.chroma[i]*100).toFixed(0)}%"></i><span>${n}</span></div>`).join('');drawW()}
+function drawW(){drawWave(wv,SOUNDS[cur].y,{head})}
+seg($('#ftS'),v=>{cur=+v;head=null;render()});
+$('#ftPlay').addEventListener('click',e=>{const btn=e.currentTarget;toggle(btn,()=>playBuf(SOUNDS[cur].y,SR,{btn,onFrame:p=>{head=p;drawW()}}))});
+reg(wv,drawW);render();
+}
+</script>
+<script>
+/* rhythm */
+{
+const cv=$('#rhCv'),av=$('#rhAc'),bS=$('#rhB'),DUR=8,HOP=512,fps=SR/HOP;
+const PATS={four:{k:[0,4,8,12],s:[],h:[2,6,10,14]},rock:{k:[0,8,10],s:[4,12],h:[0,2,4,6,8,10,12,14]},funk:{k:[0,3,10],s:[4,12],g:[7,15],h:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},half:{k:[0],s:[8],h:[0,2,4,6,8,10,12,14]}};
+let bpm=100,pat='rock',jit=false,y=null,env=null,beats=[],est=0,acv=null,head=null,tm=0;
+function gen(){const R=rng(5),p=PATS[pat],sx=60/bpm/4;y=new Float32Array(DUR*SR);for(let bar=0;bar*16*sx<DUR;bar++)for(let s=0;s<16;s++){const t=bar*16*sx+s*sx+(jit?(R()-.5)*.03:0);if(t<0||t>=DUR-.05)continue;if(p.k.includes(s))kick(y,t,1);if(p.s.includes(s))snare(y,t,.7,R);if(p.g&&p.g.includes(s))snare(y,t,.22,R);if(p.h.includes(s))hat(y,t,s%4?.32:.5,R)}normPeak(y,.85)}
+function onset(){const S=stft(y,2048,HOP),{frames,bins,re,im}=S,fb=melFB(64,2048),L=new Float32Array(frames*64);let mx=-1e9;
+ for(let t=0;t<frames;t++){const o=t*bins;for(let m=0;m<64;m++){const r=fb.W[m],[a,b]=fb.rg[m];let s=0;for(let k=a;k<=b;k++)s+=r[k]*(re[o+k]*re[o+k]+im[o+k]*im[o+k]);const v=10*Math.log10(Math.max(s,1e-10));L[t*64+m]=v;if(v>mx)mx=v}}
+ for(let i=0;i<L.length;i++)L[i]=Math.max(L[i],mx-80);env=new Float32Array(frames);for(let t=1;t<frames;t++){let s=0;for(let m=0;m<64;m++){const d=L[t*64+m]-L[(t-1)*64+m];if(d>0)s+=d}env[t]=s/64}
+ let em=0;for(const v of env)em=Math.max(em,v);if(em>0)for(let t=0;t<frames;t++)env[t]/=em}
+function tempo(){const n=env.length,maxL=Math.round(fps*60/30),A=new Float64Array(maxL+2);let mu=0;for(const v of env)mu+=v;mu/=n;for(let l=0;l<=maxL+1;l++){let s=0;for(let t=0;t+l<n;t++)s+=(env[t]-mu)*(env[t+l]-mu);A[l]=s}const a0=A[0]||1;for(let l=0;l<A.length;l++)A[l]/=a0;
+ const prior=l=>Math.exp(-.5*Math.log2(60*fps/l/120)**2),lmin=Math.max(2,Math.round(fps*60/300));let best=-Infinity,bl=lmin;for(let l=lmin;l<=maxL;l++){const v=A[l]*prior(l);if(A[l]>=A[l-1]&&A[l]>=A[l+1]&&v>best){best=v;bl=l}}
+ let lf=bl;const a=A[bl-1],b=A[bl],c=A[bl+1],d=a-2*b+c;if(d<0)lf=bl+.5*(a-c)/d;acv={A,maxL};est=60*fps/lf;return lf}
+function track(period){const n=env.length,sd=Math.max(1,period/32),K=Math.ceil(sd*3);let mu=0,sq=0;for(const v of env)mu+=v;mu/=n;for(const v of env)sq+=(v-mu)**2;const std=Math.sqrt(sq/n)||1,ls=new Float64Array(n);
+ for(let t=0;t<n;t++){let s=0;for(let j=-K;j<=K;j++){const u=t+j;if(u>=0&&u<n)s+=env[u]/std*Math.exp(-.5*(j/sd)**2)}ls[t]=s}
+ const cs=new Float64Array(n),bk=new Int32Array(n).fill(-1);for(let t=0;t<n;t++){let best=-Infinity,bi=-1;for(let p=Math.max(0,Math.round(t-2*period));p<=Math.floor(t-period/2);p++){const v=cs[p]-100*Math.log((t-p)/period)**2;if(v>best){best=v;bi=p}}if(bi>=0&&best>0){cs[t]=ls[t]+best;bk[t]=bi}else cs[t]=ls[t]}
+ let t=n-1,bv=-Infinity;for(let i=Math.max(0,Math.round(n-1.5*period));i<n;i++)if(cs[i]>bv){bv=cs[i];t=i}const out=[];while(t>=0){out.push(t);t=bk[t]}beats=out.reverse()}
+const verdict=r=>Math.abs(r-1)<.06?'一致':Math.abs(r-2)<.12?'倍速 2×':Math.abs(r-.5)<.04?'半速 ½×':Math.abs(r-1.5)<.09?'3/2 倍':Math.abs(r-4/3)<.07?'4/3 倍：被切分带偏':Math.abs(r-2/3)<.05?'2/3 倍':Math.abs(r-.75)<.04?'3/4 倍':`偏差 ${nf((r-1)*100)}%`;
+function compute(){gen();onset();const lf=tempo();track(lf);const v=verdict(est/bpm);
+ $('#rhRo').innerHTML=[[bpm+'','真实速度 BPM'],[nf(est,1),'估计速度 BPM',true],[v,'判断',v!=='一致'],[beats.length+' 个','追踪到的拍点']].map(([a,l,hot])=>`<div${hot?' class="hot"':''}><b>${a}</b><span>${l}</span></div>`).join('');draw();drawAc()}
+function draw(){const{g,w,h}=fit(cv);if(!env)return;const n=env.length,pt=6,pb=26,H=h-pt-pb,X=t=>t*HOP/SR/DUR*w,st=y.length/w;
+ g.fillStyle=COL.mut;g.globalAlpha=.35;for(let x=0;x<w;x++){let m=0;const a=Math.floor(x*st),b=Math.min(y.length,Math.floor((x+1)*st));for(let i=a;i<b;i++){const v=Math.abs(y[i]);if(v>m)m=v}g.fillRect(x,pt+H*.22-m*H*.2,1,Math.max(1,m*H*.4))}g.globalAlpha=1;
+ g.beginPath();g.moveTo(0,pt+H);for(let t=0;t<n;t++)g.lineTo(X(t),pt+H-env[t]*H*.88);g.lineTo(w,pt+H);g.closePath();g.fillStyle=COL.blue;g.globalAlpha=.3;g.fill();g.globalAlpha=1;
+ g.strokeStyle=COL.blue;g.lineWidth=1.5;g.beginPath();for(let t=0;t<n;t++){const yy=pt+H-env[t]*H*.88;t?g.lineTo(X(t),yy):g.moveTo(X(t),yy)}g.stroke();
+ g.strokeStyle=COL.mag;g.fillStyle=COL.mag;g.lineWidth=2;for(const b of beats){const x=X(b);g.beginPath();g.moveTo(x,pt+8);g.lineTo(x,pt+H);g.stroke();g.beginPath();g.arc(x,pt+6,4,0,TAU);g.fill()}
+ g.fillStyle=COL.br;for(let t=0;t<DUR;t+=60/bpm)g.fillRect(t/DUR*w-1,h-pb+2,2,9);
+ for(let s=1;s<DUR;s++)txt(g,s+' s',s/DUR*w,h-2,{align:'center'});if(head!=null){g.fillStyle=COL.ink;g.fillRect(head*w-1,0,2,h)}}
+function drawAc(){const{g,w,h}=fit(av);if(!acv)return;const lo=40,hi=260,pl=10,pr=10,pt=10,pb=22,X=b=>pl+Math.log(b/lo)/Math.log(hi/lo)*(w-pl-pr),Yv=v=>pt+(1-v)*(h-pt-pb),{A,maxL}=acv;let mx=1e-9;for(let l=2;l<=maxL;l++){const b=60*fps/l;if(b>=lo&&b<=hi)mx=Math.max(mx,A[l])}
+ for(const b of[60,90,120,180,240]){const x=X(b);g.strokeStyle=COL.line;g.lineWidth=1;g.beginPath();g.moveTo(x,pt);g.lineTo(x,h-pb);g.stroke();txt(g,String(b),x,h-5,{align:'center'})}txt(g,'BPM',pl,h-5);
+ g.strokeStyle=COL.br;g.setLineDash([5,5]);g.lineWidth=1.5;g.beginPath();for(let i=0;i<=120;i++){const b=lo*Math.pow(hi/lo,i/120),v=Math.exp(-.5*Math.log2(b/120)**2);i?g.lineTo(X(b),Yv(v)):g.moveTo(X(b),Yv(v))}g.stroke();g.setLineDash([]);
+ g.strokeStyle=COL.ink;g.lineWidth=2;g.beginPath();let first=true;for(let l=maxL;l>=2;l--){const b=60*fps/l;if(b<lo||b>hi)continue;const v=Math.max(0,A[l])/mx;first?g.moveTo(X(b),Yv(v)):g.lineTo(X(b),Yv(v));first=false}g.stroke();
+ for(const[m,lab]of[[.5,'½×'],[1,'真实 '+bpm],[2,'2×']]){const b=bpm*m;if(b<lo||b>hi)continue;const x=X(b);g.strokeStyle=COL.br;g.lineWidth=m===1?2:1.2;g.setLineDash(m===1?[]:[2,4]);g.beginPath();g.moveTo(x,pt);g.lineTo(x,h-pb);g.stroke();g.setLineDash([]);txt(g,lab,x+4,pt,{base:'top',c:COL.br,w:700,halo:true})}
+ const l=Math.round(60*fps/est),ex=X(clamp(est,lo,hi)),ey=Yv(clamp(Math.max(0,A[l]||0)/mx,0,1));g.fillStyle=COL.mag;g.beginPath();g.arc(ex,ey,6,0,TAU);g.fill();txt(g,'估计 '+nf(est,1),ex-10,Math.min(h-pb-4,ey+22),{align:'right',c:COL.mag,w:700,halo:true})}
+function later(){$('#rhBo').textContent=bS.value+' BPM';clearTimeout(tm);tm=setTimeout(()=>{bpm=+bS.value;compute()},140)}
+bS.addEventListener('input',later);
+seg($('#rhP'),v=>{pat=v;compute()});
+$('#rhJ').addEventListener('click',e=>{jit=!jit;e.currentTarget.setAttribute('aria-pressed',String(jit));e.currentTarget.style.background=jit?COL.ink:'';e.currentTarget.style.color=jit?COL.bg:'';compute()});
+$('#rhPlay').addEventListener('click',e=>{const btn=e.currentTarget;toggle(btn,()=>playBuf(y,SR,{btn,onFrame:p=>{head=p;draw()}}))});
+reg(cv,draw);reg(av,drawAc);$('#rhBo').textContent=bpm+' BPM';setTimeout(compute,60);
+}
+</script>
+<script>
+/* time stretch / pitch shift */
+{
+const cv=$('#sdCv'),rS=$('#sdR'),nS=$('#sdN');
+const SRC=(()=>{const y=new Float32Array(Math.round(2.6*SR)),R=rng(9);[523.25,659.25,783.99,659.25,587.33,698.46,880,783.99].forEach((f,i)=>{const t=i*.3;tone(y,t,.55,f,.5,{harm:[1,.5,.3,.18,.1],decay:.22});const s=Math.round(t*SR);for(let j=0;j<240&&s+j<y.length;j++)y[s+j]+=(R()*2-1)*.35*Math.exp(-j/40)});return normPeak(y,.85)})();
+const LEN=SRC.length,MAXD=LEN/SR*2;
+let rate=1.5,semi=2,outs=null,tm=0,heads=[];
+function pv(y,r){const nfft=2048,hop=512,S=stft(y,nfft,hop),{frames,bins,re,im}=S,T2=Math.ceil(frames/r),R2=new Float32Array(T2*bins),I2=new Float32Array(T2*bins),phi=new Float64Array(bins),adv=new Float64Array(bins);
+ for(let k=0;k<bins;k++){adv[k]=TAU*hop*k/nfft;phi[k]=Math.atan2(im[k],re[k])}
+ for(let j=0;j<T2;j++){const t=j*r,i=Math.floor(t),a=t-i,o0=Math.min(i,frames-1)*bins,o1=Math.min(i+1,frames-1)*bins;
+  for(let k=0;k<bins;k++){const r0=re[o0+k],i0=im[o0+k],r1=re[o1+k],i1=im[o1+k],mg=(1-a)*Math.sqrt(r0*r0+i0*i0)+a*Math.sqrt(r1*r1+i1*i1);R2[j*bins+k]=mg*Math.cos(phi[k]);I2[j*bins+k]=mg*Math.sin(phi[k]);let dp=Math.atan2(i1,r1)-Math.atan2(i0,r0)-adv[k];dp-=TAU*Math.round(dp/TAU);phi[k]+=adv[k]+dp}}
+ return normPeak(istft({re:R2,im:I2,frames:T2,bins,nfft,hop},Math.round(y.length/r)),.85)}
+function ps(y,n){const r=2**(n/12),z=pv(y,1/r),out=new Float32Array(y.length);for(let i=0;i<out.length;i++){const x=i*r,a=Math.floor(x),f=x-a;out[i]=(z[a]||0)*(1-f)+(z[a+1]||0)*f}return normPeak(out,.85)}
+function compute(){rate=+rS.value;semi=+nS.value;const ts=Math.abs(rate-1)<1e-6?SRC:pv(SRC,rate),sh=semi===0?SRC:ps(SRC,semi);
+ outs=[{n:'原声',d:'参照',y:SRC,rate:1,dur:LEN/SR,p:0},{n:'重采样',d:'重算样本后按原速播放',y:SRC,rate,dur:LEN/SR/rate,p:12*Math.log2(rate)},{n:'time_stretch',d:'相位声码器，只改时长',y:ts,rate:1,dur:ts.length/SR,p:0},{n:'pitch_shift',d:'先拉伸再重采样，只改音高',y:sh,rate:1,dur:sh.length/SR,p:semi}];
+ rows();drawD()}
+function rows(){for(const c of $$('#sdRows canvas')){roAll.unobserve(c);REG.delete(c)}heads=[null,null,null,null];
+ $('#sdRows').innerHTML=outs.map((o,i)=>`<div class="orow"><button class="play ghost" data-i="${i}">听</button><div class="ot"><b>${o.n}</b><span>${o.d} · 时长 ${nf(o.dur,2)} s · 音高 ${o.p>0.05?'+':''}${nf(o.p,1)} 半音</span></div><div class="wv"><canvas style="width:${(o.dur/MAXD*100).toFixed(1)}%"></canvas></div></div>`).join('');
+ $$('#sdRows canvas').forEach((c,i)=>reg(c,()=>drawWave(c,outs[i].y,{head:heads[i],color:i===0?COL.mut:[COL.mut,COL.br,COL.mag,COL.blue][i]})))}
+$('#sdRows').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b||!outs)return;const i=+b.dataset.i,o=outs[i],c=$$('#sdRows canvas')[i];toggle(b,()=>playBuf(o.y,SR,{rate:o.rate,btn:b,onFrame:p=>{heads[i]=p;drawWave(c,o.y,{head:p,color:[COL.mut,COL.br,COL.mag,COL.blue][i]})}}))});
+function arrow(g,x1,y1,x2,y2,c){const L=Math.hypot(x2-x1,y2-y1);if(L<14)return;const a=Math.atan2(y2-y1,x2-x1),ex=x2-9*Math.cos(a),ey=y2-9*Math.sin(a);g.strokeStyle=c;g.fillStyle=c;g.lineWidth=2.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(ex,ey);g.stroke();g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-10*Math.cos(a-.45),ey-10*Math.sin(a-.45));g.lineTo(ex-10*Math.cos(a+.45),ey-10*Math.sin(a+.45));g.closePath();g.fill()}
+function drawD(){const{g,w,h}=fit(cv);const pl=52,pr=18,pt=16,pb=42,X=d=>pl+(Math.log2(d)+1)/2*(w-pl-pr),Yp=p=>pt+(12-p)/24*(h-pt-pb);
+ g.lineWidth=1;g.strokeStyle=COL.line;for(const d of[.5,.707,1,1.414,2]){g.beginPath();g.moveTo(X(d),pt);g.lineTo(X(d),h-pb);g.stroke()}for(const p of[-12,-6,0,6,12]){g.beginPath();g.moveTo(pl,Yp(p));g.lineTo(w-pr,Yp(p));g.stroke();txt(g,(p>0?'+':'')+p,pl-8,Yp(p)+4,{align:'right'})}
+ for(const[d,s]of[[.5,'0.5×'],[1,'1×'],[2,'2×']])txt(g,s,X(d),h-pb+18,{align:'center'});txt(g,'时长（相对原声）',(pl+w-pr)/2,h-6,{align:'center',c:COL.ink,w:600});
+ g.save();g.translate(14,(pt+h-pb)/2);g.rotate(-Math.PI/2);txt(g,'音高变化（半音）',0,0,{align:'center',c:COL.ink,w:600,base:'middle'});g.restore();
+ g.strokeStyle=COL.br;g.setLineDash([6,6]);g.lineWidth=1.5;g.beginPath();g.moveTo(X(.5),Yp(12));g.lineTo(X(2),Yp(-12));g.stroke();g.setLineDash([]);txt(g,'重采样只能沿这条线移动',X(1.55),Yp(-7.6)+20,{c:COL.br,halo:true});
+ const ox=X(1),oy=Yp(0),P=[[1/rate,12*Math.log2(rate),COL.br,'重采样'],[1/rate,0,COL.mag,'time_stretch'],[1,semi,COL.blue,'pitch_shift']];
+ for(const[d,p,c]of P)arrow(g,ox,oy,X(d),Yp(p),c);
+ g.fillStyle=COL.ink;g.beginPath();g.arc(ox,oy,6,0,TAU);g.fill();txt(g,'原声',ox-10,oy-10,{align:'right',c:COL.ink,w:700,halo:true});
+ P.forEach(([d,p,c,s],i)=>{const x=X(d),y=Yp(p);g.fillStyle=c;g.beginPath();g.arc(x,y,7,0,TAU);g.fill();const right=x<w-120;txt(g,s,right?x+11:x-11,y+(i===1?18:-8),{align:right?'left':'right',c,w:700,halo:true})})}
+function later(){$('#sdRo').textContent='× '+nf(+rS.value,2);const n=+nS.value;$('#sdNo').textContent=(n>0?'+':'')+n+' 半音';clearTimeout(tm);tm=setTimeout(compute,160)}
+rS.addEventListener('input',later);nS.addEventListener('input',later);
+reg(cv,drawD);later();
+}
+</script>
+<script>
+/* HPSS */
+{
+const cvs=['#hpO','#hpH','#hpP'].map(s=>$(s)),kS=$('#hpK');
+let K=17,soft=true,src='demo',res=null,heads=[null,null,null],tm=0;
+const DEMO=(()=>{const y=new Float32Array(3*SR),R=rng(21);for(const f of[130.81,196,261.63,329.63])tone(y,0,3,f,.25,{harm:[1,.6,.4,.25,.15,.1]});const sx=.25;for(let i=0;i*sx<2.9;i++){const t=i*sx+.05;if(i%4===0)kick(y,t,1);if(i%4===2)snare(y,t,.8,R);hat(y,t,.5,R)}return normPeak(y,.85)})();
+function medT(M,T,B,k){const out=new Float32Array(M.length),h=k>>1,buf=new Float32Array(k);for(let b=0;b<B;b++)for(let t=0;t<T;t++){for(let j=0;j<k;j++){const u=t+j-h;buf[j]=u>=0&&u<T?M[u*B+b]:0}buf.sort();out[t*B+b]=buf[h]}return out}
+function medF(M,T,B,k){const out=new Float32Array(M.length),h=k>>1,buf=new Float32Array(k);for(let t=0;t<T;t++){const o=t*B;for(let b=0;b<B;b++){for(let j=0;j<k;j++){const u=b+j-h;buf[j]=u>=0&&u<B?M[o+u]:0}buf.sort();out[o+b]=buf[h]}}return out}
+function run(delay=30){clearTimeout(tm);$('#hpSt').textContent='计算中…';tm=setTimeout(()=>{const t0=performance.now(),y=src==='user'&&USER?USER:DEMO,S=stft(y,1024,256),M=magOf(S),{frames,bins}=S,H=medT(M,frames,bins,K),P=medF(M,frames,bins,K),n=M.length;
+ const hr=new Float32Array(n),hi=new Float32Array(n),pr=new Float32Array(n),pi=new Float32Array(n),MH=new Float32Array(n),MP=new Float32Array(n);let ref=1e-12;
+ for(let i=0;i<n;i++){const h2=H[i]*H[i],p2=P[i]*P[i],m=soft?(h2+p2>0?h2/(h2+p2):.5):(H[i]>P[i]?1:0);hr[i]=S.re[i]*m;hi[i]=S.im[i]*m;pr[i]=S.re[i]*(1-m);pi[i]=S.im[i]*(1-m);MH[i]=M[i]*m;MP[i]=M[i]*(1-m);if(M[i]>ref)ref=M[i]}
+ const sp={frames,bins,nfft:1024,hop:256},yh=istft({re:hr,im:hi,...sp},y.length),yp=istft({re:pr,im:pi,...sp},y.length);
+ res={ys:[y,yh,yp],Ms:[M,MH,MP],frames,bins,ref,imgs:[null,null,null]};heads=[null,null,null];
+ $('#hpSt').textContent=`用时 ${nf(performance.now()-t0)} ms · STFT ${bins} × ${frames}（n_fft=1024，hop=256）· 核大小 ${K} · ${soft?'软':'硬'}掩码`;cvs.forEach((c,i)=>drawOne(i))},delay)}
+function drawOne(i){const c=cvs[i],{g,w,h}=fit(c);if(!res)return;let im=res.imgs[i];if(!im||im._v!==LUTV||im.height!==c.height)im=res.imgs[i]=specImg(res.Ms[i],res.frames,res.bins,c.height,{logf:true,fmin:40,ref:res.ref});g.imageSmoothingEnabled=true;g.drawImage(im,0,0,w,h);fAxis(g,w,h,true,40);if(heads[i]!=null){g.fillStyle=COL.ink;g.fillRect(heads[i]*w-1,0,2,h)}}
+$$('#hpss .hrow button.play').forEach(b=>b.addEventListener('click',()=>{if(!res)return;const i=+b.dataset.i;toggle(b,()=>playBuf(res.ys[i],SR,{btn:b,onFrame:p=>{heads[i]=p;drawOne(i)}}))}));
+kS.addEventListener('input',()=>{K=+kS.value;$('#hpKo').textContent=K;run(220)});
+seg($('#hpM'),v=>{soft=v==='soft';run()});
+seg($('#hpSrc'),v=>{src=v;run()});
+$('#hpFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#hpSt').textContent='正在解码…';try{await loadUser(f,'hpss')}catch(err){$('#hpSt').textContent='无法解码这个文件，请换一个常见格式。'}e.target.value=''});
+document.addEventListener('useraudio',e=>{const b=$('#hpSrc [data-v=user]');b.disabled=false;if(e.detail==='hpss'){for(const x of $$('#hpSrc button'))x.setAttribute('aria-pressed',String(x===b));src='user';run()}else if(src==='user')run()});
+cvs.forEach((c,i)=>reg(c,()=>drawOne(i)));$('#hpKo').textContent=K;run(500);
+}
+</script>
+<script>
+/* classification */
+{
+const cv=$('#clCv'),XS=$('#clX'),YS=$('#clY');
+const CL=[{n:'鸟鸣',c:'mag'},{n:'机器嗡嗡',c:'ink'},{n:'雨声',c:'blue'},{n:'鼓点',c:'br'},{n:'元音',c:'och'}];
+const FX={cent:{n:'频谱质心（Hz）',log:true},flat:{n:'频谱平坦度',log:true},zcr:{n:'过零率',log:true},rv:{n:'能量波动（RMS 变异系数）',log:false},bw:{n:'频谱带宽（Hz）',log:true}};
+const KEYS=Object.keys(FX),LEN=Math.round(.6*SR);
+XS.innerHTML=YS.innerHTML=KEYS.map(k=>`<option value="${k}">${FX[k].n}</option>`).join('');XS.value='cent';YS.value='flat';
+function gen(c,R){const y=new Float32Array(LEN);
+ if(c===0){const n=1+Math.floor(R()*3);for(let j=0;j<n;j++){const s=Math.floor(R()*LEN*.55),d=Math.floor((.08+R()*.14)*SR),f0=2200+R()*2600,sw=500+R()*1800,tr=3+R()*5;let ph=0;for(let i=0;i<d&&s+i<LEN;i++){const u=i/d;ph+=TAU*(f0+sw*Math.sin(Math.PI*u)+250*Math.sin(TAU*u*tr))/SR;y[s+i]+=Math.sin(ph)*Math.sin(Math.PI*u)}}}
+ else if(c===1){const f0=45+R()*110,ex=1+R()*.9,am=R()*.25,af=4+R()*16,H=[];for(let k=1;k*f0<6000&&k<40;k++)H.push(1/k**ex);for(let i=0;i<LEN;i++){const t=i/SR;let s=0;for(let k=0;k<H.length;k++)s+=H[k]*Math.sin(TAU*f0*(k+1)*t);y[i]=s*(1-am+am*Math.sin(TAU*af*t))+(R()*2-1)*.04}}
+ else if(c===2){const a=.1+R()*.75;let p=0;for(let i=0;i<LEN;i++){p=a*p+(1-a)*(R()*2-1);y[i]=p}const nd=15+Math.floor(R()*40);for(let j=0;j<nd;j++){const s=Math.floor(R()*LEN),amp=.3+R()*.9;for(let i=0;i<70&&s+i<LEN;i++)y[s+i]+=amp*(R()*2-1)*Math.exp(-i/12)*.4}}
+ else if(c===3){const n=1+Math.floor(R()*3);for(let j=0;j<n;j++){const t=R()*.45;if(R()<.5)kick(y,t,1);else snare(y,t,.8,R);if(R()<.5)hat(y,t+.1,.5,R)}}
+ else{const v=['a','i','u'][Math.floor(R()*3)];y.set(vowelSig(LEN,v,100+R()*160,{vib:.008+R()*.02,R,fmax:5000}));fade(y,30)}
+ return normPeak(y,.5+R()*.4)}
+const tf=(k,v)=>FX[k].log?Math.log10(Math.max(v,1e-12)):v;
+let TR=null,ST=null,tests=[],ok=0;
+function train(){const R=rng(31);TR=[];for(let c=0;c<5;c++)for(let j=0;j<14;j++)TR.push({c,f:feats(gen(c,R),1024,256)});ST={};for(const k of KEYS){const v=TR.map(p=>tf(k,p.f[k])),m=v.reduce((a,b)=>a+b,0)/v.length,s=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;ST[k]={m,s,lo:Math.min(...v),hi:Math.max(...v)}}draw()}
+function model(kx,ky){const a=ST[kx],b=ST[ky],TZ=TR.map(p=>[(tf(kx,p.f[kx])-a.m)/a.s,(tf(ky,p.f[ky])-b.m)/b.s,p.c]);return(vx,vy)=>{const zx=(vx-a.m)/a.s,zy=(vy-b.m)/b.s,d=TZ.map(q=>[(q[0]-zx)**2+(q[1]-zy)**2,q[2]]).sort((p,q)=>p[0]-q[0]),cnt=[0,0,0,0,0];for(let i=0;i<5;i++)cnt[d[i][1]]+=1+(5-i)*.01;return cnt.indexOf(Math.max(...cnt))}}
+const fmtv=v=>v>=1000?+(v/1000).toFixed(1)+'k':v>=1?String(Math.round(v)):v>=.01?String(+v.toPrecision(2)):v.toExponential(0).replace('e-','e−');
+function ticks(k,lo,hi){const out=[];if(FX[k].log){const ms=hi-lo<1.2?[1,2,5]:hi-lo<2.5?[1,3]:[1],ev=hi-lo>6?2:1;for(let e=Math.floor(lo);e<=Math.ceil(hi);e++)if(e%ev===0)for(const m of ms){const v=e+Math.log10(m);if(v>=lo&&v<=hi)out.push([v,fmtv(10**v)])}}else{const raw=(hi-lo)/4,p=10**Math.floor(Math.log10(raw)),n=raw/p,st=(n<1.5?1:n<3.5?2:n<7.5?5:10)*p;for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)out.push([v,String(+v.toFixed(3))])}return out}
+function draw(){const{g,w,h}=fit(cv);if(!TR){txt(g,'正在生成训练样本…',w/2,h/2,{align:'center',c:COL.ink,size:15});return}
+ const kx=XS.value,ky=YS.value,a=ST[kx],b=ST[ky],px=(a.hi-a.lo)*.08||1,py=(b.hi-b.lo)*.08||1,x0=a.lo-px,x1=a.hi+px,y0=b.lo-py,y1=b.hi+py,pl=64,pr=12,pt=12,pb=46;
+ const X=v=>pl+(v-x0)/(x1-x0)*(w-pl-pr),Y=v=>h-pb-(v-y0)/(y1-y0)*(h-pt-pb),cls=model(kx,ky),cs=8;
+ g.globalAlpha=DARK?.22:.16;for(let x=pl;x<w-pr;x+=cs)for(let yy=pt;yy<h-pb;yy+=cs){const vx=x0+(x+cs/2-pl)/(w-pl-pr)*(x1-x0),vy=y0+(h-pb-(yy+cs/2))/(h-pt-pb)*(y1-y0);g.fillStyle=COL[CL[cls(vx,vy)].c];g.fillRect(x,yy,Math.min(cs,w-pr-x),Math.min(cs,h-pb-yy))}g.globalAlpha=1;
+ g.strokeStyle=COL.line;g.lineWidth=1;for(const[v,s]of ticks(kx,x0,x1)){g.beginPath();g.moveTo(X(v),pt);g.lineTo(X(v),h-pb);g.stroke();txt(g,s,X(v),h-pb+16,{align:'center'})}
+ for(const[v,s]of ticks(ky,y0,y1)){g.beginPath();g.moveTo(pl,Y(v));g.lineTo(w-pr,Y(v));g.stroke();txt(g,s,pl-6,Y(v)+4,{align:'right'})}
+ txt(g,FX[kx].n,(pl+w-pr)/2,h-6,{align:'center',c:COL.ink,w:600});g.save();g.translate(14,(pt+h-pb)/2);g.rotate(-Math.PI/2);txt(g,FX[ky].n,0,0,{align:'center',c:COL.ink,w:600,base:'middle'});g.restore();
+ for(const p of TR){g.fillStyle=COL[CL[p.c].c];g.beginPath();g.arc(X(tf(kx,p.f[kx])),Y(tf(ky,p.f[ky])),4.5,0,TAU);g.fill()}
+ for(let c=0;c<5;c++){const ps=TR.filter(p=>p.c===c),mx=ps.reduce((s,p)=>s+tf(kx,p.f[kx]),0)/ps.length,my=ps.reduce((s,p)=>s+tf(ky,p.f[ky]),0)/ps.length;txt(g,CL[c].n,X(mx),Y(my)-12,{align:'center',c:COL[CL[c].c],w:800,size:15,halo:true})}
+ tests.forEach((t,i)=>{const last=i===tests.length-1,x=X(clamp(tf(kx,t.f[kx]),x0,x1)),y=Y(clamp(tf(ky,t.f[ky]),y0,y1));g.fillStyle=COL[CL[t.c].c];g.strokeStyle=COL.ink;g.lineWidth=last?3:1.5;g.beginPath();g.arc(x,y,last?9:6,0,TAU);g.fill();g.stroke();if(last)txt(g,'新声音',x+13,y+4,{c:COL.ink,w:700,halo:true})})}
+function reset(){tests=[];ok=0;$('#clMsg').textContent='坐标轴已更换，计数清零。再生成几个新声音，比较这组特征的效果。';draw()}
+XS.addEventListener('change',reset);YS.addEventListener('change',reset);
+$('#clGo').addEventListener('click',e=>{if(!TR)return;const btn=e.currentTarget,c=Math.floor(Math.random()*5),y=gen(c,Math.random),f=feats(y,1024,256),kx=XS.value,ky=YS.value,pred=model(kx,ky)(tf(kx,f[kx]),tf(ky,f[ky]));
+ tests.push({c,f,pred});if(pred===c)ok++;draw();playBuf(y,SR,{btn});
+ $('#clMsg').textContent=`这段是「${CL[c].n}」，模型只看「${FX[kx].n}」和「${FX[ky].n}」，预测为「${CL[pred].n}」：${pred===c?'正确':'错误'}。累计 ${tests.length} 次，答对 ${ok} 次（${nf(ok/tests.length*100)}%）。`});
+reg(cv,draw);setTimeout(train,700);
+}
+</script>
+<script>
+/* checklist, API, quiz */
+{
+const Q=[['音频文件被读取之后，究竟变成了什么样的 NumPy 数组？','sampling','采样'],['采样率、位深、声道和码率究竟有什么区别？','sampling','采样'],['FFT 如何把波形转换为频率信息？','fourier','傅里叶'],['STFT 为什么是音频分析的核心？','stft','STFT'],['n_fft、win_length 和 hop_length 如何相互影响？','stft','STFT'],['Waveform、Spectrum、Spectrogram、Mel Spectrogram 有什么区别？','mfcc','Mel'],['MFCC 是如何从原始音频计算出来的？','mfcc','MFCC'],['音频变速、变调和重采样有什么不同？','stretch','变速变调'],['HPSS 如何利用声谱图的结构实现声音分解？','hpss','HPSS'],['怎样组合 librosa 和机器学习实现实际的音频识别？','classify','分类']];
+let st=[];try{st=JSON.parse(localStorage.getItem('audioLab.q10')||'[]')}catch(e){}
+$('#q10').innerHTML=Q.map(([q,h,l],i)=>`<li><input type="checkbox" id="q10-${i}"${st[i]?' checked':''}><label for="q10-${i}">${q}</label><a href="#${h}">${l}</a></li>`).join('');
+$('#q10').addEventListener('change',()=>{try{localStorage.setItem('audioLab.q10',JSON.stringify($$('#q10 input').map(x=>x.checked)))}catch(e){}});
+}
+{
+const D=[['读取音频','librosa.load()','Core','数字音频表示','sampling'],['获取时长','librosa.get_duration()','Core','数字音频表示','sampling'],['获取采样率','librosa.get_samplerate()','Core','数字音频表示','sampling'],['重采样','librosa.resample()','Core','采样定理、抗混叠','sampling'],['声道转换','librosa.to_mono() / to_stereo()','Core','多声道表示',''],['流式读取','librosa.stream()','Core','分块处理',''],['短时傅里叶变换','librosa.stft()','Core','时频分析','stft'],['逆 STFT','librosa.istft()','Core','信号重建','hpss'],['频率坐标','librosa.fft_frequencies()','Core','频率分辨率','stft'],['帧转时间','librosa.frames_to_time()','Core','帧与时间','rhythm'],['分帧','librosa.util.frame()','Core','短时分析','stft'],['幅度转分贝','librosa.amplitude_to_db()','Core','对数刻度','stft'],['功率转分贝','librosa.power_to_db()','Core','对数刻度','mfcc'],['相位重建','librosa.griffinlim()','Core','相位估计','fourier'],['常 Q 变换','librosa.cqt() / vqt()','Core','音乐频率表示',''],['Mel 滤波器组','librosa.filters.mel()','Feature','心理声学','mfcc'],['Mel 频谱','librosa.feature.melspectrogram()','Feature','感知表示','mfcc'],['MFCC','librosa.feature.mfcc()','Feature','倒谱、DCT','mfcc'],['RMS 能量','librosa.feature.rms()','Feature','能量','features'],['过零率','librosa.feature.zero_crossing_rate()','Feature','时域特征','features'],['频谱质心','librosa.feature.spectral_centroid()','Feature','频谱特征','features'],['频谱带宽','librosa.feature.spectral_bandwidth()','Feature','频谱特征','features'],['频谱滚降','librosa.feature.spectral_rolloff()','Feature','频谱特征','features'],['频谱平坦度','librosa.feature.spectral_flatness()','Feature','噪声性','features'],['频谱对比度','librosa.feature.spectral_contrast()','Feature','峰谷结构',''],['音级 Chroma','librosa.feature.chroma_stft() / chroma_cqt()','Feature','音级','features'],['Tonnetz','librosa.feature.tonnetz()','Feature','和声空间',''],['起音强度','librosa.onset.onset_strength()','Onset / Beat','频谱通量','rhythm'],['起音检测','librosa.onset.onset_detect()','Onset / Beat','事件检测','rhythm'],['节拍追踪','librosa.beat.beat_track()','Onset / Beat','自相关、动态规划','rhythm'],['音高估计','librosa.yin() / pyin()','Pitch','基频检测',''],['变速','librosa.effects.time_stretch()','Effects','相位声码器','stretch'],['变调','librosa.effects.pitch_shift()','Effects','变速 + 重采样','stretch'],['谐波打击分离','librosa.effects.hpss()','Effects','中值滤波、掩码','hpss'],['只取谐波或打击','librosa.effects.harmonic() / percussive()','Effects','HPSS','hpss'],['预加重','librosa.effects.preemphasis()','Effects','高频增强',''],['静音裁剪与切分','librosa.effects.trim() / split()','Effects','能量门限',''],['矩阵分解','librosa.decompose.decompose()','Decompose','NMF',''],['动态时间规整','librosa.sequence.dtw()','Sequence','DTW 序列对齐',''],['声谱图显示','librosa.display.specshow()','Display','可视化','stft'],['波形显示','librosa.display.waveshow()','Display','可视化','sampling']];
+const LABN={sampling:'采样',fourier:'傅里叶',stft:'STFT',mfcc:'MFCC',features:'特征',rhythm:'节奏',stretch:'变速变调',hpss:'HPSS'},MS=['全部',...new Set(D.map(r=>r[2]))];let m='全部',q='';
+$('#apiM').innerHTML=MS.map((x,i)=>`<button data-v="${x}" aria-pressed="${i===0}">${x}</button>`).join('');
+function render(){const k=q.trim().toLowerCase(),rows=D.filter(r=>(m==='全部'||r[2]===m)&&(!k||r.join(' ').toLowerCase().includes(k)));$('#apiT tbody').innerHTML=rows.length?rows.map(r=>`<tr><td>${r[0]}</td><td><code>${r[1]}</code></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]?`<a href="#${r[4]}">${LABN[r[4]]}</a>`:''}</td></tr>`).join(''):'<tr><td colspan="5">没有匹配的条目</td></tr>'}
+seg($('#apiM'),v=>{m=v;render()});$('#apiQ').addEventListener('input',e=>{q=e.target.value;render()});
+$('#apiT').addEventListener('click',async e=>{const c=e.target.closest('code');if(!c)return;const s=c.textContent.split(' / ')[0];try{await navigator.clipboard.writeText(s);toast('已复制 '+s)}catch(err){toast('浏览器拒绝了复制')}});
+render();
+}
+{
+const Q=[
+ ['librosa.load("a.wav") 不写 sr 参数时，得到的采样率是？',['文件的原始采样率','22,050 Hz','44,100 Hz','16,000 Hz'],1,'librosa 默认把音频重采样到 22,050 Hz；要保留原始采样率必须写 sr=None。'],
+ ['采样率 16 kHz 的录音，最高能无混叠地表示多少 Hz？',['16 kHz','8 kHz','32 kHz','由位深决定'],1,'Nyquist 频率是 fs/2。高于 8 kHz 的成分会折叠成假的低频。'],
+ ['WAV 和 PCM 的关系是？',['WAV 是编码，PCM 是容器','WAV 是容器，里面常装 PCM 编码的数据','两者是同一个东西','WAV 是有损压缩格式'],1,'容器决定数据怎样封装，编码决定数值怎样表示。WAV 里也可以装其他编码。'],
+ ['把 STFT 的窗口从 512 加长到 4096 个点，会怎样？',['时间和频率都更精确','频率分辨率提高，时间分辨率下降','时间分辨率提高，频率分辨率下降','只影响计算速度'],1,'Δf = sr/n_fft 变小，但每帧覆盖的时间变长，短促事件被抹开。'],
+ ['真实窗口长度不变，只把 n_fft 补零到更大，能分辨更接近的两个频率吗？',['能，Δf 变小了','不能，只是频谱曲线插值得更平滑','只对低频有效'],1,'分辨能力由真实窗口长度决定，补零只是在已有信息上插值。'],
+ ['MFCC 最擅长描述什么？',['音高（唱的是哪个音）','谱包络，也就是音色','相位','节拍速度'],1,'Mel 滤波和低阶 DCT 抹掉了谐波细节，保留的是包络形状，所以它对“哪个元音、什么乐器”敏感，对音高不敏感。'],
+ ['librosa.effects.time_stretch(y, rate=2.0) 的结果是？',['时长减半，音高不变','时长加倍，音高不变','时长减半，音高升高一个八度','音高升高一个八度，时长不变'],0,'rate 大于 1 表示加速。相位声码器保证音高不变；只有重采样后按原速播放才会同时升调。'],
+ ['HPSS 能把一首歌的人声和伴奏分开吗？',['能，这正是它的用途','不能，它只按声谱图的横 / 竖结构分出谐波与打击成分','只有在 CQT 上才能'],1,'人声和伴奏都含大量谐波成分。人声分离需要深度学习源分离模型。'],
+ ['节拍检测给出 60 BPM，而人听来是 120 BPM，最可能的原因是？',['算法崩溃了','自相关在两倍周期处同样有峰，出现半速 / 倍速歧义','采样率太低'],1,'这是节奏分析最常见的误差类型，需要先验、人工标注和评价方法来约束。'],
+ ['“对所有音频任务而言 MFCC 都是最佳特征”属于哪类知识？',['基础事实','数学理论','经验结论','不成立的过度概括'],3,'特征具有任务依赖性：和弦识别用 Chroma 更合理，环境声分类常用 Log-Mel。'],
+ ['只保存了幅度谱 |D|，能完美还原原始波形吗？',['能，直接 ISTFT 即可','不能，缺少相位，只能用 Griffin-Lim 等方法估计'],1,'幅度谱丢掉了相位。很多特征变换是有损的，不能简单逆向恢复。'],
+ ['把 44.1 kHz 文件头里的采样率改成 22.05 kHz、不重算样本，播放时会？',['完成了正确的重采样','时长加倍，音高降低一个八度','只是文件变小'],1,'真正的重采样要重新计算样本值并做抗混叠滤波；只改标记等于改变播放速度。'],
+];
+let done=0,right=0;
+$('#qz').innerHTML=Q.map(([q,o,a,w],i)=>`<li data-i="${i}"><p class="qq">${i+1}. ${q}</p><div class="op">${o.map((x,j)=>`<button data-j="${j}">${x}</button>`).join('')}</div><p class="why">${w}</p></li>`).join('');
+const sc=()=>{$('#qzS').textContent=done?`答对 ${right} / ${done}，共 ${Q.length} 题`:`共 ${Q.length} 题，点选项立即看解析`};
+$('#qz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const li=b.closest('li');if(li.classList.contains('done'))return;const i=+li.dataset.i,j=+b.dataset.j,a=Q[i][2],bs=li.querySelectorAll('button');li.classList.add('done');done++;if(j===a)right++;bs[a].classList.add('ok');if(j!==a)b.classList.add('no');sc()});
+sc();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>编程思想互动讲解</title>
+<meta name="claude:search" content="一份可交互的软件编程思想讲解页：八大模块关系图、编程范式逐步执行对比、信息隐藏与变化传播、竞争条件与 Actor 模拟、Unix 管道拼装、Rust 所有权单步演示等。每个专业术语都可点开看大白话解释，并附可搜索的术语表和学习路线。白底黑字、黄色高亮的教科书式互动讲义。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#101418);--bg2:light-dark(#f2f3f5,#171c22);
+--ink:light-dark(#101418,#edf0f3);--slate:light-dark(#56616d,#9ba6b3);
+--line:light-dark(#dce0e5,#2d343d);--code:light-dark(#f6f7f9,#0b0e12);
+--acc:#ffd84a;--on:#101418;
+--blue:light-dark(#1f4fd1,#8eabff);--red:light-dark(#c8321f,#ff7d6e);
+--box:var(--bg2);
+--f:"Manrope","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+--m:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans SC",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+a{color:inherit;text-underline-offset:3px}
+button{font:inherit;color:inherit}
+h1,h2,h3,h4{line-height:1.15;margin:0 0 .5em;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.08;max-width:18ch}
+h2{font-size:clamp(26px,3.6vw,40px)}
+h3{font-size:19px;font-weight:700;line-height:1.35}
+h3.sec{font-size:clamp(20px,2.4vw,26px);font-weight:800;margin-top:48px}
+p{margin:0 0 1em}
+dfn{font-style:normal}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));--box:var(--bg2)}
+.alt{background:var(--bg2);--box:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:clamp(16px,1.6vw,18px);max-width:70ch}
+.sub{max-width:72ch}
+.tag{display:inline-block;font-size:.55em;background:var(--ink);color:var(--bg);border-radius:8px;padding:2px 10px;margin-right:12px;vertical-align:.25em;line-height:1.4}
+nav.scroll{display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;color:var(--slate)}
+nav.scroll a:hover{color:var(--ink);background:var(--bg2)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:20}}
+.btn{font:600 15px/1.2 var(--f);min-height:44px;padding:6px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;text-align:left}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.box{background:var(--box);border-radius:16px;padding:clamp(16px,2.4vw,24px)}
+.demo{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+@media(min-width:880px){.demo.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.plain{background:var(--box);border-radius:12px;padding:12px 16px;margin:0 0 1em;max-width:80ch}
+.box .plain{background:none;padding:0}
+.plain>b:first-child{display:inline-block;background:var(--ink);color:var(--bg);font-size:13px;border-radius:6px;padding:1px 8px;margin-right:8px;vertical-align:.1em;line-height:1.6}
+.note{font-size:14px;color:var(--slate)}
+.chip{display:inline-flex;align-items:center;font-size:14px;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:.6em 0}
+pre.code{background:var(--code);border-radius:12px;padding:14px 0;margin:0;font:14px/1.65 var(--m);overflow-x:auto}
+pre.code .ln{display:block;padding:0 16px;white-space:pre;transition:background .2s}
+pre.code .ln.on{background:var(--acc);color:var(--on)}
+pre.code .ln.on .kw,pre.code .ln.on .cm{color:var(--on)}
+pre.code .ln.bad{background:light-dark(#fde3df,#4a1c17)}
+.kw{color:var(--blue);font-weight:600}.cm{color:var(--slate)}
+.t{border-bottom:1.5px dotted currentColor;cursor:help}
+#tip{position:fixed;z-index:60;max-width:min(340px,calc(100vw - 16px));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.6;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#tip p{margin:.35em 0 0}#tip .en{opacity:.7;font-weight:500}#tip .ex{opacity:.85}
+.big{font-size:clamp(34px,4.6vw,52px);font-weight:800;line-height:1.05;margin:.1em 0 .3em}
+.hl{background:var(--acc);color:var(--on);padding:0 .2em;border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+code{font-family:var(--m);font-size:.92em;overflow-wrap:anywhere}
+.inp{font:16px var(--f);min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.lbl{font-weight:700}
+.callout{font-size:clamp(20px,2.4vw,26px);font-weight:800;line-height:1.3;max-width:32ch;margin:28px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+
+/* hero map */
+.hero-grid{display:grid;gap:20px;margin-top:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.hero-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.mapbox{background:var(--bg2);border-radius:16px;padding:8px 6px}
+#mapsvg,#ihsvg,#splitsvg{width:100%;display:block}
+.node{cursor:pointer}
+.node rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;transition:fill .2s}
+.node:hover rect{stroke:var(--ink)}
+.node text{fill:var(--ink);font:700 15px var(--f)}
+.node .nid{font-size:13px;fill:var(--slate)}
+.node.sel rect{fill:var(--acc);stroke:var(--acc)}
+.node.sel text{fill:var(--on)}
+.node.dim{opacity:.45}
+.edge{fill:none;stroke:var(--slate);stroke-width:1.5;opacity:.6}
+.edge.on{stroke:var(--ink);stroke-width:2.5;opacity:1}
+.edge.dim{opacity:.15}
+#mapinfo h3{font-size:22px;margin:.1em 0 .4em}
+.rel{list-style:none;padding:0;margin:12px 0 16px;font-size:15px}
+.rel li{padding:7px 0;border-top:1px solid var(--line)}
+.dir{color:var(--slate);font-size:13px;margin-right:4px}
+
+/* layers + quiz */
+.lyr{display:grid;gap:8px}
+.layer{display:grid;gap:2px;width:100%;text-align:left;padding:14px 16px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);cursor:pointer}
+.layer:hover{border-color:var(--ink)}
+.layer b{font-size:17px}.layer span{font-size:15px}.layer small{color:var(--slate);font-size:13px}
+.layer.good{background:var(--acc);border-color:var(--acc);color:var(--on)}.layer.good small{color:var(--on)}
+.layer.bad{border-color:var(--red);border-width:2px}
+.qq{font-size:clamp(20px,2.4vw,24px);font-weight:800;line-height:1.35;margin:.3em 0 .6em}
+.fb{padding:12px 14px;border-radius:12px;background:var(--bg2);margin-bottom:12px}
+
+/* history */
+.steps{display:flex;gap:6px;padding-bottom:8px;margin:20px 0 12px}
+.step{flex:none;display:grid;text-align:left;gap:2px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;min-width:128px}
+.step small{color:var(--slate);font-size:13px}.step b{font-size:15px}
+.step.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.step.on small{color:inherit;opacity:.75}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:14px}
+.flow>div{background:var(--bg);border-radius:12px;padding:14px}
+.flow small{color:var(--slate);font-size:13px;display:block}
+.flow p{margin:4px 0 0;font-weight:700;font-size:17px;line-height:1.45}
+.arr{align-self:center;justify-self:center;font-size:22px;color:var(--slate)}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.arr{transform:rotate(90deg)}}
+.chainw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.chainw .c{background:var(--box);padding:8px 12px;border-radius:10px;font-weight:600;font-size:15px}
+.ca{color:var(--slate)}
+
+/* principles */
+.pgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.pc{background:var(--bg);border-radius:16px;padding:20px}
+.pc h3{margin-bottom:.2em}
+.pp{font-size:20px;font-weight:800;line-height:1.35}
+
+/* M1 abstraction */
+.attrs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.attr{padding:5px 11px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:15px;transition:.25s}
+.attr:not(.keep){opacity:.4;text-decoration:line-through}
+.attr.keep{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+.cases{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:32px;border-top:1px solid var(--line);padding-top:24px}
+.cases p{margin:0}
+
+/* M2 paradigms */
+.vis{min-height:170px}
+.pnote{min-height:3.4em;margin:14px 0;font-weight:600}
+.ulist,.toks,.facts,.objs{display:flex;flex-wrap:wrap;gap:6px}
+.uc{display:inline-flex;align-items:baseline;gap:4px;padding:6px 10px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font-weight:700;font-size:15px;transition:.2s}
+.uc small{font-weight:500;color:var(--slate)}
+.uc.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.uc.yes{background:var(--acc);border-color:var(--acc);color:var(--on)}.uc.yes small{color:var(--on)}
+.uc.no,.uc.drop{opacity:.4;text-decoration:line-through}
+.vars{margin-top:12px;font-size:15px}.vars td:first-child{font-family:var(--m);width:5.5em}
+.obj{display:grid;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);min-width:84px}
+.obj small{color:var(--slate);font-size:13px}
+.obj.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.rep{font:700 13px var(--m);margin-top:4px;justify-self:start;border-radius:6px;padding:0 6px;background:var(--bg2)}
+.obj.yes .rep{background:var(--acc);color:var(--on)}
+.res{font-weight:700;margin:12px 0 0}
+.lane{display:grid;grid-template-columns:10em minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ll{font-family:var(--m);font-size:13px;color:var(--slate)}
+@media(max-width:520px){.lane{grid-template-columns:minmax(0,1fr);gap:4px}}
+.dbox{background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.dbox small{color:var(--slate)}.dbox p{font-weight:800;font-size:18px;margin:4px 0 0}
+.dbox ol{margin:6px 0 0;padding-left:1.3em}.dbox li{color:var(--slate)}.dbox li.done{color:var(--ink);font-weight:700}
+.sheet td,.sheet th{padding:8px 10px;vertical-align:middle}
+.sheet td:last-child{font:800 17px var(--m);border-radius:6px}
+.sheet .inp{width:6.5em}
+.flash{animation:fl 1.1s}
+@keyframes fl{0%,40%{background:var(--acc);color:var(--on)}100%{background:transparent}}
+.mx td,.mx th{text-align:center;white-space:nowrap}.mx td:first-child,.mx th:first-child,.mx td:last-child,.mx th:last-child{text-align:left}
+.mx td:last-child{white-space:normal;color:var(--slate);font-size:14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--ink)}
+
+/* M3 */
+.mod{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.mt{font:800 15px var(--f);fill:var(--ink)}
+.hid{font:13px var(--f);fill:var(--slate)}
+.fld{fill:var(--bg2);stroke:var(--line);stroke-dasharray:4 3}
+.fld.chg{fill:var(--acc);stroke:var(--acc);stroke-dasharray:none}
+.ifc{fill:var(--ink)}
+.ift{font:700 13px var(--f);fill:var(--bg)}
+.ft{font:600 13px var(--f);fill:var(--ink)}.ft.on{fill:var(--on)}
+.con{fill:var(--bg);stroke:var(--line);stroke-width:1.5}.con.bad{fill:var(--red);stroke:var(--red)}
+.ct{font:700 14px var(--f);fill:var(--ink)}.ct.on{fill:#fff}
+.dep{fill:none;stroke:var(--slate);stroke-width:1.5;opacity:.6}.dep.hot{stroke:var(--red);stroke-width:2.5;opacity:1}
+.sq{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.sq span{width:16px;height:16px;border-radius:4px;background:var(--red)}
+.cg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.cg b{font-family:var(--m);font-size:13px;margin-right:4px}
+.dg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.nd{padding:10px 12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font:600 14px var(--m)}
+.nd.ab2{border-style:dashed;border-color:var(--ink)}
+.nd.low{border-color:var(--slate)}
+.nd.chg{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.ar{color:var(--slate);font-size:14px}
+
+/* M4 */
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.ab>div{background:var(--bg);border-radius:12px;padding:14px;border:2px solid transparent}
+.ab small{color:var(--slate);font-size:13px}
+.ab b{display:block;font-size:44px;font-weight:800;line-height:1.1}
+.ab .bad{border-color:var(--red)}.ab .bad b{color:var(--red)}
+.tl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}
+.v{display:inline-grid;justify-items:center;align-content:center;min-width:48px;min-height:44px;padding:4px 8px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font-size:13px;color:var(--slate);cursor:pointer}
+.v b{font-size:18px;color:var(--ink);line-height:1.1}
+.v.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.v.on b{color:var(--on)}
+span.v{cursor:default}
+.strats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:12px 0 8px}
+.st{background:var(--bg);border-radius:14px;padding:16px}
+.st small{color:var(--slate);font-size:13px}.st h4{margin:.2em 0 .4em;font-size:18px}.st p{margin:0 0 .5em;font-size:15px}
+.mem{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mem small{display:block;color:var(--slate);margin-bottom:6px;font-size:13px}
+.var{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-bottom:6px;border:1.5px solid var(--line)}
+.var b{font-family:var(--m);font-size:17px}.var span{font-size:13px}
+.var.own{border-color:var(--acc);background:var(--acc);color:var(--on)}
+.var.moved{opacity:.45;text-decoration:line-through}
+.var.borrow{border-style:dashed;border-color:var(--ink)}
+.heap{padding:14px;border-radius:12px;background:var(--bg);font:700 20px var(--m);border:1.5px solid var(--ink);display:grid}
+.heap span{font:500 13px var(--f);color:var(--slate)}
+.heap.freed{border-style:dashed;color:var(--slate);font:600 15px var(--f)}
+pre.err{background:light-dark(#fde3df,#3d1713);color:var(--red);padding:10px 12px;border-radius:10px;font:13px/1.5 var(--m);white-space:pre-wrap;margin:12px 0 0}
+
+/* M5 */
+.race{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.th{display:grid;gap:2px;align-content:start;background:var(--bg);border-radius:12px;padding:12px;font-size:14px;border:1.5px solid transparent}
+.th b{font-size:16px}.th .ph{color:var(--slate);font-size:13px}
+.th.act{border-color:var(--ink)}.th.wait{opacity:.5}
+.ctr{display:grid;justify-items:center;align-content:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;text-align:center}
+.ctr b{font-size:40px;line-height:1.1}.ctr small{font-size:13px;opacity:.8}
+@media(max-width:520px){.race{grid-template-columns:1fr 1fr}.ctr{grid-column:1/-1;grid-row:1}}
+.log{list-style:none;padding:0;margin:12px 0;font:13px/1.75 var(--m);height:10.6em;overflow:hidden}
+.log li.lost{color:var(--red);font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1.5px solid var(--ink);position:relative;margin:8px 0 6px}
+.bars::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1.5px dashed var(--slate)}
+.bars span{flex:1;background:var(--ink);border-radius:3px 3px 0 0;min-width:4px}
+.bars span.lo{background:var(--red)}
+.act2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.snd{background:var(--bg);border-radius:12px;padding:10px 12px;display:grid;font-size:14px}
+.mbox{grid-column:1/-1;background:var(--bg);border-radius:12px;padding:10px 12px;min-height:88px}
+.mbox small,.actor small,.prod small{font-size:13px;color:var(--slate)}
+.q{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.env{padding:4px 8px;border-radius:6px;background:var(--acc);color:var(--on);font:700 13px var(--m)}
+.actor{grid-column:1/-1;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px;display:grid;justify-items:center}
+.actor small{color:inherit;opacity:.75}
+.actor b{font-size:40px;line-height:1.1}
+.prod{background:var(--bg);border-radius:12px;padding:12px;display:grid;gap:8px;justify-items:start}
+.bus{margin:10px 0;padding:10px;border-radius:999px;background:var(--ink);color:var(--bg);text-align:center;font-weight:800}
+.subs{display:grid;gap:6px}
+.sbr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);cursor:pointer;min-height:44px;transition:background .2s}
+.sbr small{grid-column:2;color:var(--slate);font-size:13px}
+.sbr input{grid-row:1/3;width:20px;height:20px;accent-color:var(--ink)}
+.sbr .sc{grid-row:1/3;grid-column:3;font:700 13px var(--m)}
+.sbr.off{opacity:.5}
+.sbr.hit{border-color:var(--acc);background:var(--acc);color:var(--on)}.sbr.hit small{color:var(--on)}
+
+/* M6 */
+.tcols{display:grid;gap:8px;margin-top:14px}
+.tc{display:grid;grid-template-columns:11em minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line)}
+.tc code{font-weight:700}
+.tc.ok{border-color:var(--ink)}.tc.ok span::before{content:"✓ ";font-weight:800}
+.tc.warn span{color:var(--slate)}.tc.warn span::before{content:"△ "}
+.tc.no{border-color:var(--red)}.tc.no span{color:var(--red);font-weight:700}.tc.no span::before{content:"✗ "}
+@media(max-width:520px){.tc{grid-template-columns:minmax(0,1fr)}}
+.accts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.accts div{background:var(--bg);border-radius:12px;padding:10px 12px;display:grid}
+.accts small{color:var(--slate);font-size:13px}.accts b{font-size:28px;font-weight:800}
+.conds{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.conds li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line)}
+.conds li i{grid-row:1/3;font-style:normal;font-weight:800;width:1.4em;text-align:center;align-self:center}
+.conds li small{color:var(--slate);font-size:13px}
+.conds .ok{border-color:var(--ink)}.conds .fail{border-color:var(--red)}.conds .fail i{color:var(--red)}
+.fun{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:16px 0 6px}
+.fs{padding:12px 6px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);text-align:center;font-weight:700;font-size:14px;line-height:1.35;transition:.25s}
+.fs.pass{opacity:.45}
+.fs.catch{background:var(--acc);border-color:var(--acc);color:var(--on);opacity:1}
+.cost{display:flex;justify-content:space-between;font-size:13px;color:var(--slate);padding-top:6px;background:linear-gradient(90deg,var(--line),var(--red)) top/100% 3px no-repeat}
+
+/* M7 */
+.pipe{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0}
+.stg{display:grid;text-align:left;padding:6px 12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);cursor:pointer;min-height:44px}
+.stg code{font-weight:700}.stg small{color:var(--slate);font-size:13px}
+.stg.on{background:var(--acc);border-color:var(--acc);color:var(--on)}.stg.on small{color:var(--on)}
+.stgw{display:inline-flex;align-items:stretch}
+.stgw .stg{border-radius:10px 0 0 10px}
+.x{border:1.5px solid var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--bg);width:38px;cursor:pointer;font-size:18px;color:var(--slate)}
+.x:hover{color:var(--red)}
+.pbar{font:800 20px var(--m);color:var(--slate)}
+pre.out{background:var(--code);border-radius:12px;padding:14px 16px;font:14px/1.6 var(--m);min-height:9em;margin:8px 0;white-space:pre}
+.pcmd{font:600 14px var(--m);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;overflow-x:auto;white-space:nowrap;margin:0 0 10px}
+.res6{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px}
+.rs{display:grid;text-align:left;padding:10px 12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);cursor:pointer}
+.rs:hover{border-color:var(--ink)}
+.rs small{font:13px var(--m);color:var(--slate)}
+.fdl{display:grid;gap:4px}
+.fdr{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:8px;text-align:left;padding:8px 12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font-size:14px;min-height:40px}
+.fdr b{font-family:var(--m)}
+button.fdr{cursor:pointer}
+.fdr.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.fdr.sys{opacity:.6}
+pre.fdo{background:var(--code);border-radius:12px;padding:12px 14px;font:14px/1.6 var(--m);min-height:6.5em;white-space:pre-wrap;margin:10px 0}
+.kz{border-radius:12px;padding:10px;margin-bottom:8px}
+.kz small{display:block;font-size:13px;margin-bottom:6px;opacity:.75}
+.kz.user{background:var(--bg);border:1.5px dashed var(--slate)}
+.kz.kern{background:var(--ink);color:var(--bg)}
+.kc{display:flex;flex-wrap:wrap;gap:6px}
+.kb{padding:8px 10px;border-radius:8px;font-weight:700;font-size:14px;background:var(--bg2);color:var(--ink);transition:.2s}
+.kz.kern .kb{background:light-dark(#2b333b,#3a434d);color:#eef1f4}
+.kb.hot,.kz.kern .kb.hot{background:var(--acc);color:var(--on)}
+.kb.dead,.kz.kern .kb.dead{background:var(--red);color:#fff}
+.ksteps{list-style:none;padding:0;margin:8px 0;font-size:15px}
+.ksteps li{padding:6px 0;border-top:1px solid var(--line);color:var(--slate)}
+.ksteps li.on{color:var(--ink);font-weight:700}
+.arch{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin-top:12px}
+.ac{background:var(--box);border-radius:14px;padding:16px}
+.ac svg{width:100%;max-width:160px;height:64px;display:block;margin-bottom:8px}
+.g1{fill:var(--ink)}.g2{fill:none;stroke:var(--ink);stroke-width:2}.g3{fill:var(--acc)}
+.ac dl{margin:0;font-size:15px}.ac dt{font-size:13px;color:var(--slate);margin-top:6px}.ac dd{margin:0}
+
+/* M8 */
+input[type=range]{width:100%;accent-color:var(--ink);height:44px;margin:4px 0 8px}
+.sm{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+.sl{stroke:var(--slate);stroke-width:1;opacity:.35}
+.stx{font:700 13px var(--f);fill:var(--ink)}
+.meter{margin-bottom:14px}.meter span{font-size:15px;font-weight:600}
+.mbar{height:14px;border-radius:7px;background:var(--box);overflow:hidden;margin-top:6px}
+.mbar i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.mbar.r i{background:var(--red)}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 32px;margin-top:8px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.pr b{font-size:17px}.pr b:first-child{text-align:right}
+.pr .sw{color:var(--slate)}
+.pr p{grid-column:1/-1;margin:0;color:var(--slate);font-size:15px;text-align:center}
+
+/* links + glossary + roadmap */
+.dgn{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.dres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dres>div{background:var(--box);border-radius:12px;padding:14px}
+.dres small{color:var(--slate);font-size:13px;display:block}
+.dres p{margin:4px 0 0;font-weight:800;font-size:18px}
+@media(max-width:640px){.dres{grid-template-columns:minmax(0,1fr)}}
+.gtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 18px}
+#gq{flex:1 1 240px}
+.glist{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.gi{background:var(--bg);border-radius:14px;padding:16px}
+.gi h3{font-size:17px;margin:0 0 .3em}.gi h3 small{font-weight:500;color:var(--slate);font-size:13px}
+.gi p{margin:0 0 .4em;font-size:15px}
+.core{font-size:13px;background:var(--acc);color:var(--on);border-radius:6px;padding:0 6px;vertical-align:.12em;font-weight:700}
+.stages{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:16px}
+.sg{background:var(--box);border-radius:14px;padding:18px}
+.sg small{color:var(--slate);font-size:13px;display:block;margin-top:8px}
+.sg p{margin:2px 0 0;font-size:15px}
+.papers{list-style:none;padding:0;margin:12px 0 0}
+.papers li{display:grid;grid-template-columns:8em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.papers span{color:var(--slate);font-size:14px}
+@media(max-width:520px){.papers li{grid-template-columns:minmax(0,1fr);gap:2px}}
+.focus{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+.focus li{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:12px;padding:10px 14px;border-radius:12px;background:var(--box)}
+.focus li b{font-weight:800}
+@media(max-width:600px){.focus li{grid-template-columns:minmax(0,1fr);gap:0}}
+footer.band{padding-block:28px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll" aria-label="章节">
+<a href="#map">总览</a><a href="#layers">四个层次</a><a href="#history">演进</a><a href="#principles">五个原理</a><a href="#abstraction">M1 抽象</a><a href="#paradigms">M2 范式</a><a href="#modules">M3 模块化</a><a href="#state">M4 状态</a><a href="#concurrency">M5 并发</a><a href="#correctness">M6 正确性</a><a href="#systems">M7 系统</a><a href="#tradeoffs">M8 权衡</a><a href="#links">串起来</a><a href="#glossary">术语表</a><a href="#roadmap">学习路线</a>
+</nav>
+
+<header class="band" id="map">
+<div class="wrap">
+<h1>编程思想的共同目标：管住复杂性</h1>
+<p class="lead">现实问题越来越复杂，而人的理解力、团队的协作力有限。抽象、模块化、函数式、消息传递、“一切皆文件”……表面上是不同技术，深层都在做四件事：<b>抽象、隔离、组合、约束</b>。下图是整个专题的八个模块，点一个看看它研究什么、和谁相连。页面里带虚线下划线的词，点一下就能看到大白话解释。</p>
+<div class="hero-grid">
+<div class="mapbox"><svg id="mapsvg" role="group" aria-label="八大模块及其关系"></svg></div>
+<aside id="mapinfo" class="box" aria-live="polite"></aside>
+</div>
+</div>
+</header>
+
+<section class="band alt" id="layers"><div class="wrap">
+<h2>先分清四个层次</h2>
+<p class="sub">它们相互影响，但不能混为一谈：C++ 的面向对象是语言支持的<b>范式</b>；Linux 的“一切皆文件”是面向系统资源的<b>接口抽象</b>；微服务属于<b>架构</b>层面。做个小测验，点左边的层次作答。</p>
+<div class="demo two">
+<div class="lyr" id="lyr"></div>
+<div class="box" id="quiz" aria-live="polite"></div>
+</div>
+</div></section>
+
+<section class="band" id="history"><div class="wrap">
+<h2>不是单线进化，而是一个矛盾催生一种思想</h2>
+<p class="sub">别把软件史看成 C → C++ → Java → Python → Go 的替代关系。每个阶段都是先遇到新的主要矛盾，才发展出新的思想；各阶段相互交叉，年代只是大致参考。</p>
+<div class="steps scroll" id="eras" role="tablist" aria-label="历史阶段"></div>
+<div id="era" class="box" aria-live="polite"></div>
+<h3 class="sec">三条交叉发展的主线</h3>
+<div class="seg" id="lineTabs"></div>
+<div id="lineChain"></div>
+</div></section>
+
+<section class="band alt" id="principles"><div class="wrap">
+<h2>贯穿一切的五个底层原理</h2>
+<p class="sub">下面每个演示，都是其中一两条原理的具体体现。记住这五条，比背下所有术语更有用。</p>
+<div class="pgrid" id="pgrid"></div>
+</div></section>
+
+<section class="band" id="abstraction"><div class="wrap">
+<h2><span class="tag">M1</span>抽象：只保留当前问题需要的信息</h2>
+<p class="plain"><b>大白话</b>地铁线路图不画街道、楼房和树，只画站点和换乘，因为乘客只需要这些。软件里的 User 类也不是一个“完整的人”，而是针对当前需求挑出来的几项信息。写代码的第一步不是写代码，而是决定<b>如何描述问题</b>。</p>
+<p class="sub">同一个真实的人，在不同系统里会被<dfn>抽象</dfn>成完全不同的样子，连类名都不一样。选一个系统看看：</p>
+<div class="seg" id="ctxTabs"></div>
+<div class="demo two">
+<div class="box"><p class="note">现实中的一个人（部分属性）· <span id="keepN"></span></p><div class="attrs" id="attrs"></div><p id="ctxWhy" style="margin:0"></p></div>
+<div id="ctxCode"></div>
+</div>
+<div class="cases">
+<div><h3>TCP/IP 网络模型</h3><p>把通信拆成若干层，每层只需理解自己的职责和相邻层的接口。<b>分层抽象</b>让人不必一次理解整个网络。</p></div>
+<div><h3>数据库抽象</h3><p>应用用 SQL 描述“要什么数据”，不必操心磁盘扇区、数据页和文件布局：业务操作与存储机制被隔开了。</p></div>
+<div><h3>建模方式决定程序结构</h3><p>社交系统可以建模为“用户、好友、消息、会员”，也可以建模为“状态变化、关系事件、权益规则”。不同模型会长出不同的软件组织方式（参见 <dfn>领域驱动设计</dfn>）。</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="paradigms"><div class="wrap">
+<h2><span class="tag">M2</span>编程范式：同一个任务，五种表达方式</h2>
+<p class="sub">范式不是语法分类，而是组织计算过程的不同方式。任务：从 5 个用户中找出成年人（年龄大于 18）的名字。切换范式，再点“下一步”，看它是怎么“想”的。</p>
+<div class="seg" id="pdTabs" role="tablist" aria-label="编程范式"></div>
+<p id="pdIdea" class="plain" style="margin-top:14px"></p>
+<div class="demo two">
+<div id="pdCode"></div>
+<div class="box">
+<div id="pdVis" class="vis"></div>
+<p id="pdNote" class="pnote" aria-live="polite"></p>
+<div class="row"><button class="btn" id="pdPrev">上一步</button><button class="btn pri" id="pdNext">下一步</button><button class="btn" id="pdPlay">自动播放</button><button class="btn" id="pdReset">重置</button><span class="note" id="pdPos"></span></div>
+<div id="pdExtra"></div>
+</div>
+</div>
+<p class="note" style="margin-top:8px">示例数据：5 个虚构用户。</p>
+
+<h3 class="sec">它们的根本差异：四个追问</h3>
+<p class="sub">不要停留在“面向对象有什么特点”，而要追问：它把什么当作基本单元？怎样表达状态？怎样组织行为？怎样处理<dfn>副作用</dfn>？</p>
+<table class="stack" id="pdTable"></table>
+<p class="callout">范式之间不是先进与落后的关系，而是不同问题的不同解法。</p>
+
+<h3 class="sec">数据流与响应式：数据一变，下游自动重算</h3>
+<p class="sub">响应式编程关注“数据如何流动、变化如何触发后续计算”，最熟悉的例子就是 Excel。改一下单价或数量，看看变化怎样沿着依赖传播：</p>
+<div class="demo two">
+<div class="box" id="sheet"></div>
+<div>
+<p id="sheetLog" class="plain" aria-live="polite"><b>大白话</b>你只声明“A3 = A1 × A2”这样的关系，什么时候重算由系统负责。</p>
+<p>如果用命令式写法，改了单价之后，你得记得手动重新计算小计、运费、应付，漏掉一个就出错。业务里也是一样：用户发送消息 → 产生消息事件 → 未读数更新 → 推送通知。RxJava、Reactor、Kafka Streams 都建立在这种<dfn>数据流</dfn>思想上；当下游处理不过来时，还需要<dfn>背压</dfn>。</p>
+</div>
+</div>
+
+<h3 class="sec">现代语言大多是多范式的</h3>
+<p class="sub">C++ 展示了一种重要理念：不要求所有问题都用同一种抽象模型解决。代价是语言本身变得复杂。</p>
+<div class="scroll" id="langMatrix"></div>
+</div></section>
+
+<section class="band" id="modules"><div class="wrap">
+<h2><span class="tag">M3</span>模块化：按“可能变化的决定”划分边界</h2>
+<p class="plain"><b>大白话</b>模块化不是把代码分进不同文件夹。真正的模块要回答：它负责什么？该知道什么、不该知道什么？哪些决定要藏起来？外面怎么用它？</p>
+<p class="sub">Parnas 在 1972 年提出：模块划分应当以<b>隐藏设计决策</b>为标准，而不只是按执行步骤切分。下面的会员模块被 5 个模块使用。先选一种依赖方式，再制造一次需求变化：</p>
+<div class="row" style="margin-top:12px"><span class="lbl">依赖方式</span><div class="seg" id="ihMode"></div></div>
+<div class="row" style="margin-top:8px"><span class="lbl">需求变化</span><div class="seg" id="ihChg"></div></div>
+<div class="demo two">
+<div class="box"><svg id="ihsvg" role="img" aria-label="会员模块依赖关系图"></svg></div>
+<div><p class="big" id="ihNum"></p><p id="ihMsg" aria-live="polite"></p><div id="ihCode"></div></div>
+</div>
+
+<h3 class="sec">组合优于继承</h3>
+<p class="sub">用继承表达“VIP 用户、已认证用户、管理员……”，每多一个维度，子类数量就要乘一次；改用<dfn>组合</dfn>，每个维度只是一组可替换的部件，数量是加法。勾选维度看看差距：</p>
+<div class="row" id="dims"></div>
+<div class="demo two">
+<div class="box"><p class="lbl" style="margin:0">继承：每种组合一个子类</p><p class="big" id="inhN"></p><div id="inhGrid" class="sq"></div><p class="note" id="inhEx" style="margin:0"></p></div>
+<div class="box"><p class="lbl" style="margin:0">组合：每个维度一组部件</p><p class="big" id="comN"></p><div id="comList"></div><div id="comCode" style="margin-top:10px"></div></div>
+</div>
+
+<h3 class="sec">依赖倒置与依赖注入：谁来创建依赖？</h3>
+<p class="sub">传统写法里，业务组件自己 new 出它需要的东西，于是和具体实现绑死。Spring 的<dfn>控制反转</dfn>把“创建和装配依赖”交给容器。选一种写法，再换一次数据库：</p>
+<div class="row" style="margin-top:12px"><span class="lbl">写法</span><div class="seg" id="diMode"></div></div>
+<div class="row" style="margin-top:8px"><span class="lbl">换实现</span><div class="seg" id="diChg"></div></div>
+<div class="demo two">
+<div id="diCode"></div>
+<div class="box"><div id="diDiag" class="dg"></div><p id="diMsg" style="margin:0" aria-live="polite"></p></div>
+</div>
+<p class="note" style="margin-top:12px">局限：容器也会带来配置和运行时依赖，用得过多会让调用链和对象关系变得不透明。</p>
+</div></section>
+
+<section class="band alt" id="state"><div class="wrap">
+<h2><span class="tag">M4</span>状态与资源：谁改了数据？谁来释放资源？</h2>
+<p class="plain"><b>大白话</b>程序运行时，数据在不停变化，内存、文件、锁也在被占用和归还。很多 bug 的根源都是：某处悄悄改了大家共用的数据，或者某个资源忘了还、还了两次。</p>
+<h3 class="sec" style="margin-top:28px">可变与不可变：共享的数据被悄悄改了</h3>
+<p class="sub">模块 A 和模块 B 拿到了同一份数据（一个计数器）。只让 A 去改它，看看 B 看到了什么。</p>
+<div class="row" style="margin-top:12px"><span class="lbl">数据类型</span><div class="seg" id="mutMode"></div></div>
+<div class="demo two">
+<div class="box">
+<div class="ab"><div><small>模块 A 看到</small><b id="mutA">0</b></div><div id="mutBc"><small>模块 B 看到（B 什么都没做）</small><b id="mutB">0</b></div></div>
+<div class="row"><button class="btn pri" id="mInc">A 执行 +1</button><button class="btn pri" id="mDbl">A 执行 ×2</button><button class="btn" id="mReset">重置</button></div>
+</div>
+<div><div id="mutTl"></div><p id="mutMsg" aria-live="polite"></p></div>
+</div>
+<p class="note" style="margin-top:12px">什么时候必须保留可变状态？大量数据需要原地更新、与硬件和 I/O 打交道、性能敏感的热点路径。关键是把可变状态限制在明确的边界内。</p>
+
+<h3 class="sec">资源由谁释放？四种答案</h3>
+<p class="sub">从“靠人记住”到“靠编译器检查”，本质是把依赖经验的规则，变成语言能检查的约束。</p>
+<div class="strats" id="strats"></div>
+
+<h3 class="sec">Rust 所有权：把“经验规则”变成编译器检查</h3>
+<p class="sub">每份资源只有一个<dfn>资源所有权</dfn>的持有者；可以<dfn>借用</dfn>，但不能在主人离场后继续使用。逐行执行看看：</p>
+<div class="demo two">
+<div id="owCode"></div>
+<div class="box"><div id="owVis"></div><p id="owNote" class="pnote" aria-live="polite"></p><div class="row"><button class="btn" id="owPrev">上一步</button><button class="btn pri" id="owNext">下一步</button><button class="btn" id="owReset">重置</button><span class="note" id="owPos"></span></div></div>
+</div>
+</div></section>
+
+<section class="band" id="concurrency"><div class="wrap">
+<h2><span class="tag">M5</span>并发协作：共享内存、消息传递，还是事件？</h2>
+<p class="plain"><b>大白话</b>几个工人一起干活：可以围着同一块白板写（共享内存），可以互相递纸条（消息传递），也可以往公告栏贴通知、谁关心谁去看（事件驱动）。它们对“状态共享、通信方式、同步”的假设各不相同。</p>
+<div class="seg" id="ccTabs" role="tablist" aria-label="并发模型"></div>
+<div id="ccPane"></div>
+<p class="sub" style="margin-top:20px">还有一个重要理论：<dfn>CSP</dfn>（Hoare，1978）。并发的进程不共享内存，而是通过“通道”传递数据，Go 语言的 channel 就源于它。CSP 和 Actor 都“靠通信而不是共享”来协作；区别是 CSP 把消息放进一个有名字的通道，Actor 把消息直接投进某个 Actor 的邮箱。</p>
+</div></section>
+
+<section class="band alt" id="correctness"><div class="wrap">
+<h2><span class="tag">M6</span>正确性：让错误无法发生，或尽早暴露</h2>
+<p class="plain"><b>大白话</b>程序能运行，不代表正确：重复扣费、好友关系不一致、非法参数、边界条件崩溃……与其事后找 bug，不如用类型、契约和检查，让错误的写法根本写不出来。</p>
+<h3 class="sec" style="margin-top:28px">类型即约束</h3>
+<p class="sub">同一个“年龄”，用三种类型来装。输入几个值试试，越精确的类型，挡住的非法值越多：</p>
+<div class="demo two">
+<div class="box">
+<label for="ageIn" class="lbl">输入一个“年龄”</label>
+<div class="row" style="margin-top:6px"><input id="ageIn" class="inp" value="-5" autocomplete="off" style="width:8em"><div class="seg" id="agePre"></div></div>
+<div class="tcols" id="tcols" aria-live="polite"></div>
+</div>
+<div><div id="ageCode"></div><p style="margin-top:12px">Age 这个类型把“0 到 150”这条业务规则封装进了类型本身：只要拿到一个 Age 对象，它就一定合法，后面的代码不必再到处检查。</p></div>
+</div>
+
+<h3 class="sec">契约式设计：进门条件、出门保证、永远成立的规矩</h3>
+<p class="sub">方法不仅要说“做什么”，还要说清：调用前必须满足什么（<dfn>前置条件</dfn>）、执行后保证什么（<dfn>后置条件</dfn>）、什么任何时候都成立（<dfn>不变量</dfn>）。试试转账，也可以故意注入一个 bug：</p>
+<div class="demo two">
+<div class="box">
+<div class="accts"><div><small>账户 A</small><b id="bA">100</b></div><div><small>账户 B</small><b id="bB">50</b></div><div><small>总额</small><b id="bT">150</b></div></div>
+<div class="row"><label for="amt" class="lbl">金额</label><input id="amt" class="inp" type="number" value="30" style="width:6.5em"><button class="btn pri" id="doT">A 转给 B</button><button class="btn" id="resetT">重置</button></div>
+<label class="chk"><input type="checkbox" id="bug"> 注入一个 bug：实现里忘了给 B 加钱</label>
+<ul class="conds" id="conds"></ul>
+<p id="tMsg" style="margin:12px 0 0" aria-live="polite"></p>
+</div>
+<div id="tCode"></div>
+</div>
+
+<h3 class="sec">正确性前移：每道关卡拦不同的错</h3>
+<p class="sub">类型检查、编译、单元测试、集成测试、运行时监控，提供的保障各不相同，不能互相替代。点一个 bug，看它在哪一关被拦下：</p>
+<div class="box" style="margin-top:12px">
+<div class="seg" id="bugs"></div>
+<div class="fun" id="fun"></div>
+<div class="cost"><span>越早发现，修复越便宜</span><span>越晚发现，代价越高</span></div>
+<p id="funMsg" style="margin:14px 0 0" aria-live="polite">选一个 bug 开始。</p>
+</div>
+</div></section>
+
+<section class="band" id="systems"><div class="wrap">
+<h2><span class="tag">M7</span>系统抽象：统一接口 + 简单组件 = 复杂系统</h2>
+<p class="plain"><b>大白话</b>Unix 的哲学是：每个程序只做好一件事，大家用同一种“插头”（一行行文本）相连，就能拼出复杂能力。最重要的不是某个命令，而是<b>统一接口和组件组合</b>。</p>
+<h3 class="sec" style="margin-top:28px">Unix 管道：自己拼一条流水线</h3>
+<p class="sub">原文的例子是 <code>cat access.log | grep ERROR | sort | uniq -c</code>。点任一环节查看它的输出，点 × 删除，或在下面添加工具。试试“忘了先 sort”会发生什么。</p>
+<div class="row" style="margin-top:12px"><span class="lbl">预设</span><div class="seg" id="pPre"></div></div>
+<div class="pipe" id="pipe"></div>
+<div class="row"><span class="lbl">添加工具</span><div class="seg" id="pAdd"></div></div>
+<div class="demo two">
+<div><p class="pcmd" id="pcmd"></p><p id="poutT" class="note" style="margin:0"></p><pre class="out" id="pout"></pre><p class="note">示例数据：12 行虚构日志。</p></div>
+<div><p id="pHint" class="plain" aria-live="polite"></p><p>这与函数式里的 filter、map 组合是同一个思想：每个环节是一个“输入 → 输出”的小变换，靠统一接口串起来，可以复用、替换、重组。局限是：不适合需要复杂状态共享的任务，纯文本接口也会遇到数据格式问题。</p></div>
+</div>
+
+<h3 class="sec">Linux 的“一切皆文件”</h3>
+<p class="sub">不同资源被打开后都变成一个<dfn>文件描述符</dfn>（一个小整数），之后统一用 read / write / close 操作。打开几个资源，选中一个 fd 试试：</p>
+<div class="demo two">
+<div class="box"><p class="note" style="margin-top:0">点一个资源，把它打开：</p><div class="res6" id="resList"></div><p class="note" style="margin:16px 0 6px">进程的文件描述符表（点击选中）：</p><div class="fdl" id="fdl"></div></div>
+<div class="box"><p id="fdSel" class="lbl" style="margin-top:0">先打开一个资源</p><div class="row"><button class="btn" id="fdR">read(fd)</button><button class="btn" id="fdW">write(fd)</button><button class="btn" id="fdC">close(fd)</button></div><pre class="fdo" id="fdOut" aria-live="polite"></pre><p id="fdSp" class="note" style="margin:0"></p></div>
+</div>
+<p class="note" style="margin-top:12px">注意：这不是说所有内核对象都是真正的普通文件。它是一种统一访问方式，而套接字、设备、管道仍有各自的特殊语义：统一接口减少了要理解的接口数量，代价是有些专用能力装不进 read / write。</p>
+
+<h3 class="sec">微内核与宏内核：隔离与性能的权衡</h3>
+<p class="sub">宏内核把大部分系统服务放在内核里一起运行；微内核只保留调度、内存和 <dfn>IPC</dfn>，把文件系统、驱动等搬到用户态。切换模式，分别试试“读文件”和“驱动崩溃”：</p>
+<div class="row" style="margin-top:12px"><span class="lbl">内核类型</span><div class="seg" id="kMode"></div></div>
+<div class="demo two">
+<div class="box" id="kDiag"></div>
+<div><div class="row"><button class="btn pri" id="kRead">应用读取一个文件</button><button class="btn" id="kCrash">让驱动崩溃</button></div><ol class="ksteps" id="kSteps"></ol><p id="kMsg" aria-live="polite"></p></div>
+</div>
+<p class="note" style="margin-top:12px">现实中：Linux 是宏内核（支持可加载模块）；MINIX 3、seL4、QNX 是微内核；Windows NT 和 macOS 的 XNU 通常被称为混合内核。</p>
+
+<h3 class="sec">五种架构思想的取舍</h3>
+<p class="sub">没有一个适用于所有系统的最优架构，只有适合具体需求的选择。</p>
+<div class="arch" id="arch"></div>
+</div></section>
+
+<section class="band alt" id="tradeoffs"><div class="wrap">
+<h2><span class="tag">M8</span>演化与权衡：没有免费的设计</h2>
+<p class="plain"><b>大白话</b>原则不是法律。抽象太少，未来一变就要大改；抽象太多，系统难以理解。拆分太少，模块紧紧缠在一起；拆分太多，通信和部署的复杂度又上来了。真正的设计能力，是看清每条原则的适用条件和代价。</p>
+<h3 class="sec" style="margin-top:28px">拖动滑块：把系统拆成几块？</h3>
+<div class="demo two">
+<div class="box"><label for="nmod" class="lbl">把系统拆成 <span id="nval" class="hl">6</span> 个模块</label><input type="range" id="nmod" min="1" max="24" value="6"><svg id="splitsvg" role="img" aria-label="模块与连接示意图"></svg></div>
+<div>
+<div class="meter"><span>单个模块内部要理解的内容</span><div class="mbar"><i id="m1"></i></div></div>
+<div class="meter"><span>模块之间可能的连接数：<b id="pairs"></b></span><div class="mbar r"><i id="m2"></i></div></div>
+<p id="splitMsg" class="plain" aria-live="polite"></p>
+<p class="note">示意：用“总量 ÷ 模块数”和“n(n−1)/2”两个简单公式说明趋势，不是测量数据。</p>
+</div>
+</div>
+<h3 class="sec">常见设计原则（点开看大白话）</h3>
+<div class="chips" id="prinChips"></div>
+<h3 class="sec">各种思想之间的互补与冲突</h3>
+<div class="pairs" id="pairs2"></div>
+</div></section>
+
+<section class="band" id="links"><div class="wrap">
+<h2>把它们串起来：从问题出发选思想</h2>
+<p class="sub">不能脱离问题去讨论哪种思想“更好”。选出你眼下最头疼的复杂性，看看哪种思想正是为它而生：</p>
+<div class="dgn" id="dgn"></div>
+<div class="dres" id="dres" aria-live="polite"></div>
+<h3 class="sec">五条逻辑主线</h3>
+<p class="sub">这个专题最有价值的不是记住八个模块，而是理解它们为什么相互关联。</p>
+<div class="seg" id="chTabs"></div>
+<div id="chView"></div>
+</div></section>
+
+<section class="band alt" id="glossary"><div class="wrap">
+<h2>术语表：每个概念的大白话</h2>
+<div class="gtools"><input id="gq" class="inp" type="search" placeholder="搜索术语，如：多态、背压、Monad" aria-label="搜索术语"><label class="chk"><input type="checkbox" id="gcore"> 只看 12 个核心概念</label><span class="note" id="gcount"></span></div>
+<div class="glist" id="glist"></div>
+</div></section>
+
+<section class="band" id="roadmap"><div class="wrap">
+<h2>学习路线：按设计问题研究，而不是按语言学习</h2>
+<p class="sub">四个阶段层层递进；每个阶段都配一个能动手的实践任务，让理论持续接受真实工程的检验。</p>
+<div class="stages" id="stages"></div>
+<h3 class="sec">建议首先阅读的原始论文</h3>
+<p class="sub">二手资料通常只介绍结论，原始论文会交代当时真正面对的问题。</p>
+<ul class="papers" id="papers"></ul>
+<h3 class="sec">最值得深挖的五个主题</h3>
+<ol class="focus" id="focus"></ol>
+<p class="callout">以软件复杂性管理为中心，以编程范式为核心研究对象，以 Unix/Linux 和现代软件架构为经典案例，以真实项目为实践验证场景。</p>
+</div></section>
+
+<footer class="band alt"><div class="wrap note">依据知识库文档 code_base.md《软件编程思想：完整研究专题知识架构》整理。演示中的用户、日志、账户等均为虚构的示例数据。</div></footer>
+
+<div id="tip" role="tooltip" hidden></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T=(k,label)=>`<span class="t" tabindex="0" data-k="${esc(k)}">${esc(label||k)}</span>`;
+const KW=/\b(class|record|interface|private|public|final|new|return|if|else|for|int|boolean|void|let|fn|String|List|SELECT|FROM|WHERE|throw|this)\b/g;
+function hl(line){
+  let c=line,m=line.match(/(\/\/|%)\s.*$/),cm='';
+  if(m){c=line.slice(0,m.index);cm=line.slice(m.index);}
+  return esc(c).replace(KW,'<span class="kw">$1</span>')+(cm?`<span class="cm">${esc(cm)}</span>`:'');
+}
+function code(lines,on=[],bad=[]){
+  return `<pre class="code"><code>${lines.map((l,i)=>`<span class="ln${on.includes(i)?' on':''}${bad.includes(i)?' bad':''}" data-i="${i}">${hl(l)||' '}</span>`).join('')}</code></pre>`;
+}
+const seg=(arr,cur,attr='data-k')=>arr.map(([k,n])=>`<button class="btn" ${attr}="${k}" aria-pressed="${k===cur}">${n}</button>`).join('');
+
+/* ---------- 术语表 ---------- */
+const G={
+'抽象':{en:'Abstraction',core:1,d:'只保留解决当前问题需要的信息，忽略其余细节。就像地铁线路图只画站点和换乘。',e:'User 类只有 id、昵称、状态，而不是一个真人的全部属性。'},
+'分解':{en:'Decomposition',core:1,d:'把一个大问题切成几个能分别解决的小问题。',e:'社交系统拆成用户、好友、消息、通知几个部分。'},
+'封装':{en:'Encapsulation',core:1,d:'把数据和操作它的方法装进一个“盒子”，外面只能按盒子上的按钮操作，不能伸手直接改里面。',e:'private 字段 + public 方法。'},
+'信息隐藏':{en:'Information Hiding',core:1,d:'把“以后可能会变”的设计决定藏在模块内部，外界只依赖稳定的接口。和封装的区别：封装是手段（装进盒子），信息隐藏是目的（藏住易变的决定）。',e:'会员模块只暴露 getBenefits()，权益怎么算外面不知道。'},
+'模块化':{en:'Modularity',core:1,d:'把系统分成边界清晰的部件：每个部件对外承诺“做什么”，内部自己决定“怎么做”。'},
+'组合':{en:'Composition',core:1,d:'用简单的部件拼出复杂的能力，像搭乐高，而不是造一个万能机器。',e:'Unix 管道、函数组合、User 持有多个可替换的 Policy。'},
+'不可变性':{en:'Immutability',core:1,d:'数据一旦创建就不再修改；要“改”就生成一个新版本。这样别人手里的旧数据不会被你悄悄改掉。',e:'Java 的 String、record。'},
+'消息传递':{en:'Message Passing',core:1,d:'不直接改别人的数据，而是给对方发一条消息，让它自己处理。',e:'Actor、Smalltalk 的对象。'},
+'多态':{en:'Polymorphism',core:1,d:'同一个调用，作用在不同对象上会产生各自合适的行为，调用方不用知道对方具体是谁。',e:'shape.area() 对圆和正方形分别计算面积。'},
+'依赖倒置':{en:'Dependency Inversion',core:1,d:'高层业务不直接依赖底层实现（比如 MySQL），双方都依赖一个抽象接口，于是底层可以随时更换。'},
+'声明式':{en:'Declarative',core:1,d:'只说想要什么结果，不规定一步步怎么做，执行细节交给引擎。',e:'SELECT name FROM users WHERE age > 18'},
+'资源所有权':{en:'Ownership',core:1,d:'每份资源（内存、文件、锁）都有一个明确的“主人”，主人离场时资源自动归还。',e:'Rust 的所有权规则。'},
+'耦合':{en:'Coupling',d:'模块之间互相依赖的紧密程度。耦合越高，改一个越容易牵连另一个。追求低耦合。'},
+'内聚':{en:'Cohesion',d:'一个模块内部的东西是否都在为同一个目标服务。高内聚就是不把无关的东西塞在一起。'},
+'关注点分离':{en:'Separation of Concerns',d:'不同的问题交给不同的部分处理，不要搅在一起。',e:'页面展示、业务规则、数据存储分成不同的层。'},
+'继承':{en:'Inheritance',d:'子类自动获得父类的数据和行为，再加上自己的。用得太多会形成又深又脆的类树，改父类牵动所有子类。'},
+'动态绑定':{en:'Dynamic Binding',d:'运行时才决定真正调用哪个实现，是多态的底层机制。'},
+'接口':{en:'Interface',d:'一份“能做什么”的约定，不包含“怎么做”。依赖接口而不是具体实现，替换就变得容易。'},
+'抽象数据类型':{en:'ADT',d:'只通过一组操作来定义的数据类型，不暴露内部表示。',e:'“栈”只有 push / pop，底层是数组还是链表外面不知道。'},
+'结构化编程':{en:'Structured Programming',d:'只用顺序、分支、循环三种结构组织流程，不用随意跳转，让程序的执行路径一眼可读。'},
+'goto':{en:'Go To',d:'让程序直接跳到任意一行的语句。滥用会让执行路径像一团乱麻，这正是 Dijkstra 1968 年批评的对象。'},
+'命令式':{en:'Imperative',d:'一步步告诉计算机“怎么做”，通过修改变量推进计算。面向过程、面向对象都属于这一大类。'},
+'调用栈':{en:'Call Stack',d:'记录“谁调用了谁”的一摞盘子：调用函数时放上一个，函数返回时拿走。'},
+'递归':{en:'Recursion',d:'函数调用自己，把大问题化成同类的小问题。'},
+'纯函数':{en:'Pure Function',d:'同样的输入永远得到同样的输出，而且不偷偷改外面任何东西。像数学里的 f(x) = x + 1。所以它特别容易测试和组合。'},
+'副作用':{en:'Side Effect',d:'函数在返回结果之外对外界造成的影响：改全局变量、写文件、发网络请求、打印日志等。'},
+'高阶函数':{en:'Higher-order Function',d:'把函数当参数传进去、或者返回一个函数的函数。',e:'filter(u -> u.age > 18) 接收的参数本身就是一个函数。'},
+'柯里化':{en:'Currying',d:'把多参数函数变成一串单参数函数：add(a, b) 变成 add(a)(b)，方便先填好一部分参数。'},
+'函数组合':{en:'Function Composition',d:'把一个函数的输出接到下一个函数的输入，串成流水线。'},
+'惰性求值':{en:'Lazy Evaluation',d:'不到真正需要结果的时候就不计算。可以描述“无限长”的序列，只取需要的前几个。'},
+'Lambda 演算':{en:'Lambda Calculus',d:'1930 年代 Church 提出的数学模型：只用“定义函数”和“调用函数”两种操作就能表达任何计算，是函数式编程的理论源头。'},
+'Monad':{en:'Monad',d:'一种把“带副作用或带上下文的计算”按顺序串起来的通用模式。可以想成“装着值的盒子 + 规定盒子之间怎么连接的规则”。',e:'Java 的 Optional.flatMap 有类似的味道。'},
+'代数数据类型':{en:'Algebraic Data Type',d:'用“或”和“且”拼出数据类型，编译器能检查你是否处理了每一种情况。',e:'支付结果 = 成功(金额) 或 失败(原因)。'},
+'模式匹配':{en:'Pattern Matching',d:'按数据的“形状”分情况处理，像一个强化版的 switch。'},
+'类型推导':{en:'Type Inference',d:'不写类型，编译器根据上下文自动推断出来。',e:'var list = new ArrayList<String>();'},
+'统一合一':{en:'Unification',d:'逻辑编程里，寻找能让两个式子变得一样的变量取值。',e:'age(X, 25) 与 age(阿杰, 25) 合一，得到 X = 阿杰。'},
+'回溯':{en:'Backtracking',d:'走一条路失败了，就退回上一个岔路口换一条继续试，直到找遍所有可能。'},
+'Horn 子句':{en:'Horn Clause',d:'形如“如果 A 且 B，那么 C”的规则。Prolog 程序就由这样的规则和事实组成。'},
+'数据流':{en:'Dataflow',d:'把程序看成数据在节点之间流动，每个节点在输入到达或变化时进行计算。'},
+'发布订阅':{en:'Pub / Sub',d:'有人发布事件，关心它的人自动收到通知；发布者不需要知道订阅者是谁。观察者模式是它在对象层面的版本。'},
+'背压':{en:'Backpressure',d:'下游处理不过来时，通知上游“慢一点”，防止数据越堆越多把内存撑爆。'},
+'竞争条件':{en:'Race Condition',d:'结果取决于多个线程执行的先后顺序，顺序一乱结果就错。'},
+'互斥锁':{en:'Mutex',d:'一次只允许一个线程进入的“门锁”，用完开门再给下一个。'},
+'死锁':{en:'Deadlock',d:'两个线程各拿着对方需要的锁，互相等待，谁也走不了。'},
+'原子操作':{en:'Atomic Operation',d:'不可被打断的操作：要么完整做完，要么完全没做，中间状态不会被别人看到。'},
+'协程':{en:'Coroutine',d:'可以主动暂停、之后再恢复的轻量任务，比线程便宜得多。'},
+'CSP':{en:'Communicating Sequential Processes',d:'Hoare 1978 年提出：并发的进程之间不共享内存，而是通过“通道”传递数据来协作。Go 的 channel 就来自它。'},
+'Actor 模型':{en:'Actor Model',d:'每个 Actor 像一个有私人账本和邮箱的小人：只能通过发消息协作，一次只拆一封信处理，所以内部状态不会被同时修改。',e:'Erlang、Akka、Orleans。'},
+'事件循环':{en:'Event Loop',d:'一个不停转圈的调度器：取出下一个事件，执行对应的回调，再取下一个。JavaScript 的核心机制。'},
+'事件驱动':{en:'Event-Driven',d:'组件之间通过“发生了什么事”来协作，而不是直接调用彼此。生产者和消费者因此解耦。'},
+'Future / Promise':{en:'Future / Promise',d:'一张“取餐小票”：结果还没好，但先拿到一个凭证，等结果好了再去取。用来处理不阻塞的异步任务。'},
+'RPC':{en:'Remote Procedure Call',d:'远程过程调用：调用另一台机器上的函数，写起来像调本地函数，但必须面对超时、重试和网络失败。'},
+'状态机':{en:'State Machine',d:'系统在有限个状态之间按规则切换，任何时刻只处于一个状态。',e:'订单：待支付 → 已支付 → 已发货 → 已完成。'},
+'事务':{en:'Transaction',d:'一组操作要么全部成功，要么全部撤销，不会只做一半。'},
+'垃圾回收':{en:'Garbage Collection',d:'运行时自动找出再也用不到的对象并回收内存。省心，但有额外开销和停顿。'},
+'RAII':{en:'Resource Acquisition Is Initialization',d:'“资源获取即初始化”：对象创建时拿资源，对象销毁时自动归还。C++ 管理文件、锁、连接的标准做法。'},
+'借用':{en:'Borrowing',d:'临时用一下别人的东西，但不拿走所有权。Rust 规定：要么同时有多个只读借用，要么只有一个可写借用。'},
+'生命周期':{en:'Lifetime',d:'一个引用有效的时间范围。Rust 编译器保证引用不会比它指向的数据活得更久。'},
+'移动语义':{en:'Move Semantics',d:'把资源“交出去”而不是复制一份；交出去之后，原来的变量就不能再用了。'},
+'零成本抽象':{en:'Zero-cost Abstraction',d:'用了高级写法，编译后却和手写底层代码一样快：不用的功能不付费。'},
+'静态类型':{en:'Static Typing',d:'在编译时就检查类型（Java、Rust）；动态类型则在运行时才检查（Python、JavaScript）。'},
+'强类型':{en:'Strong Typing',d:'不允许随意把一种类型当成另一种用；弱类型会偷偷做隐式转换。',e:'JavaScript 中 "1" + 1 得到 "11"。'},
+'泛型':{en:'Generics',d:'写一次代码，适用于多种类型。',e:'List<T> 可以是 List<String>，也可以是 List<User>。'},
+'契约式设计':{en:'Design by Contract',d:'给方法写清楚“进门条件”“出门保证”和“永远成立的规矩”，并在运行时或编译时检查。Bertrand Meyer 提出。'},
+'前置条件':{en:'Precondition',d:'调用方法之前，调用方必须先满足的条件。不满足时错在调用方。'},
+'后置条件':{en:'Postcondition',d:'方法执行完之后，实现方保证成立的结果。不满足时错在实现方。'},
+'不变量':{en:'Invariant',d:'任何时候都必须成立的规矩。',e:'账户余额永远 ≥ 0；转账前后总金额不变。'},
+'Hoare 逻辑':{en:'Hoare Logic',d:'用 {前置条件} 程序 {后置条件} 的形式，像证明数学定理一样证明程序是对的。'},
+'模型检查':{en:'Model Checking',d:'让计算机穷举系统所有可能的状态，自动找出违反规则的情况。'},
+'属性测试':{en:'Property-based Testing',d:'不写一个个具体用例，而是写“对所有输入都应成立的性质”，让工具随机生成大量输入去验证。'},
+'形式化验证':{en:'Formal Verification',d:'用数学方法证明程序满足某些性质，而不只是靠测试抽查几个例子。'},
+'文件描述符':{en:'File Descriptor',d:'进程打开一个资源后拿到的小整数编号（0、1、2、3……）。之后都用这个编号读写，不管背后是文件、管道还是网络。'},
+'VFS':{en:'Virtual File System',d:'Linux 内核里的统一文件接口层，让 ext4、网络文件系统、/proc 等在上层看起来都一样。'},
+'系统调用':{en:'System Call',d:'用户程序请求内核帮忙做事的入口，比如 open、read、write。每次调用都要在用户态和内核态之间切换。'},
+'IPC':{en:'Inter-Process Communication',d:'进程间通信：不同进程之间交换数据的方式，如管道、消息队列、共享内存、套接字。'},
+'管道':{en:'Pipe',d:'把一个程序的输出直接接到另一个程序的输入，Unix 里用 | 表示。'},
+'微内核':{en:'Microkernel',d:'内核只保留最少的功能（调度、内存、IPC），文件系统、驱动等都作为普通进程跑在外面。隔离好，但通信开销大。'},
+'宏内核':{en:'Monolithic Kernel',d:'大部分系统服务都在内核里一起运行。速度快，但一个模块出错可能拖垮整个系统。Linux 属于宏内核（支持可加载模块）。'},
+'控制反转':{en:'IoC',d:'原来是“我自己去找、去创建依赖”，现在变成“框架把依赖送到我手上”。控制权从组件转到了容器。'},
+'依赖注入':{en:'Dependency Injection',d:'控制反转的一种实现：通过构造函数或属性把依赖“注射”进来，而不是在内部 new。'},
+'微服务':{en:'Microservices',d:'把系统按业务拆成多个可以独立部署的小服务，通过网络通信。换来独立部署，付出分布式复杂性。'},
+'SOLID':{en:'SOLID',d:'五条面向对象设计原则的首字母：单一职责、开闭原则、里氏替换、接口隔离、依赖倒置。'},
+'单一职责':{en:'SRP',d:'一个类只应该因为一种原因而修改。'},
+'开闭原则':{en:'OCP',d:'对扩展开放，对修改关闭：加新功能时尽量新增代码，而不是改动旧代码。'},
+'里氏替换':{en:'LSP',d:'子类必须能在任何地方替换父类而不出错。由 Barbara Liskov 提出。'},
+'DRY':{en:"Don't Repeat Yourself",d:'同一份知识只在一个地方表达，避免改一处忘了另一处。'},
+'KISS':{en:'Keep It Simple',d:'能简单就别复杂。'},
+'YAGNI':{en:"You Aren't Gonna Need It",d:'别为“将来可能用到”的功能提前写代码。'},
+'技术债务':{en:'Technical Debt',d:'为了快而走的捷径，就像借钱：以后维护时要连本带利还回来。'},
+'重构':{en:'Refactoring',d:'不改变外部行为，只改善内部结构。'},
+'设计模式':{en:'Design Patterns',d:'前人总结的、针对常见设计问题的成熟解法模板。GoF 在 1994 年整理了 23 种，分为创建型、结构型、行为型。'},
+'领域驱动设计':{en:'DDD',d:'让代码结构贴着业务概念走，开发者与业务专家用同一套语言（Eric Evans，2003）。'},
+'实体与值对象':{en:'Entity / Value Object',d:'实体靠“身份”区分（同名的两个用户仍是两个人）；值对象靠“值”区分（两张 100 元钞票可以互换）。'},
+'深模块':{en:'Deep Module',d:'Ousterhout 的说法：接口简单、内部功能强大的模块最好。',e:'Unix 的 open / read / write 只有几个调用，背后藏着整个文件系统。'},
+'多范式':{en:'Multi-paradigm',d:'一门语言同时支持多种编程方式，按问题挑最合适的那种。'},
+'认知负荷':{en:'Cognitive Load',d:'大脑同时要记住和处理的信息量。好的设计让你一次只需要想一小块。'},
+'序列化':{en:'Serialization',d:'把内存里的对象变成可以存储或传输的字节或文本（如 JSON），以及反过来。'}
+};
+
+/* ---------- 术语气泡 ---------- */
+const tip=$('#tip');
+function showTip(el){
+  const k=el.dataset.k||el.textContent.trim(),g=G[k];
+  if(!g)return;
+  tip.innerHTML=`<b>${esc(k)}</b>${g.en&&g.en!==k?` <span class="en">${esc(g.en)}</span>`:''}<p>${esc(g.d)}</p>${g.e?`<p class="ex">例：${esc(g.e)}</p>`:''}`;
+  tip.hidden=false;
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  const x=Math.min(Math.max(8,r.left),innerWidth-tw-8);
+  let y=r.bottom+8;if(y+th>innerHeight-8)y=r.top-th-8;
+  tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px';
+}
+const hideTip=()=>{tip.hidden=true};
+$$('dfn').forEach(d=>{d.classList.add('t');d.tabIndex=0;});
+document.addEventListener('mouseover',e=>{const t=e.target.closest('.t');if(t)showTip(t);});
+document.addEventListener('mouseout',e=>{const t=e.target.closest('.t');if(t&&!t.contains(e.relatedTarget))hideTip();});
+document.addEventListener('click',e=>{const t=e.target.closest('.t');if(t)showTip(t);else if(!e.target.closest('#tip'))hideTip();});
+document.addEventListener('focusin',e=>{const t=e.target.closest('.t');if(t)showTip(t);});
+document.addEventListener('focusout',e=>{if(e.target.closest('.t'))hideTip();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip();});
+addEventListener('scroll',()=>{if(!tip.hidden)hideTip();},{passive:true});
+
+/* ---------- 总览：八大模块关系图 ---------- */
+const MODS=[
+ {id:'M1',name:'问题建模与抽象',short:'抽象建模',pri:'最高',go:'abstraction',q:'如何把现实世界的问题转化为计算模型？',plain:'写代码之前先想清楚：要描述的“东西”有哪些，哪些细节可以不管。',pts:['抽象','抽象数据类型','领域驱动设计','状态机','接口']},
+ {id:'M2',name:'编程范式与计算模型',short:'编程范式',pri:'最高',go:'paradigms',q:'如何表达和组织计算过程？',plain:'同一件事，可以“一步步下命令”、“让对象互相协作”、“用函数串起来”，或者“只说想要什么”。',pts:['命令式','声明式','多态','纯函数','高阶函数','数据流']},
+ {id:'M3',name:'程序组织与模块化',short:'模块化',pri:'最高',go:'modules',q:'如何分解大型程序，隔离变化？',plain:'把大程序切成边界清晰的块，让一处修改不会牵连全身。',pts:['模块化','信息隐藏','耦合','内聚','组合','依赖注入']},
+ {id:'M4',name:'状态、数据与资源管理',short:'状态资源',pri:'最高',go:'state',q:'如何管理数据、状态和计算资源？',plain:'程序运行时不断变化的数据、占用的内存文件和锁：谁来改？谁来还？',pts:['不可变性','状态机','垃圾回收','RAII','资源所有权','事务']},
+ {id:'M5',name:'通信、并发与协作',short:'并发协作',pri:'高',go:'concurrency',q:'多个执行单元如何协调工作？',plain:'很多“工人”同时干活时，怎样分工、传话，才不会互相踩脚？',pts:['竞争条件','互斥锁','CSP','Actor 模型','事件驱动','背压']},
+ {id:'M6',name:'程序正确性与约束',short:'正确性',pri:'高',go:'correctness',q:'如何保证程序行为符合预期？',plain:'能运行不等于正确。用类型、契约、测试和证明，让错误无法发生或尽早暴露。',pts:['静态类型','泛型','契约式设计','Hoare 逻辑','属性测试','形式化验证']},
+ {id:'M7',name:'系统抽象与架构组合',short:'系统架构',pri:'最高',go:'systems',q:'如何将简单模块组合成复杂系统？',plain:'用简单、稳定的统一接口，把许多独立部件拼成完整的系统。',pts:['管道','文件描述符','VFS','微内核','IPC','微服务']},
+ {id:'M8',name:'软件演化与设计权衡',short:'演化权衡',pri:'高',go:'tradeoffs',q:'如何让系统长期适应变化？',plain:'软件不是一次写完的。原则都有适用条件，关键是看清每个选择的代价。',pts:['SOLID','DRY','YAGNI','设计模式','重构','技术债务']}
+];
+const MS=Object.fromEntries(MODS.map(m=>[m.id,m]));
+const LINKS=[['M1','M2','决定问题的表达方式'],['M2','M3','产生程序组织需求'],['M2','M4','决定状态的表达方式'],['M4','M5','影响并发模型'],['M3','M7','建立系统边界'],['M6','M2','约束程序行为'],['M6','M3','保障模块契约'],['M5','M7','形成系统协作机制'],['M7','M8','需要持续维护'],['M8','M1','反馈并改善建模']];
+const POS={M1:[.18,0],M2:[.51,0],M6:[.84,0],M5:[.18,1],M4:[.51,1],M3:[.84,1],M8:[.18,2],M7:[.6,2]};
+const msvg=$('#mapsvg');
+let selM='M1',mapW=0;
+function bpt(c,dx,dy,hw,hh,pad){const s=Math.min(dx?hw/Math.abs(dx):1e9,dy?hh/Math.abs(dy):1e9),L=Math.hypot(dx,dy);return[c[0]+dx*s+dx/L*pad,c[1]+dy*s+dy/L*pad];}
+function drawMap(){
+  const W=msvg.clientWidth||600,pad=24,Wu=W-pad,nw=Math.min(132,Wu*.28),nh=56,top=24,gap=Math.max(112,Math.min(140,W*.2)),H=top*2+nh+gap*2,fs=nw<84?13:15;
+  const C={};for(const k in POS)C[k]=[pad+POS[k][0]*Wu,top+nh/2+POS[k][1]*gap];
+  const rel=new Set([selM]);LINKS.forEach(([a,b])=>{if(a===selM)rel.add(b);if(b===selM)rel.add(a);});
+  let s='<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--slate)"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ink)"/></marker></defs>';
+  for(const [a,b] of LINKS){
+    const on=a===selM||b===selM;let d;
+    if(a==='M8'&&b==='M1'){
+      const lx=Math.max(6,C.M1[0]-nw/2-18),x1=C.M8[0]-nw/2-2,y1=C.M8[1],x2=C.M1[0]-nw/2-4,y2=C.M1[1],r=10;
+      d=`M${x1},${y1}H${lx+r}Q${lx},${y1} ${lx},${y1-r}V${y2+r}Q${lx},${y2} ${lx+r},${y2}H${x2}`;
+    }else{
+      const dx=C[b][0]-C[a][0],dy=C[b][1]-C[a][1],p=bpt(C[a],dx,dy,nw/2,nh/2,2),q=bpt(C[b],-dx,-dy,nw/2,nh/2,5);
+      d=`M${p[0]},${p[1]}L${q[0]},${q[1]}`;
+    }
+    s+=`<path class="edge ${on?'on':'dim'}" d="${d}" marker-end="url(#${on?'ah2':'ah'})"/>`;
+  }
+  for(const m of MODS){
+    const [x,y]=C[m.id];
+    s+=`<g class="node${m.id===selM?' sel':''}${rel.has(m.id)?'':' dim'}" data-id="${m.id}" tabindex="0" role="button" aria-pressed="${m.id===selM}" aria-label="${m.id} ${m.name}"><rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="12"/><text class="nid" x="${x}" y="${y-6}" text-anchor="middle">${m.id}</text><text x="${x}" y="${y+15}" text-anchor="middle" style="font-size:${fs}px">${m.short}</text></g>`;
+  }
+  msvg.setAttribute('viewBox',`0 0 ${W} ${H}`);msvg.setAttribute('height',H);msvg.innerHTML=s;
+}
+function mapInfo(){
+  const m=MS[selM];
+  const rows=LINKS.filter(l=>l[1]===selM).map(l=>`<li><span class="dir">← 来自</span><b>${l[0]} ${MS[l[0]].short}</b>：${l[2]}</li>`).concat(LINKS.filter(l=>l[0]===selM).map(l=>`<li><span class="dir">影响 →</span><b>${l[1]} ${MS[l[1]].short}</b>：${l[2]}</li>`));
+  $('#mapinfo').innerHTML=`<p class="note" style="margin:0">${m.id} · 优先级：${m.pri}</p><h3>${m.name}</h3><p style="margin-bottom:.6em"><b>${m.q}</b></p><p class="plain"><b>大白话</b>${m.plain}</p><div class="chips">${m.pts.map(p=>`<span class="chip">${G[p]?T(p):esc(p)}</span>`).join('')}</div><ul class="rel">${rows.join('')}</ul><a class="btn pri" href="#${m.go}">看 ${m.id} 的互动演示 ↓</a>`;
+}
+function pickMod(id,focus){selM=id;drawMap();mapInfo();if(focus)msvg.querySelector(`[data-id="${id}"]`)?.focus();}
+msvg.addEventListener('click',e=>{const g=e.target.closest('.node');if(g)pickMod(g.dataset.id);});
+msvg.addEventListener('keydown',e=>{const g=e.target.closest('.node');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickMod(g.dataset.id,true);}});
+const roMap=new ResizeObserver(()=>{const w=msvg.clientWidth;if(w&&w!==mapW){mapW=w;drawMap();}});
+roMap.observe(msvg);
+drawMap();mapInfo();
+
+/* ---------- 四个层次测验 ---------- */
+const LY=[['编程范式','如何表达计算过程','面向过程、面向对象、函数式、声明式'],['软件设计思想','如何组织代码、模块、依赖和边界','抽象、封装、信息隐藏、组合、分层'],['系统设计哲学','如何用统一抽象管理复杂系统','一切皆文件、小工具组合、Actor 消息传递'],['软件架构思想','如何组织大型系统的组成部分与交互','微内核、事件驱动、微服务、组件化']];
+const QZ=[['C++ 的类、继承与多态',0,'它是语言所支持的、表达计算的方式。'],['Linux 的“一切皆文件”',2,'它是面向系统资源的统一接口抽象。'],['把系统拆成可独立部署的微服务',3,'它决定大型系统如何拆分、部署与交互。'],['会员模块只暴露接口、隐藏权益规则',1,'这是组织模块与依赖的思想：信息隐藏。'],['Haskell 的纯函数',0,'纯函数式本身就是一种表达计算的范式。'],['Unix 用管道组合小工具',2,'用简单统一的接口组合工具，是系统设计哲学。'],['组合优于继承',1,'它讨论的是代码与依赖该怎样组织。'],['微内核操作系统',3,'核心与外围服务怎样划分、怎样通信，属于架构层面。']];
+let qi=0,qs=0,qa=null;
+function drawQuiz(){
+  const q=QZ[qi];
+  $('#lyr').innerHTML=LY.map((l,i)=>`<button class="layer${qa!==null&&i===q[1]?' good':''}${qa!==null&&i===qa&&qa!==q[1]?' bad':''}" data-i="${i}"><b>${l[0]}</b><span>${l[1]}</span><small>例：${l[2]}</small></button>`).join('');
+  let fb='';
+  if(qa!==null){const ok=qa===q[1];fb=`<p class="fb"><b>${ok?'✓ 答对了':'✗ 不对，是「'+LY[q[1]][0]+'」'}</b>：${q[2]}</p><button class="btn pri" id="qNext">${qi<QZ.length-1?'下一题':'再来一遍'}</button>`;}
+  const done=qa!==null&&qi===QZ.length-1;
+  $('#quiz').innerHTML=`<p class="note" style="margin:0">第 ${qi+1} / ${QZ.length} 题 · 已答对 ${qs} 题</p><p class="qq">「${q[0]}」属于哪一层？</p>${qa===null?'<p class="note">点左边的四个层次之一作答。</p>':''}${fb}${done?`<p style="margin-top:12px"><b>完成！共答对 ${qs} / ${QZ.length} 题。</b></p>`:''}`;
+}
+$('#lyr').addEventListener('click',e=>{const b=e.target.closest('.layer');if(!b||qa!==null)return;qa=+b.dataset.i;if(qa===QZ[qi][1])qs++;drawQuiz();});
+$('#quiz').addEventListener('click',e=>{if(e.target.id!=='qNext')return;if(qi<QZ.length-1)qi++;else{qi=0;qs=0;}qa=null;drawQuiz();});
+drawQuiz();
+
+/* ---------- 历史演进 ---------- */
+const ERAS=[
+ {n:'早期机器编程',y:'1940s–1950s',c:'人直接管理机器指令太困难',i:'机器语言、汇编、过程抽象',s:'提高表达能力',w:'FORTRAN（1957）让程序第一次能写得接近数学公式；子程序让一段指令可以被反复调用。'},
+ {n:'结构化编程',y:'1960s–1970s',c:'程序流程难以理解和控制',i:'顺序、选择、循环、结构化分解',s:'控制程序复杂性',w:'Dijkstra 1968 年发表 Go To Statement Considered Harmful。重点不是禁止某个语句，而是用有限、清晰的控制结构降低执行路径的复杂性。'},
+ {n:'模块化时代',y:'1970s',c:'大型程序难以分工和维护',i:'模块化、信息隐藏',s:'隔离变化',w:'Parnas 1972：模块应当按“要隐藏的设计决策”来划分，而不只是按执行步骤划分。'},
+ {n:'面向对象时代',y:'1967 → 1990s',c:'复杂实体及其关系难以建模',i:'对象、封装、多态、继承',s:'组织状态与行为',w:'Simula（Dahl 与 Nygaard）源于离散事件仿真，比如模拟港口里的船舶；Smalltalk（Alan Kay）强调对象之间的消息传递；C++、Java 把它带进了大规模工程。'},
+ {n:'函数式发展',y:'1930s → 1990s',c:'状态变化和副作用难以推理',i:'纯函数、不可变数据、高阶函数',s:'提高可推理性和组合性',w:'思想源自 Lambda 演算；Backus 1978 年批判冯·诺依曼风格；Hughes 1989 年论证高阶函数与惰性求值对模块化的价值。'},
+ {n:'并发与分布式',y:'1970s → 今',c:'多任务协作和共享状态困难',i:'CSP、Actor、消息传递',s:'控制并发复杂性',w:'Hewitt 1973 年提出 Actor 模型，Hoare 1978 年提出 CSP；Erlang、Go、Akka 让它们走进工程；Lamport 奠定了分布式系统与并发的形式化基础。'},
+ {n:'大型系统时代',y:'1980s → 今',c:'系统边界与依赖难以控制',i:'分层、微内核、组件化、领域驱动设计',s:'控制系统规模与变化',w:'TCP/IP 分层、微内核操作系统、Spring 的控制反转、Eric Evans 的《Domain-Driven Design》。'},
+ {n:'现代工程时代',y:'2010s → 今',c:'多种复杂性同时存在',i:'多范式、声明式、数据导向、函数式核心',s:'综合利用不同思想',w:'一个 Java 后端可以同时用面向对象建模、Stream 处理集合、SQL 声明查询、事件驱动处理异步、分层组织模块、类型约束数据。'}
+];
+let ei=0;
+function drawEra(scroll){
+  $('#eras').innerHTML=ERAS.map((e,i)=>`<button class="step${i===ei?' on':''}" role="tab" aria-selected="${i===ei}" data-i="${i}"><small>${e.y}</small><b>${e.n}</b></button>`).join('');
+  const e=ERAS[ei];
+  $('#era').innerHTML=`<div class="flow"><div><small>主要矛盾</small><p>${e.c}</p></div><span class="arr">→</span><div><small>代表性思想</small><p>${e.i}</p></div><span class="arr">→</span><div><small>解决的问题</small><p>${e.s}</p></div></div><p>${e.w}</p><div class="row"><button class="btn" id="eraPrev"${ei?'':' disabled'}>上一阶段</button><button class="btn pri" id="eraNext"${ei<ERAS.length-1?'':' disabled'}>下一阶段</button></div>`;
+  if(scroll){const b=$('#eras .on'),box=$('#eras');box.scrollTo({left:b.offsetLeft-box.clientWidth/2+b.offsetWidth/2,behavior:RM?'auto':'smooth'});}
+}
+$('#eras').addEventListener('click',e=>{const b=e.target.closest('.step');if(b){ei=+b.dataset.i;drawEra(true);}});
+$('#eras').addEventListener('keydown',e=>{if(e.key==='ArrowRight'&&ei<ERAS.length-1){ei++;drawEra(true);$('#eras .on').focus();}if(e.key==='ArrowLeft'&&ei>0){ei--;drawEra(true);$('#eras .on').focus();}});
+$('#era').addEventListener('click',e=>{if(e.target.id==='eraPrev'&&ei>0){ei--;drawEra(true);}if(e.target.id==='eraNext'&&ei<ERAS.length-1){ei++;drawEra(true);}});
+drawEra(false);
+
+const chain=arr=>`<div class="chainw">${arr.map(s=>`<span class="c">${s}</span>`).join('<span class="ca">→</span>')}</div>`;
+const LINES=[['expr','如何表达计算',['机器指令与汇编','结构化 / 过程抽象','分成两支：命令式（描述如何执行）与声明式（描述想要什么）','命令式 → 过程式、面向对象','声明式 → 函数式、逻辑式、数据流、查询语言']],['org','如何组织复杂程序',['过程与子程序','模块化与信息隐藏','对象与类 / 函数与组合 / 组件与服务 / 数据与流水线']],['col','如何组织系统协作',['单个程序内部的调用','进程、线程与共享内存','消息传递、事件驱动、Actor','分布式服务与系统架构']]];
+let lk='expr';
+function drawLines(){$('#lineTabs').innerHTML=seg(LINES.map(l=>[l[0],l[1]]),lk);$('#lineChain').innerHTML=chain(LINES.find(l=>l[0]===lk)[2]);}
+$('#lineTabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){lk=b.dataset.k;drawLines();}});
+drawLines();
+
+/* ---------- 五个原理 ---------- */
+const PR=[
+ {n:'降低认知复杂度',p:'一次只需要想一小块。',d:'抽象、分层、模块化都在解决同一个问题：让开发者只需理解当前任务所需的那部分信息。',s:[['abstraction','M1 抽象'],['systems','M7 分层与管道']]},
+ {n:'隔离变化',p:'改一处，别牵连全身。',d:'一个模块的变化若引发许多模块修改，维护成本就会很高。信息隐藏、接口、依赖倒置都在限制变化的传播范围。',s:[['modules','信息隐藏'],['modules','依赖注入']]},
+ {n:'组合简单能力',p:'搭乐高，而不是造万能机器。',d:'优秀系统往往由简单组件组合出复杂能力：Unix 管道、函数组合、Stream API、插件系统、消息流水线。',s:[['systems','Unix 管道'],['paradigms','函数式流水线']]},
+ {n:'显式管理状态与副作用',p:'谁改了什么，要看得见。',d:'许多 bug 来自隐式的状态变化：方法意外改了共享对象、线程改了别人的数据、看似只返回结果的方法偷偷访问了网络。',s:[['state','可变与不可变'],['concurrency','竞争条件']]},
+ {n:'把约束从经验变成机制',p:'让错误的写法根本写不出来。',d:'类型约束数据，编译器约束所有权，接口约束交互，契约约束行为，权限约束资源访问。',s:[['correctness','类型即约束'],['state','Rust 所有权']]}
+];
+$('#pgrid').innerHTML=PR.map(p=>`<article class="pc"><h3>${p.n}</h3><p class="pp">${p.p}</p><p>${p.d}</p><p class="note" style="margin:0">在这些演示里看到它：${p.s.map(s=>`<a href="#${s[0]}">${s[1]}</a>`).join('、')}</p></article>`).join('');
+
+/* ---------- M1 抽象 ---------- */
+const ATTRS=['姓名','昵称','头像','生日','身高','体重','血型','指纹','手机号','住址','好友列表','在线状态','会员等级','余额','到期时间','病史','过敏药物','鞋码','性格','口味偏好'];
+const FT={'姓名':'String name','昵称':'String nickname','头像':'Image avatar','生日':'LocalDate birthday','血型':'BloodType bloodType','手机号':'String phone','住址':'Address address','好友列表':'List<UserId> friends','在线状态':'Status status','会员等级':'Level level','余额':'Money balance','到期时间':'LocalDate expireAt','病史':'List<Record> history','过敏药物':'Set<Drug> allergies','口味偏好':'Set<Taste> tastes'};
+const CTX=[
+ {n:'社交 App',cls:'User',keep:['昵称','头像','好友列表','在线状态'],m:'void addFriend(UserId id)',why:'社交关心“你是谁、和谁有关系、现在在不在线”。'},
+ {n:'会员系统',cls:'Member',keep:['手机号','会员等级','余额','到期时间'],m:'boolean isExpired()',why:'会员系统只关心你能享受什么权益、还剩多少钱、什么时候到期。'},
+ {n:'医院系统',cls:'Patient',keep:['姓名','生日','血型','病史','过敏药物'],m:'boolean canUse(Drug d)',why:'医院需要与诊疗安全相关的信息，昵称和好友列表毫无意义。'},
+ {n:'外卖系统',cls:'Customer',keep:['昵称','手机号','住址','口味偏好'],m:'Address deliverTo()',why:'外卖关心送到哪里、怎么联系你、你爱吃什么。'}
+];
+let ci=0;
+function drawCtx(){
+  const c=CTX[ci];
+  $('#ctxTabs').innerHTML=CTX.map((x,i)=>`<button class="btn" data-i="${i}" aria-pressed="${i===ci}">${x.n}</button>`).join('');
+  $('#attrs').innerHTML=ATTRS.map(a=>`<span class="attr${c.keep.includes(a)?' keep':''}">${a}</span>`).join('');
+  $('#keepN').textContent=`保留 ${c.keep.length} / ${ATTRS.length} 项`;
+  $('#ctxWhy').innerHTML=`<b>${c.n}：</b>${c.why}其余属性对这个系统来说只是噪音。`;
+  $('#ctxCode').innerHTML=code([`class ${c.cls} {`.padEnd(30)+`// ${c.n}眼中的“人”`,...c.keep.map(k=>(`    ${FT[k]};`).padEnd(30)+`// ${k}`),`    ${c.m} { … }`,'}']);
+}
+$('#ctxTabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){ci=+b.dataset.i;drawCtx();}});
+drawCtx();
+
+/* ---------- M2 范式逐步执行 ---------- */
+const U=[{n:'小林',a:17},{n:'阿杰',a:25},{n:'Mia',a:19},{n:'朵朵',a:12},{n:'老王',a:42}];
+const ADULT=U.filter(u=>u.a>18);
+let idx=false;
+const PD={
+ proc:{n:'面向过程',idea:'把问题拆成一串步骤，用变量记录进度，一步步修改状态。就像照着菜谱做菜：先做什么、再做什么，写得清清楚楚。',
+  code:['List<String> result = new ArrayList<>();','for (User u : users) {','    if (u.age > 18) {','        result.add(u.name);','    }','}'],
+  frames(){
+    const F=[],res=[],ok=[];
+    const vis=c=>`<div class="ulist">${U.map((u,i)=>`<span class="uc${i===c?' cur':''}${ok[i]===true?' yes':''}${ok[i]===false?' no':''}">${u.n}<small>${u.a}</small></span>`).join('')}</div><table class="vars"><tr><th>变量</th><th>当前值</th></tr><tr><td>u</td><td>${c>=0?`{ ${U[c].n}, ${U[c].a} }`:'—'}</td></tr><tr><td>result</td><td>[${res.join(', ')}]</td></tr></table>`;
+    F.push({l:[0],v:vis(-1),t:'先创建一个空列表 result：一个会被不断修改的“可变状态”。'});
+    U.forEach((u,i)=>{
+      F.push({l:[1],v:vis(i),t:`循环取出第 ${i+1} 个用户：${u.n}。`});
+      ok[i]=u.a>18;
+      F.push({l:[2],v:vis(i),t:`判断 ${u.a} > 18？${ok[i]?'是。':'否，跳过。'}`});
+      if(ok[i]){res.push(u.n);F.push({l:[3],v:vis(i),t:`执行 result.add：result 被改成了 [${res.join(', ')}]。`});}
+    });
+    F.push({l:[5],v:vis(-1),t:'循环结束。整个过程靠“修改变量”推进，读代码的人必须在脑中跟踪每一步的状态。'});
+    return F;}},
+ oop:{n:'面向对象',idea:'把数据和操作它的规则装进同一个“对象”。外面不直接碰数据，而是给对象发消息、问它问题，对象用自己的私有数据回答。',
+  code:['class User {','    private String name;','    private int age;              // 外部看不到','    boolean isAdult() { return age > 18; }','}','for (User u : users)','    if (u.isAdult()) result.add(u.getName());'],
+  frames(){
+    const F=[],ans=[],res=[];
+    const vis=c=>`<div class="objs">${U.map((u,i)=>`<div class="obj${i===c?' cur':''}${ans[i]?' yes':''}"><b>${u.n}</b><small>age：私有</small>${ans[i]!==undefined?`<span class="rep">${ans[i]}</span>`:''}</div>`).join('')}</div><p class="res">result = [${res.join(', ')}]</p>`;
+    F.push({l:[0,1,2,3,4],v:vis(-1),t:`每个 User 对象把自己的数据（name、age）和判断规则 isAdult() 装在一起，age 是私有的，这就是${T('封装')}。`});
+    U.forEach((u,i)=>{
+      F.push({l:[6],v:vis(i),t:`向对象「${u.n}」发送消息：isAdult()？`});
+      ans[i]=u.a>18;if(ans[i])res.push(u.n);
+      F.push({l:[3],v:vis(i),t:`「${u.n}」用自己的私有数据回答 ${ans[i]}${ans[i]?'，于是名字被加入 result。':'。'}`});
+    });
+    F.push({l:[5,6],v:vis(-1),t:'外部代码从没碰过 age，它只是“问”对象。哪天“成年”的规则变了（比如按地区不同），只需改 User 内部。'});
+    return F;}},
+ fp:{n:'函数式',idea:'把程序看成数据流过一串“小函数”：每个函数只做一次变换，不修改原数据，像工厂流水线一样组合起来。',
+  code:['List<String> result = users.stream()','    .filter(u -> u.age > 18)    // 留下成年人','    .map(u -> u.name)           // 只取名字','    .toList();                  // 产生一个新列表'],
+  frames(){
+    const lane=(lab,items)=>`<div class="lane"><span class="ll">${lab}</span><div class="toks">${items}</div></div>`;
+    const tok=(u,c='')=>`<span class="uc ${c}">${u.n}<small>${u.a}</small></span>`;
+    const s0=lane('users',U.map(u=>tok(u)).join(''));
+    const s1=lane('.filter(age > 18)',U.map(u=>tok(u,u.a>18?'yes':'drop')).join(''));
+    const s2=lane('.map(name)',ADULT.map(u=>`<span class="uc yes">${u.n}</span>`).join(''));
+    const s3=lane('.toList()',`<b>[${ADULT.map(u=>u.n).join(', ')}]</b>`);
+    return [
+     {l:[0],v:s0,t:'数据从 users 流出。接下来的每一步都不修改它，而是产生新数据。'},
+     {l:[1],v:s0+s1,t:`filter 接收一个函数 u -> u.age > 18 作参数（这叫${T('高阶函数')}），不满足条件的被丢弃。`},
+     {l:[2],v:s0+s1+s2,t:`map 把每个用户变换成他的名字。每一步都是${T('纯函数')}：同样的输入，永远同样的输出。`},
+     {l:[3],v:s0+s1+s2+s3+`<p class="res">原列表 users：${U.map(u=>u.n).join('、')}（一个都没被修改）</p>`,t:'toList 收集成新列表。没有循环变量，也没有被反复修改的 result：小函数像流水线一样组合起来。'}
+    ];}},
+ decl:{n:'声明式',idea:'只说“我要什么”，不说“怎么做”。怎么遍历、用不用索引、按什么顺序，全部交给执行引擎决定。',
+  code:['SELECT name','FROM users','WHERE age > 18;'],
+  frames(){
+    const plan=idx?['在 age 索引上直接定位 age > 18 的区间','只读取命中的 3 行','取出 name 列']:['全表扫描：逐行读取全部 5 行','逐行检查 age > 18，保留 3 行','取出 name 列'];
+    const you='<div class="dbox"><small>你写的：要什么</small><p>成年用户的名字</p></div>';
+    const eng=k=>`<div class="dbox"><small>数据库引擎决定：怎么做</small><ol>${plan.map((p,i)=>`<li class="${i<k?'done':''}">${p}</li>`).join('')}</ol></div>`;
+    return [
+     {l:[0,1,2],v:you,t:'你只描述想要的结果：不写循环，也不规定判断顺序。'},
+     {l:[2],v:you+eng(0),t:`执行引擎根据数据情况生成执行计划（${idx?'有索引：走索引':'没有索引：全表扫描'}）。`},
+     {l:[0],v:you+eng(3)+`<p class="res">结果：${ADULT.map(u=>u.n).join('、')}</p>`,t:'同一条 SQL，执行方式可以完全不同。勾选或取消下面的“索引”再看一遍：“做什么”与“怎么做”被分开了。'}
+    ];}},
+ logic:{n:'逻辑式',idea:'只写下“事实”和“规则”，然后提问。推理引擎自己去匹配、尝试、失败了就退回来换一条路（回溯），直到找出所有答案。',
+  code:["age('小林', 17).   age('阿杰', 25).","age('Mia', 19).    age('朵朵', 12).","age('老王', 42).","adult(X) :- age(X, A), A > 18.    % 规则","?- adult(Who).                    % 提问"],
+  frames(){
+    const F=[],st=[],sol=[];
+    const vis=()=>`<div class="facts">${U.map((u,i)=>`<span class="uc ${st[i]||''}">${u.n}<small>${u.a}</small></span>`).join('')}</div><p class="res">已找到的解：${sol.length?sol.map(s=>'Who = '+s).join('；'):'（暂无）'}</p>`;
+    F.push({l:[4],v:vis(),t:'提问：“谁是 adult？”推理引擎用规则 adult(X) :- age(X, A), A > 18 开始搜索。'});
+    U.forEach((u,i)=>{
+      st[i]='cur';
+      F.push({l:[Math.floor(i/2),3],v:vis(),t:`${T('统一合一')}：age(X, A) 匹配事实 age('${u.n}', ${u.a})，得到 X = ${u.n}，A = ${u.a}。`});
+      const y=u.a>18;st[i]=y?'yes':'no';if(y)sol.push(u.n);
+      F.push({l:[3],v:vis(),t:y?`检查 ${u.a} > 18 成立，得到一个解 Who = ${u.n}。继续${T('回溯')}，寻找更多解。`:`检查 ${u.a} > 18 失败，${T('回溯')}：换下一个事实再试。`});
+    });
+    F.push({l:[4],v:vis(),t:`所有事实都试过了，共 ${sol.length} 个解。你只写了事实和规则，“怎么搜索”由推理引擎完成。`});
+    return F;}}
+};
+let pk='proc',pf=[],pi=0,ptm=0;
+function pdLoad(keep){
+  const p=PD[pk];pf=p.frames();pi=keep?Math.min(pi,pf.length-1):0;
+  $('#pdTabs').innerHTML=Object.entries(PD).map(([k,v])=>`<button class="btn" role="tab" aria-selected="${k===pk}" aria-pressed="${k===pk}" data-k="${k}">${v.n}</button>`).join('');
+  $('#pdIdea').innerHTML=`<b>大白话</b>${p.idea}`;
+  $('#pdCode').innerHTML=code(p.code);
+  $('#pdExtra').innerHTML=pk==='decl'?`<label class="chk" style="margin-top:8px"><input type="checkbox" id="idx"${idx?' checked':''}> 给 age 列建了索引</label>`:'';
+  pdShow();
+}
+function pdShow(){
+  const f=pf[pi];
+  $$('#pdCode .ln').forEach(el=>el.classList.toggle('on',f.l.includes(+el.dataset.i)));
+  $('#pdVis').innerHTML=f.v;$('#pdNote').innerHTML=f.t;
+  $('#pdPos').textContent=`${pi+1} / ${pf.length}`;
+  $('#pdPrev').disabled=pi===0;$('#pdNext').disabled=pi===pf.length-1;
+}
+function pdStop(){clearInterval(ptm);ptm=0;$('#pdPlay').textContent='自动播放';}
+$('#pdTabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;pdStop();pk=b.dataset.k;pdLoad(false);});
+$('#pdNext').onclick=()=>{pdStop();if(pi<pf.length-1){pi++;pdShow();}};
+$('#pdPrev').onclick=()=>{pdStop();if(pi>0){pi--;pdShow();}};
+$('#pdReset').onclick=()=>{pdStop();pi=0;pdShow();};
+$('#pdPlay').onclick=()=>{
+  if(ptm){pdStop();return;}
+  if(pi>=pf.length-1){pi=0;pdShow();}
+  $('#pdPlay').textContent='暂停';
+  ptm=setInterval(()=>{if(pi<pf.length-1){pi++;pdShow();}else pdStop();},1200);
+};
+$('#pdExtra').addEventListener('change',e=>{if(e.target.id==='idx'){idx=e.target.checked;pdLoad(true);}});
+pdLoad(false);
+
+const PQ=[['追问','面向过程','面向对象','函数式','声明式 / 逻辑式'],
+ ['基本组成单元','过程（一串步骤）','对象（数据 + 行为）','函数（输入 → 输出）','规则、约束、查询'],
+ ['怎样表达状态','变量，被步骤反复修改','封装在对象内部','不可变的值，“变化”就是产生新值','交给执行引擎管理'],
+ ['怎样组织行为','顺序、分支、循环','对象的方法，对象之间互发消息','函数组合、高阶函数','描述“要什么”，由引擎推导'],
+ ['怎样处理副作用','可能发生在任何地方','限制在对象边界内','隔离到程序边缘','由引擎或运行时负责'],
+ ['适合什么问题','步骤清晰的任务、系统程序','有独立状态和交互的实体，如仿真、业务领域','数据转换、规则计算、并发','查询、配置、规则推理']];
+$('#pdTable').innerHTML=`<thead><tr>${PQ[0].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${PQ.slice(1).map(r=>`<tr>${r.map((c,i)=>i?`<td>${c}</td>`:`<td><b>${c}</b></td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* 响应式表格 */
+const SH={A1:30,A2:3};
+const FM=[['A3','小计','= A1 × A2',v=>v.A1*v.A2,['A1','A2']],['A4','运费','= A3 ≥ 99 ? 0 : 12',v=>v.A3>=99?0:12,['A3']],['A5','应付','= A3 + A4',v=>v.A3+v.A4,['A3','A4']]];
+const calc=()=>{const v={...SH};FM.forEach(f=>{v[f[0]]=f[3](v);});return v;};
+(function(){
+  const v=calc();
+  $('#sheet').innerHTML=`<table class="sheet"><thead><tr><th>格</th><th>含义</th><th>输入 / 公式</th><th>值</th></tr></thead><tbody><tr><td>A1</td><td>单价</td><td><input id="sA1" class="inp" type="number" min="0" value="${SH.A1}" aria-label="单价"></td><td id="c-A1">${v.A1}</td></tr><tr><td>A2</td><td>数量</td><td><input id="sA2" class="inp" type="number" min="0" value="${SH.A2}" aria-label="数量"></td><td id="c-A2">${v.A2}</td></tr>${FM.map(f=>`<tr><td>${f[0]}</td><td>${f[1]}</td><td><code>${f[2]}</code></td><td id="c-${f[0]}">${v[f[0]]}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:10px 0 0">满 99 免运费。试着把数量改成 4。</p>`;
+})();
+$('#sheet').addEventListener('input',e=>{
+  const id=e.target.id;if(id!=='sA1'&&id!=='sA2')return;
+  const k=id.slice(1),before=calc();SH[k]=Math.max(0,Math.floor(+e.target.value)||0);const after=calc();
+  const ch=new Set([k]),order=[];
+  FM.forEach(f=>{if(f[4].some(d=>ch.has(d))){ch.add(f[0]);order.push(f[0]);}});
+  $('#c-'+k).textContent=after[k];
+  order.forEach((c,i)=>setTimeout(()=>{const el=$('#c-'+c);el.textContent=after[c];el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');},RM?0:(i+1)*320));
+  $('#sheetLog').innerHTML=`<b>大白话</b>${k} 变了 → 系统沿着依赖自动重算 ${order.join(' → ')}。${after.A4!==before.A4?`小计 ${after.A3} ${after.A3>=99?'达到':'低于'} 99，运费随之变成 ${after.A4}。`:''}你没有写任何“重新计算”的代码。`;
+});
+
+const LM=[['C',[1,0,0,0,0],'结构化'],['C++',[1,1,1,0,0],'泛型；为效率与控制力而设计'],['Java',[1,1,1,0,0],'Lambda、Stream、Optional'],['Python',[1,1,1,0,0],''],['JavaScript',[0,1,1,0,1],''],['Haskell',[0,0,1,0,0],'纯函数式、惰性求值'],['Rust',[1,0,1,0,0],'函数式风格；类型约束与所有权'],['Prolog',[0,0,0,1,0],'']];
+$('#langMatrix').innerHTML=`<table class="mx"><thead><tr><th>语言</th><th>过程式</th><th>面向对象</th><th>函数式</th><th>逻辑式</th><th>事件驱动</th><th>其他特色</th></tr></thead><tbody>${LM.map(([n,f,x])=>`<tr><td><b>${n}</b></td>${f.map(b=>`<td>${b?'<span class="dot" aria-label="支持"></span>':''}</td>`).join('')}<td>${x}</td></tr>`).join('')}</tbody></table>`;
+
+/* ---------- M3 信息隐藏 ---------- */
+const CONS=[['消息模块',['level','rule']],['好友模块',['level','rule']],['推荐模块',['level','points']],['订单模块',['level','expire','rule']],['通知模块',['expire']]];
+const FLD=[['level','level 会员等级'],['expire','expire_at 到期'],['points','points 积分'],['rule','权益计算规则']];
+const CHG=[['level','字段改名 level → tier'],['rule','权益规则调整'],['expire','到期改为按天存储']];
+const ihsvg=$('#ihsvg');
+let ihm='direct',ihc=null,ihW=0;
+function drawIH(){
+  const W=ihsvg.clientWidth||480,bh=38,g=12,cw=Math.min(140,W*.32),mx=W*.46,mw=W-mx-2,H=CONS.length*(bh+g)-g+8;
+  const aff=ihc&&ihm==='direct'?CONS.filter(c=>c[1].includes(ihc)).map(c=>c[0]):[];
+  let s=`<rect class="mod" x="${mx}" y="1" width="${mw}" height="${H-2}" rx="12"/><text class="mt" x="${mx+12}" y="24">会员模块</text>`;
+  let fy=36;const fp={},iy=fy+bh/2;
+  if(ihm==='iface'){s+=`<rect class="ifc" x="${mx+8}" y="${fy}" width="${mw-16}" height="${bh}" rx="8"/><text class="ift" x="${mx+18}" y="${fy+24}">${mw<165?'':'接口：'}getBenefits()</text>`;fy+=bh+22;s+=`<text class="hid" x="${mx+12}" y="${fy-6}">内部细节（外部看不到）</text>`;}
+  const fh=Math.min(36,(H-fy-8)/4-6);
+  FLD.forEach(([k,lab])=>{const on=ihc===k;s+=`<rect class="fld${on?' chg':''}" x="${mx+8}" y="${fy}" width="${mw-16}" height="${fh}" rx="7"/><text class="ft${on?' on':''}" x="${mx+18}" y="${fy+fh/2+5}">${lab}</text>`;fp[k]=fy+fh/2;fy+=fh+6;});
+  let lines='',boxes='';
+  CONS.forEach(([n,uses],i)=>{
+    const y=i*(bh+g)+4,cy=y+bh/2,bad=aff.includes(n),x1=cw,x2=mx+8,xm=(x1+x2)/2;
+    (ihm==='iface'?[[iy,false]]:uses.map(u=>[fp[u],u===ihc])).forEach(([ty,hot])=>{lines+=`<path class="dep${hot?' hot':''}" d="M${x1},${cy} C${xm},${cy} ${xm},${ty} ${x2},${ty}"/>`;});
+    boxes+=`<rect class="con${bad?' bad':''}" x="1" y="${y}" width="${cw-1}" height="${bh}" rx="8"/><text class="ct${bad?' on':''}" x="12" y="${cy+5}">${n}</text>`;
+  });
+  ihsvg.setAttribute('viewBox',`0 0 ${W} ${H}`);ihsvg.setAttribute('height',H);ihsvg.innerHTML=s+lines+boxes;
+}
+function ihText(){
+  $('#ihMode').innerHTML=seg([['direct','直接读会员表字段'],['iface','只通过接口访问']],ihm);
+  $('#ihChg').innerHTML=seg(CHG,ihc);
+  const aff=ihc&&ihm==='direct'?CONS.filter(c=>c[1].includes(ihc)).map(c=>c[0]):[];
+  $('#ihNum').innerHTML=ihc?`<span class="hl">${aff.length}</span> 个外部模块要改`:'先选一个需求变化';
+  $('#ihMsg').innerHTML=!ihc?'左图中，每条线代表一处依赖。选一个“需求变化”，看修改会波及哪些模块。':ihm==='direct'?`外部模块直接读取会员表的字段，还各自复制了一份权益规则：${aff.join('、')}全都要跟着改。这就是高${T('耦合')}。`:`外部模块只认接口 getBenefits()。只要接口不变，这次修改就被关在会员模块内部。这就是${T('信息隐藏')}：藏起来的正是“容易变化的设计决策”。`;
+  $('#ihCode').innerHTML=code(ihm==='direct'?['// 这段判断散落在多个外部模块里','if (m.level >= 2 && m.expireAt.isAfter(now)) {','    allowLongMessage();','}']:['// 外部模块只依赖稳定的接口','Benefits b = membership.getBenefits(userId);','if (b.canSendLongMessage()) {','    allowLongMessage();','}']);
+}
+$('#ihMode').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){ihm=b.dataset.k;drawIH();ihText();}});
+$('#ihChg').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){ihc=b.dataset.k;drawIH();ihText();}});
+const roIH=new ResizeObserver(()=>{const w=ihsvg.clientWidth;if(w&&w!==ihW){ihW=w;drawIH();}});
+roIH.observe(ihsvg);
+drawIH();ihText();
+
+/* 组合优于继承 */
+const DIMS=[['会员等级',['普通','VIP','超级VIP'],['','Vip','SuperVip'],'MembershipPolicy'],['认证状态',['未认证','已认证'],['','Verified'],'VerifyPolicy'],['角色',['用户','管理员'],['','Admin'],'RolePolicy'],['地区',['国内','海外'],['','Overseas'],'RegionPolicy'],['付费能力',['免费','付费'],['','Paid'],'PaymentPolicy']];
+const dOn=[1,1,0,0,0];
+function drawComp(){
+  $('#dims').innerHTML=DIMS.map((d,i)=>`<label class="chk"><input type="checkbox" data-i="${i}"${dOn[i]?' checked':''}> ${d[0]}（${d[1].length} 种）</label>`).join('');
+  const act=DIMS.filter((d,i)=>dOn[i]);
+  let combos=[[]];act.forEach(d=>{combos=combos.flatMap(c=>d[2].map(p=>c.concat(p)));});
+  const names=act.length?combos.map(c=>(c.join('')||'Normal')+'User'):['User'];
+  const com=act.reduce((s,d)=>s+d[1].length,0)+1;
+  $('#inhN').textContent=`${names.length} 个子类`;
+  $('#comN').textContent=`${com} 个部件`;
+  $('#inhGrid').innerHTML=names.map(n=>`<span title="${n}"></span>`).join('');
+  $('#inhEx').textContent=act.length?`${act.map(d=>d[1].length).join(' × ')} = ${names.length}。例如 ${names.slice(-2).join('、')}。再加一种会员等级，所有组合都得重来。`:'勾选上面的维度。';
+  $('#comList').innerHTML=act.length?act.map(d=>`<div class="cg"><b>${d[3]}</b>${d[1].map(o=>`<span class="chip">${o}</span>`).join('')}</div>`).join(''):'';
+  const fld=d=>{const f=d[3].replace('Policy','');return f[0].toLowerCase()+f.slice(1);};
+  $('#comCode').innerHTML=code(['class User {',...act.map(d=>(`    ${d[3]} ${fld(d)};`).padEnd(38)+`// ${d[1].join(' / ')}`),'}']);
+}
+$('#dims').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!==undefined){dOn[+i]=e.target.checked?1:0;drawComp();}});
+drawComp();
+
+/* 依赖注入 */
+const IMPL=['MySqlOrderRepo','PostgresOrderRepo','InMemoryOrderRepo'];
+let dm='new',dc=0;
+function drawDI(){
+  $('#diMode').innerHTML=seg([['new','组件自己 new 依赖'],['di','依赖倒置 + 注入']],dm);
+  $('#diChg').innerHTML=seg([['0','MySQL（原始）'],['1','换成 PostgreSQL'],['2','测试时用内存假数据']],String(dc));
+  const im=IMPL[dc];
+  if(dm==='new'){
+    $('#diCode').innerHTML=code(['class OrderService {',`    private OrderRepo repo = new ${im}();`,'    void place(Order o) { repo.save(o); }','}'],[],dc?[1]:[]);
+    $('#diDiag').innerHTML=`<span class="nd">OrderService</span><span class="ar">直接依赖 →</span><span class="nd low${dc?' chg':''}">${im}</span>`;
+    $('#diMsg').innerHTML=dc?`要换成 ${im}，必须打开 OrderService 改源码（红色那行）。${dc===2?'更糟的是，单元测试里根本没法把真实数据库换成内存假数据。':''}高层业务被底层细节绑死了。`:'业务类 OrderService 在内部 new 出具体的 MySQL 实现：高层策略直接依赖底层细节。试试“换实现”。';
+  }else{
+    $('#diCode').innerHTML=code(['interface OrderRepo { void save(Order o); }','','class OrderService {','    private final OrderRepo repo;','    OrderService(OrderRepo repo) { this.repo = repo; }','    void place(Order o) { repo.save(o); }','}','','// 装配处：由 Spring 容器或配置负责',`new OrderService(new ${im}());`],dc?[9]:[]);
+    $('#diDiag').innerHTML=`<span class="nd">OrderService</span><span class="ar">→</span><span class="nd ab2">«接口» OrderRepo</span><span class="ar">←</span><span class="nd low${dc?' chg':''}">${im}</span>`;
+    $('#diMsg').innerHTML=dc?`OrderService 一行没改，只改了装配处那一行（黄色）。${dc===2?'测试时注入内存实现，不需要真实数据库。':''}`:`高层和底层都依赖抽象 OrderRepo，这叫${T('依赖倒置')}；具体用哪个实现由外部“送进来”，这叫${T('依赖注入')}。`;
+  }
+}
+$('#diMode').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){dm=b.dataset.k;drawDI();}});
+$('#diChg').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){dc=+b.dataset.k;drawDI();}});
+drawDI();
+
+/* ---------- M4 可变 vs 不可变 ---------- */
+let mm='mut',mobj={n:0},mver=[0],mcur=0;
+function drawMut(){
+  $('#mutMode').innerHTML=seg([['mut','可变对象（共享引用）'],['imm','不可变对象']],mm);
+  const a=mm==='mut'?mobj.n:mver[mcur],b=mm==='mut'?mobj.n:mver[0],changed=mm==='mut'&&b!==0;
+  $('#mutA').textContent=a;$('#mutB').textContent=b;
+  $('#mutBc').classList.toggle('bad',changed);
+  if(mm==='mut'){
+    $('#mutTl').innerHTML=`<p class="note" style="margin:0">内存中只有一份数据，A 和 B 都指向它：</p><div class="tl"><span class="v on">当前<b>${mobj.n}</b></span></div><p class="note">历史：没有。旧值已被覆盖，无法撤销。</p>`;
+    $('#mutMsg').innerHTML=changed?`<b>B 什么都没做，看到的值却从 0 变成了 ${b}。</b>因为 A 和 B 共享同一个可变对象，A 的 <code>counter.n++</code> 原地改了它。程序一大，“是谁、在什么时候改了它”就很难追查，这就是意外的${T('副作用')}。`:'点“A 执行 +1”，盯住右边模块 B 的数字。';
+  }else{
+    $('#mutTl').innerHTML=`<p class="note" style="margin:0">每次“修改”都产生一个新版本。点任一版本可回到那时：</p><div class="tl">${mver.map((v,i)=>`<button class="v${i===mcur?' on':''}" data-i="${i}" aria-label="版本 v${i}，值 ${v}">v${i}<b>${v}</b></button>`).join('<span class="ca">→</span>')}</div>`;
+    $('#mutMsg').innerHTML=mver.length>1?`B 手里仍是它拿到时的版本 v0 = 0。A 的操作只会产生新版本（<code>Counter next = c.plus(1)</code>），不会影响任何已有数据。历史天然保留，撤销和回放几乎是免费的。这就是${T('不可变性')}。`:'点“A 执行 +1”，看看这次 B 会不会被影响。';
+  }
+}
+function mOp(f){if(mm==='mut')mobj.n=f(mobj.n);else{mver=mver.slice(0,mcur+1).concat(f(mver[mcur]));mcur=mver.length-1;}drawMut();}
+$('#mInc').onclick=()=>mOp(x=>x+1);
+$('#mDbl').onclick=()=>mOp(x=>x*2);
+$('#mReset').onclick=()=>{mobj={n:0};mver=[0];mcur=0;drawMut();};
+$('#mutMode').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){mm=b.dataset.k;mobj={n:0};mver=[0];mcur=0;drawMut();}});
+$('#mutTl').addEventListener('click',e=>{const b=e.target.closest('button.v');if(b){mcur=+b.dataset.i;drawMut();}});
+drawMut();
+
+const STR=[['手动管理','C','程序员自己调用 malloc / free','忘了释放会泄漏；释放两次或用了已释放的内存会崩溃。'],['垃圾回收','Java、Go、Python','运行时定期找出不可达的对象回收','省心；代价是 GC 开销、内存占用和停顿。'],['RAII','C++','对象析构时自动释放资源','文件、锁、连接随作用域结束自动关闭。'],['所有权','Rust','编译器检查所有权、借用和生命周期','错误在编译期就被拒绝，几乎没有运行时开销；代价是规则更严、学习曲线更陡。']];
+$('#strats').innerHTML=STR.map(([n,l,w,c])=>`<div class="st"><small>${l}</small><h4>${G[n]?T(n):n==='所有权'?T('资源所有权','所有权'):n}</h4><p><b>谁负责释放：</b>${w}</p><p class="note" style="margin:0">${c}</p></div>`).join('');
+
+/* Rust 所有权 */
+const OWC=['fn main() {','    let a = String::from("hi");  // a 拥有这块内存','    let b = a;                   // 所有权移动给 b','    println!("{}", a);           // 再次使用 a','    let c = &b;                  // c 借用 b（只读）','    println!("{}", c);','}                                // 作用域结束'];
+const OW=[
+ {l:[1],v:[['a','own']],h:'a',t:'a 是堆上字符串 "hi" 的唯一所有者。'},
+ {l:[2],v:[['a','moved'],['b','own']],h:'b',t:`所有权“移动”给 b，a 立刻失效（${T('移动语义')}）。注意这不是复制：堆上仍然只有一份 "hi"。`},
+ {l:[3],v:[['a','moved'],['b','own']],h:'b',err:'error[E0382]: borrow of moved value: `a`',t:'编译器直接拒绝编译：在编译期就发现了“使用已失效的变量”，不用等到运行时崩溃。（假设删掉这一行，继续往下看）'},
+ {l:[4],v:[['a','moved'],['b','own'],['c','borrow']],h:'b',t:`c ${T('借用')} b：可以读，但不拥有。借用存在期间，b 不能被修改或移走。`},
+ {l:[5],v:[['a','moved'],['b','own'],['c','borrow']],h:'b',out:'hi',t:'通过借用读取，正常输出 hi。'},
+ {l:[6],v:[],h:null,t:'作用域结束：所有者 b 被销毁，内存自动释放。没有 GC，也不用手写 free，释放时机由所有权规则在编译期就确定了。'}
+];
+const OWL={own:'所有者',moved:'已失效（被移动）',borrow:'借用 b（只读）'};
+let oi=0;
+function drawOw(){
+  const f=OW[oi];
+  $('#owCode').innerHTML=code(OWC,f.l,f.err?f.l:[]);
+  $('#owVis').innerHTML=`<div class="mem"><div><small>栈上的变量</small>${f.v.length?f.v.map(([n,s])=>`<div class="var ${s}"><b>${n}</b><span>${OWL[s]}</span></div>`).join(''):'<p class="note">变量已全部离开作用域</p>'}</div><div><small>堆上的数据</small>${f.h?`<div class="heap">"hi"<span>所有者：${f.h}</span></div>`:'<div class="heap freed">已释放</div>'}</div></div>${f.err?`<pre class="err">${esc(f.err)}</pre>`:''}${f.out?`<p class="res">输出：${f.out}</p>`:''}`;
+  $('#owNote').innerHTML=f.t;$('#owPos').textContent=`${oi+1} / ${OW.length}`;
+  $('#owPrev').disabled=oi===0;$('#owNext').disabled=oi===OW.length-1;
+}
+$('#owNext').onclick=()=>{if(oi<OW.length-1){oi++;drawOw();}};
+$('#owPrev').onclick=()=>{if(oi>0){oi--;drawOw();}};
+$('#owReset').onclick=()=>{oi=0;drawOw();};
+drawOw();
+
+/* ---------- M5 并发 ---------- */
+let cct='shared',cctok=0;
+const CCT=[['shared','共享内存 + 锁'],['actor','Actor 消息传递'],['event','事件驱动']];
+const PANE={
+shared:`<div class="demo two"><div class="box">
+<div class="race"><div class="th" id="thA"></div><div class="ctr"><small>共享变量 counter</small><b id="ctr">0</b><small>期望 10</small></div><div class="th" id="thB"></div></div>
+<ol class="log" id="rlog" aria-live="polite"></ol>
+<label class="chk"><input type="checkbox" id="lock"> 加锁：读取、加一、写回一次做完</label>
+<div class="row" style="margin-top:6px"><button class="btn pri" id="rRun">运行一次（动画）</button><button class="btn" id="rFast">瞬间跑 20 次</button></div>
+</div><div>
+<p class="plain"><b>大白话</b>counter++ 看起来是一步，其实是“读取 → 加一 → 写回”三步。两个线程各加 5 次，期望结果 10。但如果它们交错执行，可能都读到 3、都写回 4：明明加了两次，只生效一次。这就是${T('竞争条件')}。</p>
+<p class="note" style="margin:0">最近的运行结果：每根柱子是一次运行的最终值，虚线是期望值 10，红色表示丢了更新。演示刻意放大了交错的频率；真实程序里少见得多，但只要发生一次就是 bug，而且极难复现。</p>
+<div class="bars" id="rBars"></div>
+<p id="rSum" class="note"></p>
+<p>加上${T('互斥锁')}能保证正确，但锁本身会带来等待、性能损耗，用错了还会${T('死锁')}。</p>
+</div></div>`,
+actor:`<div class="demo two"><div class="box">
+<div class="act2"><div class="snd"><b>线程 A</b><span id="sA">待发 5 条</span></div><div class="snd"><b>线程 B</b><span id="sB">待发 5 条</span></div>
+<div class="mbox"><small>Counter Actor 的邮箱（排队中的消息）</small><div class="q" id="mq"></div></div>
+<div class="actor"><small>Counter Actor 的私有状态</small><b id="aC">0</b><small id="aDo">空闲</small></div></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="aRun">运行</button></div>
+</div><div>
+<p class="plain"><b>大白话</b>Counter 不再是一块谁都能写的白板，而是一个“小人”：它有自己的私有数据和一个邮箱。别人只能往邮箱里投“+1”的信，它一次只拆一封，所以永远不会有两个人同时改它的数据。</p>
+<p id="aSum"></p>
+<p>代价：消息要排队（有延迟），还得考虑消息顺序、丢失，以及 Actor 崩溃后由谁重启（监督机制）。Erlang、Akka、Orleans 都采用这种${T('Actor 模型')}。</p>
+</div></div>`,
+event:`<div class="demo two"><div class="box">
+<div class="prod"><small>生产者：消息服务</small><code>bus.publish(new MessageSent(msg));</code><button class="btn pri" id="evPub">用户发送一条消息</button></div>
+<div class="bus">事件总线 Event Bus</div>
+<div class="subs" id="subs"></div>
+</div><div>
+<p class="plain"><b>大白话</b>生产者只负责喊一声“有新消息了”，不关心谁在听。想加一个新功能（比如内容审核），勾选一个订阅者就行，生产者的代码一行都不用改。</p>
+<p>代价：业务流程被拆散到各个订阅者里。要回答“发一条消息到底触发了哪些事”，得把所有订阅者翻一遍，出了问题链路很难追踪。</p>
+<p id="evTrace" class="note" aria-live="polite">勾选或取消右侧订阅者，再发布几次事件。</p>
+</div></div>`
+};
+function ccRender(){
+  cctok++;
+  $('#ccTabs').innerHTML=CCT.map(([k,n])=>`<button class="btn" role="tab" aria-selected="${k===cct}" aria-pressed="${k===cct}" data-k="${k}">${n}</button>`).join('');
+  $('#ccPane').innerHTML=PANE[cct];
+  if(cct==='shared')raceInit();else if(cct==='actor')actorInit();else evInit();
+}
+$('#ccTabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!==cct){cct=b.dataset.k;ccRender();}});
+
+let rRes=[];
+const PH=['准备读取','已读取，准备加一','已算好，准备写回'];
+const newRace=()=>({c:0,th:[{n:'A',d:0,ph:0,r:null},{n:'B',d:0,ph:0,r:null}],hold:null,log:[],last:null});
+function raceTick(st,lock){
+  const can=st.th.filter(t=>t.d<5&&(!lock||st.hold===null||st.hold===t));
+  if(!can.length)return false;
+  const t=can[Math.random()*can.length|0];st.last=t;
+  if(t.ph===0){if(lock)st.hold=t;t.r=st.c;t.ph=1;st.log.push([`${t.n} 读取 counter = ${t.r}`,0]);}
+  else if(t.ph===1){t.r++;t.ph=2;st.log.push([`${t.n} 计算 ${t.r-1} + 1 = ${t.r}`,0]);}
+  else{const lost=st.c!==t.r-1;st.c=t.r;t.ph=0;t.d++;st.log.push([`${t.n} 写回 counter = ${t.r}${lost?'，覆盖了另一个线程的结果':''}`,lost]);if(lock)st.hold=null;}
+  return true;
+}
+function drawRace(st,lock){
+  st.th.forEach((t,i)=>{
+    const wait=lock&&st.hold&&st.hold!==t&&t.d<5;
+    const el=$(i?'#thB':'#thA');
+    el.className='th'+(st.last===t?' act':'')+(wait?' wait':'');
+    el.innerHTML=`<b>线程 ${t.n}</b><span>寄存器：${t.r===null?'—':t.r}</span><span class="ph">${t.d>=5?'已完成':wait?'等待锁……':PH[t.ph]}</span><span class="ph">完成 ${t.d} / 5 次</span>`;
+  });
+  $('#ctr').textContent=st.c;
+  $('#rlog').innerHTML=st.log.slice(-6).map(([s,l])=>`<li${l?' class="lost"':''}>${s}</li>`).join('');
+}
+function drawBars(){
+  const lock=$('#lock').checked;
+  $('#rBars').innerHTML=rRes.map(v=>`<span class="${v<10?'lo':''}" style="height:${v*10}%" title="${v}"></span>`).join('');
+  const bad=rRes.filter(v=>v<10).length;
+  $('#rSum').textContent=rRes.length?`${lock?'加锁':'不加锁'}：${rRes.length} 次运行中有 ${bad} 次结果小于 10。最近几次：${rRes.slice(-6).join('、')}。`:'还没有运行结果。';
+}
+function raceInit(){
+  rRes=[];const st=newRace();drawRace(st,false);drawBars();
+  $('#lock').onchange=()=>{rRes=[];drawRace(newRace(),$('#lock').checked);drawBars();};
+  $('#rRun').onclick=async()=>{
+    const tok=cctok,lock=$('#lock').checked,st=newRace();
+    $('#rRun').disabled=$('#rFast').disabled=$('#lock').disabled=true;
+    while(raceTick(st,lock)){drawRace(st,lock);await sleep(RM?30:260);if(tok!==cctok)return;}
+    st.last=null;drawRace(st,lock);rRes.push(st.c);if(rRes.length>20)rRes.shift();drawBars();
+    $('#rRun').disabled=$('#rFast').disabled=$('#lock').disabled=false;
+  };
+  $('#rFast').onclick=()=>{
+    const lock=$('#lock').checked;let st;
+    for(let k=0;k<20;k++){st=newRace();while(raceTick(st,lock));rRes.push(st.c);}
+    rRes=rRes.slice(-20);st.last=null;drawRace(st,lock);drawBars();
+  };
+}
+
+function actorInit(){
+  const draw=(ra,rb,q,c,doing)=>{$('#sA').textContent=ra?`待发 ${ra} 条`:'已全部发出';$('#sB').textContent=rb?`待发 ${rb} 条`:'已全部发出';$('#mq').innerHTML=q.length?q.map(m=>`<span class="env">+1 · ${m}</span>`).join(''):'<span class="note">（空）</span>';$('#aC').textContent=c;$('#aDo').textContent=doing;};
+  draw(5,5,[],0,'空闲');
+  $('#aSum').textContent='';
+  $('#aRun').onclick=async()=>{
+    const tok=cctok;let ra=5,rb=5,c=0;const q=[];
+    $('#aRun').disabled=true;$('#aSum').textContent='';
+    while(ra||rb||q.length){
+      if(ra&&Math.random()<.6){q.push('A');ra--;}
+      if(rb&&Math.random()<.6){q.push('B');rb--;}
+      draw(ra,rb,q,c,q.length?'准备取下一封信':'空闲');
+      await sleep(RM?30:420);if(tok!==cctok)return;
+      if(q.length){const m=q.shift();c++;draw(ra,rb,q,c,`正在处理来自 ${m} 的 +1`);await sleep(RM?30:420);if(tok!==cctok)return;}
+    }
+    draw(0,0,[],c,'空闲');
+    $('#aSum').innerHTML=`<b>结果是 ${c}。</b>不管运行多少次都是 10：状态只被一个执行者按顺序修改，根本没有“同时改”这回事，也就不需要锁。`;
+    $('#aRun').disabled=false;
+  };
+}
+
+const SUBS=[['消息持久化','写入数据库',1],['未读数 +1','接收方的未读数加一',1],['推送通知','向接收方手机推送',1],['内容审核','检查敏感内容',0],['数据统计','记录发送量',0]];
+const subOn=SUBS.map(s=>s[2]),subCnt=SUBS.map(()=>0);
+let evN=0;
+function evInit(){
+  const draw=()=>{$('#subs').innerHTML=SUBS.map((s,i)=>`<label class="sbr${subOn[i]?'':' off'}" id="sub${i}"><input type="checkbox" data-i="${i}"${subOn[i]?' checked':''}><b>${s[0]}</b><small>${s[1]}</small><span class="sc">已处理 ${subCnt[i]}</span></label>`).join('');};
+  draw();
+  $('#subs').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){subOn[+i]=e.target.checked?1:0;draw();}};
+  $('#evPub').onclick=async()=>{
+    const tok=cctok;evN++;const act=SUBS.map((s,i)=>i).filter(i=>subOn[i]);
+    $('#evTrace').innerHTML=`事件 #${evN} MessageSent → ${act.length?act.map(i=>SUBS[i][0]).join('、'):'没有任何订阅者（事件发出去了，但没人处理）'}。生产者那行 publish 代码始终没变。`;
+    for(const i of act){subCnt[i]++;draw();const el=$('#sub'+i);el.classList.add('hit');await sleep(RM?0:260);if(tok!==cctok)return;$('#sub'+i)?.classList.remove('hit');}
+  };
+}
+ccRender();
+
+/* ---------- M6 类型即约束 ---------- */
+const AGEP=['25','-5','abc','200','18.5'];
+$('#agePre').innerHTML=AGEP.map(v=>`<button class="btn" data-v="${v}">${v}</button>`).join('');
+$('#ageCode').innerHTML=code(['record Age(int value) {','    Age {','        if (value < 0 || value > 150) {','            throw new IllegalArgumentException();','        }','    }','}']);
+function drawAge(){
+  const s=$('#ageIn').value.trim(),isInt=/^-?\d+$/.test(s),n=+s,inR=isInt&&n>=0&&n<=150;
+  const R=[
+   ['String age',inR?'ok':'warn',s===''?'空字符串也照收不误':inR?'通过':'通过了……可这也算年龄？'],
+   ['int age',!isInt?'no':inR?'ok':'warn',!isInt?'挡住：不是整数，类型不匹配':inR?'通过':`通过，但 int 不知道年龄不可能是 ${n}`],
+   ['Age（自定义类型）',inR?'ok':'no',!isInt?'挡住：连 int 都不是':inR?'通过：一定是合法年龄':'挡住：创建 Age 时发现超出 0–150']
+  ];
+  $('#tcols').innerHTML=R.map(([t,c,m])=>`<div class="tc ${c}"><code>${t}</code><span>${esc(m)}</span></div>`).join('');
+}
+$('#ageIn').addEventListener('input',drawAge);
+$('#agePre').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){$('#ageIn').value=b.dataset.v;drawAge();}});
+drawAge();
+
+/* 契约式设计 */
+let acc={A:100,B:50};
+const CD=[['pre','前置条件','amount > 0，且 A 的余额 ≥ amount','调用方的责任'],['post','后置条件','A 减少 amount，B 增加 amount','实现方的责任'],['inv','不变量','两个账户总额不变，余额永远 ≥ 0','任何时刻都必须成立']];
+$('#tCode').innerHTML=code(['// 前置条件：amount > 0 且 from.balance >= amount','// 后置条件：from 减少 amount，to 增加 amount','// 不变量：  总额不变，余额永远 >= 0','void transfer(Account from, Account to, int amount) {','    from.balance -= amount;','    to.balance   += amount;    // 注入 bug 时这行被“忘掉”','}']);
+function drawAcc(st){
+  $('#bA').textContent=acc.A;$('#bB').textContent=acc.B;$('#bT').textContent=acc.A+acc.B;
+  $('#conds').innerHTML=CD.map(([k,n,d,w])=>{const s=st?st[k]:'';return `<li class="${s}"><i>${s==='ok'?'✓':s==='fail'?'✗':'—'}</i><b>${T(n)}：${d}</b><small>${w}${s==='skip'?' · 未执行，无需检查':''}</small></li>`;}).join('');
+  $$('#tCode .ln').forEach(el=>el.classList.toggle('bad',$('#bug').checked&&el.dataset.i==='5'));
+}
+$('#doT').onclick=()=>{
+  const amt=Math.floor(+$('#amt').value);
+  if(!(amt>0&&acc.A>=amt)){drawAcc({pre:'fail',post:'skip',inv:'ok'});$('#tMsg').innerHTML=`<b>前置条件不满足，拒绝执行。</b>${amt>0?`A 只有 ${acc.A}，不够转 ${amt}。`:'金额必须大于 0。'}错在调用方：方法不必为不合理的输入兜底。`;return;}
+  const old={...acc};acc.A-=amt;if(!$('#bug').checked)acc.B+=amt;
+  const post=acc.A===old.A-amt&&acc.B===old.B+amt,inv=acc.A+acc.B===old.A+old.B&&acc.A>=0&&acc.B>=0;
+  if(post&&inv){drawAcc({pre:'ok',post:'ok',inv:'ok'});$('#tMsg').innerHTML=`<b>三项检查全部通过。</b>A 转出 ${amt}，B 收到 ${amt}，总额仍是 ${acc.A+acc.B}。`;}
+  else{const bad={...acc};acc=old;drawAcc({pre:'ok',post:post?'ok':'fail',inv:inv?'ok':'fail'});$('#tMsg').innerHTML=`<b>后置条件和不变量被破坏：</b>B 应为 ${old.B+amt}，实际 ${bad.B}；总额从 ${old.A+old.B} 变成了 ${bad.A+bad.B}。错在实现方。契约当场抓住了 bug，操作已回滚。`;}
+};
+$('#resetT').onclick=()=>{acc={A:100,B:50};drawAcc(null);$('#tMsg').textContent='';};
+$('#bug').onchange=()=>drawAcc(null);
+drawAcc(null);
+
+/* 正确性前移 */
+const STG=['类型检查','编译检查','单元测试','集成测试','运行时监控'];
+const BUGS=[['把用户名传给了 int age',0,'类型检查当场报错：String 不能当 int 用。最便宜的一关。'],['Rust：使用已被移动的变量',1,'编译器的借用检查拒绝编译，程序根本跑不起来。'],['折扣公式写错：9 折算成 1 折',2,'类型和编译都没问题，只有单元测试的“期望 90，实际 10”能抓住它。'],['支付回调重复，导致重复扣费',3,'每个模块单独看都没错，要把订单和支付串起来的集成测试才能发现。'],['高峰期偶发：两个线程同时改好友关系',4,'难以复现，往往靠运行时监控和日志才发现。（在 Rust 中，这类数据竞争会在编译期就被拒绝。）']];
+let ftok=0;
+$('#bugs').innerHTML=BUGS.map((b,i)=>`<button class="btn" data-i="${i}" aria-pressed="false">${b[0]}</button>`).join('');
+const drawFun=(k,c)=>{$('#fun').innerHTML=STG.map((s,i)=>`<div class="fs${c!==null&&i===c&&k>=c?' catch':i<k?' pass':''}">${s}</div>`).join('');};
+drawFun(-1,null);
+$('#bugs').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;
+  const i=+b.dataset.i,[,c,m]=BUGS[i],tok=++ftok;
+  $$('#bugs .btn').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('#funMsg').textContent='检查中……';
+  for(let k=0;k<=c;k++){drawFun(k,k===c?c:null);if(k<c){await sleep(RM?0:380);if(tok!==ftok)return;}}
+  $('#funMsg').innerHTML=`<b>在「${STG[c]}」被拦下。</b>${m}`;
+});
+
+/* ---------- M7 Unix 管道 ---------- */
+const LOG=['INFO login alice','ERROR db timeout','WARN slow query','ERROR db timeout','INFO logout bob','ERROR disk full','ERROR db timeout','INFO login carol','ERROR disk full','WARN cache miss','ERROR auth failed','INFO login dave'];
+const CMD={
+ 'grep ERROR':[l=>l.filter(x=>x.includes('ERROR')),'只留下包含 ERROR 的行'],
+ 'grep -v INFO':[l=>l.filter(x=>!x.includes('INFO')),'去掉包含 INFO 的行'],
+ "cut -d' ' -f1":[l=>l.map(x=>x.split(' ')[0]),'只取第 1 列（日志级别）'],
+ 'sort':[l=>[...l].sort(),'按字母顺序排序'],
+ 'uniq -c':[l=>{const o=[];for(const x of l){const p=o[o.length-1];if(p&&p[1]===x)p[0]++;else o.push([1,x]);}return o.map(([n,x])=>String(n).padStart(4)+' '+x);},'合并“相邻”的重复行并计数'],
+ 'sort -rn':[l=>[...l].sort((a,b)=>(parseFloat(b)||0)-(parseFloat(a)||0)),'按行首数字从大到小排序'],
+ 'head -3':[l=>l.slice(0,3),'只保留前 3 行'],
+ 'wc -l':[l=>[String(l.length)],'统计一共几行']
+};
+const PPRE=[['原文示例',['grep ERROR','sort','uniq -c']],['再按次数排序',['grep ERROR','sort','uniq -c','sort -rn']],['忘了先 sort',['grep ERROR','uniq -c']],['统计各级别数量',["cut -d' ' -f1",'sort','uniq -c']],['错误一共几条',['grep ERROR','wc -l']]];
+let pipe=PPRE[0][1].slice(),ps=pipe.length;
+$('#pPre').innerHTML=PPRE.map((p,i)=>`<button class="btn" data-i="${i}">${p[0]}</button>`).join('');
+$('#pAdd').innerHTML=Object.keys(CMD).map(c=>`<button class="btn" data-add="${esc(c)}"><code>+ ${esc(c)}</code></button>`).join('');
+function drawPipe(){
+  const outs=[LOG];pipe.forEach(c=>outs.push(CMD[c][0](outs[outs.length-1])));
+  if(ps>pipe.length)ps=pipe.length;
+  $('#pipe').innerHTML=`<button class="stg${ps===0?' on':''}" data-s="0"><code>cat access.log</code><small>${LOG.length} 行</small></button>`+pipe.map((c,i)=>`<span class="pbar">|</span><span class="stgw"><button class="stg${ps===i+1?' on':''}" data-s="${i+1}"><code>${esc(c)}</code><small>输出 ${outs[i+1].length} 行</small></button><button class="x" data-x="${i}" aria-label="删除 ${esc(c)}">×</button></span>`).join('');
+  $('#pcmd').textContent='$ cat access.log'+pipe.map(c=>' | '+c).join('');
+  $('#poutT').innerHTML=ps===0?'原始日志 access.log：':`<code>${esc(pipe[ps-1])}</code> 的输出（${CMD[pipe[ps-1]][1]}）：`;
+  $('#pout').textContent=outs[ps].join('\n')||'（空）';
+  const u=pipe.indexOf('uniq -c');
+  $('#pHint').innerHTML=u>=0&&pipe[u-1]!=='sort'?'<b>大白话</b>发现了吗？“ERROR db timeout”被分成了好几行计数。因为 uniq 只合并<b>相邻</b>的重复行，前面不先 sort，同样的内容就不会挨在一起。每个工具都只做一件事，组合的顺序决定结果。':'<b>大白话</b>每个工具都只做一件小事：grep 过滤、sort 排序、uniq 去重计数。它们之间只靠一种“插头”相连：一行一行的文本。所以任意工具都能接在任意工具后面。';
+}
+$('#pipe').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){pipe.splice(+x.dataset.x,1);ps=pipe.length;drawPipe();return;}const s=e.target.closest('[data-s]');if(s){ps=+s.dataset.s;drawPipe();}});
+$('#pAdd').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b&&pipe.length<8){pipe.push(b.dataset.add);ps=pipe.length;drawPipe();}});
+$('#pPre').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){pipe=PPRE[+b.dataset.i][1].slice();ps=pipe.length;drawPipe();}});
+drawPipe();
+
+/* 一切皆文件 */
+const RES=[
+ {n:'普通文件',p:'/home/me/notes.txt',how:'open("/home/me/notes.txt")',r:()=>'"周一：读 Parnas 1972 的论文\\n"',w:'数据写进磁盘上的文件',sp:'可以用 lseek 跳到任意位置读写。'},
+ {n:'终端',p:'/dev/tty',how:'open("/dev/tty")',r:()=>'用户在键盘上敲下的一行字："hello\\n"',w:'字符显示在屏幕上',sp:'回显、原始模式等终端专有行为要用 ioctl 设置，read / write 表达不了。'},
+ {n:'随机数设备',p:'/dev/urandom',how:'open("/dev/urandom")',r:()=>Array.from({length:12},()=>(Math.random()*256|0).toString(16).padStart(2,'0')).join(' ')+'  （每次都不同）',w:'混入熵池（普通程序很少这样用）',sp:'没有“文件末尾”：永远读不完。'},
+ {n:'进程信息',p:'/proc/self/status',how:'open("/proc/self/status")',r:()=>'"Name:  demo\\nState: R (running)\\nThreads: 1 …"',w:'大多数条目只读，写入会失败',sp:'内容由内核在你读的那一刻实时生成，磁盘上并不存在这个文件。'},
+ {n:'管道',p:'pipe',how:'pipe(fds)',r:()=>'另一个进程写进管道的数据',w:'数据流向管道的另一端',sp:'单向、不能 lseek；写端全部关闭后，读端读到 EOF。'},
+ {n:'网络套接字',p:'socket',how:'socket() + connect()',r:()=>'"HTTP/1.1 200 OK\\r\\nContent-Type: text/html …"',w:'数据经网络发给对方',sp:'需要 bind / listen / accept / setsockopt 等专有操作，拿到 fd 的方式也和 open 不同。'}
+];
+let fds=[],fsel=null;
+const SYS=[[0,'stdin','标准输入'],[1,'stdout','标准输出'],[2,'stderr','标准错误']];
+$('#resList').innerHTML=RES.map((r,i)=>`<button class="rs" data-i="${i}"><b>${r.n}</b><small>${r.p}</small></button>`).join('');
+function drawFd(){
+  $('#fdl').innerHTML=SYS.map(([f,n,d])=>`<div class="fdr sys"><b>${f}</b><span>${n} · ${d}</span></div>`).join('')+fds.map(x=>`<button class="fdr${x.fd===fsel?' on':''}" data-fd="${x.fd}"><b>${x.fd}</b><span>${RES[x.i].n} · ${RES[x.i].p}</span></button>`).join('');
+  const cur=fds.find(x=>x.fd===fsel);
+  $('#fdSel').textContent=cur?`已选中 fd ${cur.fd}（${RES[cur.i].n}）：对它执行同样的三个操作`:fds.length?'在左边选中一个 fd':'先在左边打开一个资源';
+  ['#fdR','#fdW','#fdC'].forEach(s=>{$(s).disabled=!cur;});
+  $('#fdSp').textContent=cur?`它的特殊之处：${RES[cur.i].sp}`:'';
+}
+$('#resList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;
+  if(fds.length>=8){$('#fdOut').textContent='已经打开太多了，先 close 几个吧。';return;}
+  const i=+b.dataset.i;let fd=3;while(fds.some(x=>x.fd===fd))fd++;
+  fds.push({fd,i});fds.sort((a,b)=>a.fd-b.fd);fsel=fd;
+  $('#fdOut').textContent=`fd = ${RES[i].how}\n→ 内核返回 ${fd}。从现在起，程序只用这个小整数来指代它。`;
+  drawFd();
+});
+$('#fdl').addEventListener('click',e=>{const b=e.target.closest('[data-fd]');if(b){fsel=+b.dataset.fd;drawFd();}});
+$('#fdR').onclick=()=>{const c=fds.find(x=>x.fd===fsel);if(c)$('#fdOut').textContent=`read(${c.fd}, buf, n)\n→ ${RES[c.i].r()}`;};
+$('#fdW').onclick=()=>{const c=fds.find(x=>x.fd===fsel);if(c)$('#fdOut').textContent=`write(${c.fd}, "…", n)\n→ ${RES[c.i].w}`;};
+$('#fdC').onclick=()=>{const c=fds.find(x=>x.fd===fsel);if(!c)return;fds=fds.filter(x=>x!==c);$('#fdOut').textContent=`close(${c.fd})\n→ 释放 fd ${c.fd}，下次打开资源时这个编号可能被复用。`;fsel=fds.length?fds[fds.length-1].fd:null;drawFd();};
+drawFd();
+
+/* 微内核 vs 宏内核 */
+const KC={mono:{u:['应用程序'],k:['进程调度','内存管理','文件系统','网络协议栈','设备驱动'],drv:'设备驱动',path:[['应用程序','应用发起 read()'],['文件系统','⇣ 系统调用进入内核，内核里的文件系统直接处理'],['应用程序','⇡ 返回用户态，应用拿到数据']]},
+ micro:{u:['应用程序','文件服务','网络服务','驱动服务'],k:['进程调度','内存管理','IPC'],drv:'驱动服务',path:[['应用程序','应用发起 read()，打包成一条 IPC 消息'],['IPC','⇣ 进入内核，内核只负责转发消息'],['文件服务','⇡ 切换到用户态的文件服务处理请求'],['IPC','⇣ 文件服务把结果交还内核'],['应用程序','⇡ 内核把结果转交给应用']]}};
+let km='mono',ktok=0,khot=null,kdead=[],kstep=-1;
+function drawK(){
+  const c=KC[km],box=n=>`<span class="kb${khot===n?' hot':''}${kdead.includes(n)?' dead':''}">${n}</span>`;
+  $('#kMode').innerHTML=seg([['mono','宏内核'],['micro','微内核']],km);
+  $('#kDiag').innerHTML=`<div class="kz user"><small>用户态（普通进程）</small><div class="kc">${c.u.map(box).join('')}</div></div><div class="kz kern"><small>内核态（拥有最高权限）</small><div class="kc">${c.k.map(box).join('')}</div></div>`;
+  $('#kSteps').innerHTML=kstep>=0?c.path.map((p,i)=>`<li class="${i<=kstep?'on':''}">${p[1]}</li>`).join(''):'';
+}
+$('#kMode').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){km=b.dataset.k;ktok++;khot=null;kdead=[];kstep=-1;$('#kMsg').textContent='';$('#kRead').disabled=$('#kCrash').disabled=false;drawK();}});
+$('#kRead').onclick=async()=>{
+  const tok=++ktok,c=KC[km];kdead=[];$('#kMsg').textContent='';
+  for(let i=0;i<c.path.length;i++){kstep=i;khot=c.path[i][0];drawK();await sleep(RM?0:650);if(tok!==ktok)return;}
+  khot=null;drawK();
+  const n=c.path.filter(p=>/[⇣⇡]/.test(p[1])).length;
+  $('#kMsg').innerHTML=`<b>用户态与内核态切换 ${n} 次。</b>${km==='mono'?'服务都在内核里，一次系统调用就办完，路径短、速度快。':'服务分散在各个进程里，要靠 IPC 来回转发，每次切换都有开销：这就是微内核的性能代价。'}`;
+};
+$('#kCrash').onclick=async()=>{
+  const tok=++ktok,c=KC[km];kstep=-1;khot=null;
+  if(km==='mono'){
+    kdead=[c.drv];drawK();await sleep(RM?0:600);if(tok!==ktok)return;
+    kdead=c.u.concat(c.k);drawK();
+    $('#kMsg').innerHTML='<b>整个系统崩溃（kernel panic）。</b>驱动和其他服务共享同一个内核空间，一处出错就能拖垮全部，故障影响范围是整个系统。';
+    $('#kRead').disabled=true;$('#kCrash').disabled=true;
+    await sleep(RM?300:2600);if(tok!==ktok)return;
+    kdead=[];drawK();$('#kRead').disabled=$('#kCrash').disabled=false;$('#kMsg').innerHTML+=' 系统已重启。';
+  }else{
+    kdead=[c.drv];drawK();
+    $('#kMsg').innerHTML='<b>只有驱动服务崩溃了。</b>内核、文件服务和应用照常运行，故障被隔离在一个进程里……';
+    await sleep(RM?300:1800);if(tok!==ktok)return;
+    kdead=[];drawK();$('#kMsg').innerHTML='<b>驱动服务已被重新启动</b>，系统其余部分全程没有停下。隔离带来了可靠性。';
+  }
+};
+drawK();
+
+const GLY={
+ layer:'<rect class="g1" x="20" y="4" width="120" height="11" rx="3"/><rect class="g1" x="20" y="19" width="120" height="11" rx="3" opacity=".75"/><rect class="g1" x="20" y="34" width="120" height="11" rx="3" opacity=".5"/><rect class="g3" x="20" y="49" width="120" height="11" rx="3"/>',
+ pipe:'<rect class="g1" x="4" y="22" width="26" height="20" rx="4"/><rect class="g1" x="47" y="22" width="26" height="20" rx="4"/><rect class="g1" x="90" y="22" width="26" height="20" rx="4"/><rect class="g3" x="133" y="22" width="24" height="20" rx="4"/><path class="g2" d="M30 32H47M73 32H90M116 32H133"/>',
+ micro:'<path class="g2" d="M80 32L30 10M80 32L130 10M80 32L30 54M80 32L130 54"/><circle class="g3" cx="80" cy="32" r="12"/><rect class="g1" x="16" y="2" width="28" height="16" rx="4"/><rect class="g1" x="116" y="2" width="28" height="16" rx="4"/><rect class="g1" x="16" y="46" width="28" height="16" rx="4"/><rect class="g1" x="116" y="46" width="28" height="16" rx="4"/>',
+ event:'<rect class="g3" x="6" y="26" width="148" height="12" rx="6"/><rect class="g1" x="66" y="2" width="28" height="14" rx="4"/><path class="g2" d="M80 16V26M30 38V48M80 38V48M130 38V48"/><rect class="g1" x="16" y="48" width="28" height="14" rx="4"/><rect class="g1" x="66" y="48" width="28" height="14" rx="4"/><rect class="g1" x="116" y="48" width="28" height="14" rx="4"/>',
+ svc:'<path class="g2" d="M28 14L76 30L130 12M76 30L44 52M76 30L120 50"/><rect class="g1" x="12" y="4" width="32" height="20" rx="5"/><rect class="g3" x="60" y="20" width="32" height="20" rx="5"/><rect class="g1" x="114" y="2" width="32" height="20" rx="5"/><rect class="g1" x="28" y="42" width="32" height="20" rx="5"/><rect class="g1" x="104" y="40" width="32" height="20" rx="5"/>'
+};
+const ARCH=[['分层架构','按职责分层','易理解、职责清晰','可能增加调用链和层间耦合','layer'],['管道过滤器','按处理阶段组合','数据转换容易复用','对复杂交互不够自然','pipe'],['微内核','核心与扩展服务分离','可扩展、隔离','IPC 和插件管理复杂','micro'],['事件驱动','通过事件协作','解耦、异步','链路追踪困难','event'],['微服务','按服务边界部署','独立部署和扩展','分布式复杂性增加','svc']];
+$('#arch').innerHTML=ARCH.map(([n,o,a,c,g])=>`<div class="ac"><svg viewBox="0 0 160 64" aria-hidden="true">${GLY[g]}</svg><h3 style="margin:0">${n}</h3><dl><dt>组织方式</dt><dd>${o}</dd><dt>优势</dt><dd>${a}</dd><dt>代价</dt><dd>${c}</dd></dl></div>`).join('');
+
+/* ---------- M8 拆分滑块 ---------- */
+const ssvg=$('#splitsvg'),SN=['用户','好友','消息','会员','推荐','通知'];
+let sW=0;
+function drawSplit(){
+  const n=+$('#nmod').value,W=ssvg.clientWidth||420,H=Math.round(Math.min(240,Math.max(180,W*.5)));
+  const cols=Math.ceil(Math.sqrt(n*W/H)),rows=Math.ceil(n/cols),cw=W/cols,rh=H/rows,sz=Math.min(cw,rh)*(n===1?.86:.6);
+  const P=[];for(let i=0;i<n;i++)P.push([(i%cols+.5)*cw,(Math.floor(i/cols)+.5)*rh]);
+  let s='';
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)s+=`<line class="sl" x1="${P[i][0]}" y1="${P[i][1]}" x2="${P[j][0]}" y2="${P[j][1]}"/>`;
+  P.forEach(([x,y],i)=>{s+=`<rect class="sm" x="${x-sz/2}" y="${y-sz/2}" width="${sz}" height="${sz}" rx="${Math.min(10,sz/5)}"/>`;if(n===1)s+=`<text class="stx" x="${x}" y="${y+5}" text-anchor="middle">一个巨大的模块</text>`;else if(n<=6&&sz>=40)s+=`<text class="stx" x="${x}" y="${y+5}" text-anchor="middle">${SN[i]}</text>`;});
+  ssvg.setAttribute('viewBox',`0 0 ${W} ${H}`);ssvg.setAttribute('height',H);ssvg.innerHTML=s;
+  const pairs=n*(n-1)/2;
+  $('#nval').textContent=n;$('#pairs').textContent=pairs;
+  $('#m1').style.width=100/n+'%';$('#m2').style.width=pairs/276*100+'%';
+  $('#splitMsg').innerHTML='<b>大白话</b>'+(n===1?'一个巨大的模块，俗称“大泥球”：内部没有边界，改一处可能牵动全身。':n<=8?'边界清晰、通信可控，每个模块都能被单独理解。对多数系统来说，这是一个不错的起点。':n<=14?'模块之间的依赖和接口开始变多，需要认真管理依赖方向和边界。':'拆得太碎了：通信、部署、排查链路的复杂度开始超过拆分带来的好处。微服务过度拆分就是这样。');
+}
+$('#nmod').addEventListener('input',drawSplit);
+const roS=new ResizeObserver(()=>{const w=ssvg.clientWidth;if(w&&w!==sW){sW=w;drawSplit();}});
+roS.observe(ssvg);
+drawSplit();
+
+$('#prinChips').innerHTML=['SOLID','单一职责','开闭原则','里氏替换','依赖倒置','DRY','KISS','YAGNI','设计模式','重构','技术债务','深模块'].map(k=>`<span class="chip">${T(k)}</span>`).join('');
+const PAIRS=[['面向对象','函数式','对象擅长组织状态和行为；函数式擅长表达纯计算和数据转换。'],['继承','组合','继承表达类型关系，组合表达能力装配；按变化的方式来权衡。'],['可变状态','不可变状态','可变状态有时效率高、表达直接；不可变数据通常更容易推理。'],['共享内存','消息传递','共享数据访问方便但同步复杂；消息隔离状态但增加通信成本。'],['分层架构','事件驱动','分层强调职责与调用方向；事件驱动强调异步协作。'],['统一接口','专用接口','统一接口减少理解成本，但可能损失某些专用能力。'],['微服务','单体模块化','服务拆分带来独立部署，也带来分布式复杂性。'],['抽象','性能优化','抽象降低认知复杂度，但可能引入额外开销和间接层。']];
+$('#pairs2').innerHTML=PAIRS.map(([a,b,d])=>`<div class="pr"><b>${a}</b><span class="sw">⇄</span><b>${b}</b><p>${d}</p></div>`).join('');
+
+/* ---------- 串起来 ---------- */
+const DG=[['现实复杂','抽象与建模','面向对象建模','abstraction'],['计算流程复杂','结构化程序设计','C 语言','paradigms'],['实体和状态复杂','面向对象','Simula、C++','paradigms'],['状态和副作用复杂','函数式','Haskell、Clojure','state'],['代码规模复杂','模块化和信息隐藏','Parnas 模块化','modules'],['并发协作复杂','CSP、Actor、事件驱动','Erlang、Go、Akka','concurrency'],['资源管理复杂','RAII、所有权','C++、Rust','state'],['系统资源复杂','统一接口抽象','Unix / Linux','systems'],['系统组合复杂','管道、插件、分层','Unix、微内核','systems'],['长期变化复杂','重构、架构演化','DDD、模块化单体','tradeoffs']];
+let di=4;
+function drawDg(){
+  $('#dgn').innerHTML=DG.map((d,i)=>`<button class="btn" data-i="${i}" aria-pressed="${i===di}">${d[0]}</button>`).join('');
+  const d=DG[di];
+  $('#dres').innerHTML=`<div><small>你面对的</small><p>${d[0]}</p></div><div><small>为它而生的设计思想</small><p>${d[1]}</p></div><div><small>代表案例</small><p>${d[2]}</p><a class="note" href="#${d[3]}">回到相关演示 ↑</a></div>`;
+}
+$('#dgn').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){di=+b.dataset.i;drawDg();}});
+drawDg();
+
+const CH=[['从抽象到编程范式',['现实问题','问题建模','识别数据、状态和行为','选择计算模型','选择编程范式','实现程序'],'如果问题由一系列操作构成，过程式很自然；如果由具有独立状态的实体构成，面向对象更自然；如果主要是数据转换和规则计算，函数式或声明式更合适。所以不能脱离问题建模，直接讨论哪种范式更好。'],
+ ['从模块化到信息隐藏',['系统规模扩大','需要分解','模块化','划分稳定边界','隐藏内部实现','减少模块间依赖','降低变化传播范围'],'有效的模块化要明确：每个模块负责什么、该知道什么、不该知道什么、哪些设计决策应该隐藏、外部怎样使用它。'],
+ ['从状态管理到并发模型',['程序需要保存状态','多个任务共同访问','出现竞争条件','共享状态控制 / 不可变数据','锁 / 消息传递 / CSP / Actor','形成不同的并发模型'],'函数式靠不可变数据和纯函数减少状态变化；Actor 隔离状态、靠消息协作；CSP 用显式通道组织并发。它们在不同层面解决同一个问题。'],
+ ['从统一抽象到系统组合',['系统资源复杂','定义统一访问接口','隐藏资源内部差异','建立通用组件','组件通过接口组合','形成完整系统'],'Linux 文件描述符、Unix 管道、插件架构、微内核 IPC、Java 接口与组件装配都在这条线上。它还能迁移到软件架构、产品设计等更多领域。'],
+ ['从类型到程序正确性',['需求','建立约束','定义类型','定义接口契约','实现与验证','测试和运行时监控'],'类型系统不是程序正确性的全部，但它能在很早的阶段排除大量非法状态和非法操作。']];
+let chi=0;
+function drawCh(){
+  $('#chTabs').innerHTML=CH.map((c,i)=>`<button class="btn" data-i="${i}" aria-pressed="${i===chi}">${c[0]}</button>`).join('');
+  $('#chView').innerHTML=chain(CH[chi][1])+`<p class="sub" style="margin-top:14px">${CH[chi][2]}</p>`;
+}
+$('#chTabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){chi=+b.dataset.i;drawCh();}});
+drawCh();
+
+/* ---------- 术语表 ---------- */
+const GL=Object.entries(G);
+function drawGloss(){
+  const q=$('#gq').value.trim().toLowerCase(),core=$('#gcore').checked;
+  const list=GL.filter(([k,g])=>(!core||g.core)&&(!q||(k+' '+(g.en||'')+' '+g.d+' '+(g.e||'')).toLowerCase().includes(q)));
+  $('#gcount').textContent=`${list.length} 个术语`;
+  $('#glist').innerHTML=list.length?list.map(([k,g])=>`<article class="gi"><h3>${esc(k)}${g.en&&g.en!==k?` <small>${esc(g.en)}</small>`:''}${g.core?' <span class="core">核心</span>':''}</h3><p>${esc(g.d)}</p>${g.e?`<p class="note">例：${esc(g.e)}</p>`:''}</article>`).join(''):'<p>没有匹配的术语，换个词试试。</p>';
+}
+$('#gq').addEventListener('input',drawGloss);
+$('#gcore').addEventListener('change',drawGloss);
+drawGloss();
+
+/* ---------- 学习路线 ---------- */
+const STGS=[['基础阶段','理解软件为什么需要抽象、分解与模块化','M1、M2 结构化与面向过程、M3 模块化与信息隐藏、M8 基础原则','同一个用户管理程序写三版：不做模块化、按操作步骤拆、按业务职责与信息隐藏拆，比较需求变化时的影响范围。','能解释抽象、模块、信息隐藏和低耦合之间的关系。'],
+ ['核心阶段','理解各种范式的本质和适用问题','M2 全部范式、M4 状态管理、M6 类型与约束','用 Java 把同一个业务（会员权益计算、用户过滤排序或消息处理）写成过程式、面向对象、函数式三版，比较可读性、可测试性、扩展性。','能根据问题选择表达方式，而不是为了用某种范式而用。'],
+ ['进阶阶段','理解系统架构和操作系统背后的思想','M3 设计模式与依赖、M4 所有权、M5 并发与消息、M7 系统抽象与架构、M6 形式化方法','A：Unix 风格的日志处理工具；B：事件驱动消息系统；C：模块化会员系统，研究依赖方向与信息隐藏。','能从架构角度解释一个系统为什么采用某种设计。'],
+ ['应用阶段','针对真实问题，自主选择和组合设计思想','全部八大模块','选一个真实系统（如社交聊天）：哪里用对象建模、哪里用函数式处理数据、哪里事件驱动、哪些状态不可变、如何验证正确性。','一份设计分析报告、一套可运行原型、一份记录设计权衡的架构文档。']];
+$('#stages').innerHTML=STGS.map(([n,g,m,t,o])=>`<div class="sg"><h3 style="margin:0">${n}</h3><p><b>${g}</b></p><small>学习模块</small><p>${m}</p><small>实践任务</small><p>${t}</p><small>阶段成果</small><p>${o}</p></div>`).join('');
+const PAP=[['Dijkstra，1968','Go To Statement Considered Harmful','https://www.cs.utexas.edu/~EWD/ewd02xx/EWD215.PDF','程序流程为什么需要结构化'],['Parnas，1972','On the Criteria To Be Used in Decomposing Systems into Modules','https://doi.org/10.1145/361598.361623','模块应该按什么标准划分'],['Backus，1978','Can Programming Be Liberated from the von Neumann Style?','https://doi.org/10.1145/359576.359577','命令式的局限与函数式组合'],['Hoare，1978','Communicating Sequential Processes','https://doi.org/10.1145/359576.359585','并发程序如何通过通信来组织'],['Brooks，1986','No Silver Bullet','','软件复杂性为什么没有银弹'],['Hughes，1989','Why Functional Programming Matters','https://doi.org/10.1093/comjnl/32.2.98','函数式编程与模块化的关系']];
+$('#papers').innerHTML=PAP.map(([w,t,u,d])=>`<li><span>${w}</span><div>${u?`<a href="${u}" target="_blank" rel="noopener"><b>${t}</b></a>`:`<b>${t}</b>`}<br><span>${d}</span></div></li>`).join('');
+const FOC=[['抽象、模块化与信息隐藏','如何控制软件复杂性？'],['面向对象与函数式编程','如何组织计算、状态与行为？'],['Unix / Linux 系统设计哲学','如何用统一抽象和简单组件构建复杂系统？'],['并发、消息传递与事件驱动','如何组织多个计算单元协作？'],['软件架构与演化','如何让复杂系统持续扩展？']];
+$('#focus').innerHTML=FOC.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('');
+}
+</script>
+</body>
+</html>

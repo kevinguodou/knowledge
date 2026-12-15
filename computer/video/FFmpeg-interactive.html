@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFmpeg 互动讲解</title>
+<meta name="claude:search" content="交互式 FFmpeg 讲解页：用流水线动画、色度抽样、音频采样、DCT 量化、运动补偿、GOP 与时间戳、Filtergraph 工作台、程序化视频模板和硬件加速瓶颈等可操作的演示，讲清视频的表示、封装、编码与处理。拖动滑块或切换选项即可看到效果，并生成对应的 ffmpeg 命令。页面是海蓝与米白色块、品红路线强调的测绘地图风格。也可称为 FFmpeg 教程、音视频处理入门、视频编码可视化。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#11303d);--ink:light-dark(#13242e,#e6efe9);--mute:light-dark(#4b5d66,#9fb4bb);--brown:light-dark(#a8551b,#e39c62);--mag:light-dark(#d6127e,#ff5fab);--card:light-dark(#ffffff,#163642);--line:light-dark(rgba(19,36,46,.18),rgba(230,239,233,.18));--soft:light-dark(rgba(19,36,46,.06),rgba(230,239,233,.08));--pre:light-dark(#13242e,#07141a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Overpass,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-weight:800;line-height:1.1;margin:0 0 12px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05}
+h2{font-size:clamp(28px,3.6vw,42px);line-height:1.05;max-width:24ch}
+h3{font-size:19px;line-height:1.3}
+h4{font-size:15px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--mag);text-underline-offset:3px}
+ul,ol{margin:0 0 12px;padding-left:22px}
+li{margin-bottom:4px}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.sea{background:var(--sea)}
+.hd{margin-bottom:clamp(20px,3vw,36px)}
+.lede{font-size:17px;color:var(--mute);max-width:66ch}
+.mute{color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.acc{color:var(--mag);font-weight:700}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--pre);color:#e6efe9;padding:14px 16px;border-radius:12px;overflow-x:auto;font-size:13.5px;line-height:1.65;margin:0;tab-size:2}
+pre .l{color:#ff86c2}pre .f{color:#9edcee;font-weight:700}pre .s{color:#f2ad74;font-weight:700}pre .c{color:#8ea3ab}
+.cmdh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 6px;font-size:14px;color:var(--mute)}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600;font-size:15px;line-height:1.2}
+.btn:hover{background:var(--soft)}
+.btn.on{background:var(--ink);color:var(--bg)}
+.btn.sm{padding:0 12px;font-size:14px}
+.btn.ghost{border-color:var(--line)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input[type=text]{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);width:100%}
+input[type=range]{width:100%;accent-color:var(--mag);min-height:32px;margin:0}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--mag);flex:none;margin:0}
+.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.f b{color:var(--ink);font-weight:800}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-size:15px}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3.5vw,48px);align-items:start}
+.two.r{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:880px){.two,.two.r,.half{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:14px;padding:clamp(14px,2vw,22px)}
+.ctrls{display:grid;gap:14px;align-content:start}
+canvas{display:block;width:100%;height:auto;border-radius:10px}
+.pix{image-rendering:pixelated}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px 22px;margin:14px 0}
+.stat span{display:block;font-size:14px;color:var(--mute)}
+.stat b{font-size:clamp(22px,2.6vw,30px);font-weight:800;line-height:1.15}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
+.scroll{overflow-x:auto}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sub{margin-top:clamp(36px,5vw,64px)}
+hr.cut{border:0;border-top:1.5px solid var(--line);margin:clamp(32px,5vw,56px) 0}
+
+/* nav */
+.toc{display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1.5px solid var(--line);white-space:nowrap}
+.toc a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.toc a:hover{background:var(--soft)}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:9}}
+
+/* hero */
+.hero{padding-top:clamp(28px,4vw,56px)}
+.herogrid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);grid-template-areas:"a s" "b s";grid-template-rows:auto 1fr;gap:8px clamp(20px,4vw,56px);align-items:start}
+.ha{grid-area:a}.hs{grid-area:s}.hb{grid-area:b}
+@media(max-width:920px){.herogrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "s" "b";grid-template-rows:auto;row-gap:16px}}
+.keys{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px;font-size:14px;color:var(--mute)}
+.keys li{display:flex;gap:12px;align-items:center;margin:0}
+.kp{width:12px;height:9px;background:var(--mag);border-radius:2px;flex:none;margin-inline:9px}
+.kf{width:30px;height:20px;border:2px solid var(--mag);background:var(--card);border-radius:3px;flex:none}
+.ka{width:12px;height:9px;background:var(--brown);border-radius:2px;flex:none;margin-inline:9px}
+#pipe{cursor:pointer;border-radius:0}
+.stbtn{margin:8px 0 14px}
+.util{font-size:14px;color:var(--mute);margin:10px 0 0}
+
+/* map */
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:28px;align-items:start}
+@media(max-width:960px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+#mapSvg{margin-inline:auto;width:100%}
+#mapSvg svg{display:block;width:100%;height:auto}
+#mapSvg .node{cursor:pointer}
+#mapSvg .node:focus{outline:none}
+#mapSvg .node:focus-visible rect{stroke-width:4}
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:24px}
+.layer{text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);cursor:pointer}
+.layer b{display:block;font-size:16px}
+.layer span{font-size:13px;color:var(--mute);line-height:1.45;display:block;margin-top:4px}
+.layer.on{border-color:var(--mag);box-shadow:inset 0 0 0 1.5px var(--mag)}
+
+/* pixels */
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;background:var(--soft);padding:10px 12px;border-radius:8px;overflow-wrap:anywhere;margin:12px 0 0}
+.bl{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px;margin-top:10px}
+.bar{height:30px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:6px}
+.bar i.m{background:var(--mag)}
+.bar em{position:absolute;left:8px;top:0;bottom:0;display:flex;align-items:center;font-style:normal;font-size:13px;font-weight:700;color:var(--bg);mix-blend-mode:normal}
+.bar em.o{color:var(--ink)}
+.zooms{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+#csFull,.zooms{max-width:560px}
+.planes{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-top:14px}
+.planes figure canvas{border-radius:4px}
+
+/* audio */
+.cells{display:grid;gap:6px;margin-top:10px}
+.cells div{display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:13px;color:var(--mute)}
+.cells i{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:5px;font-style:normal;font-weight:800;font-size:13px;color:#fff}
+.cells i.L{background:var(--mag)}.cells i.R{background:var(--brown)}
+.cells span{width:4.5em}
+
+/* container */
+.ctn{border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--card)}
+.ctnh{background:var(--ink);color:var(--bg);padding:10px 14px}
+.ctnh b{font-size:22px;font-weight:800;margin-right:10px}
+.ctnh span{font-size:14px;opacity:.85}
+.lane{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:12px 14px;border-top:1.5px solid var(--line)}
+.lane .tg{width:5em;font-size:13px;color:var(--mute)}
+.lane .cd{font-weight:800;font-size:17px}
+.lane small{flex-basis:100%;font-size:13px;color:var(--mute);padding-left:calc(5em + 12px)}
+.ctnf{padding:8px 14px;font-size:13px;color:var(--mute);border-top:1.5px dashed var(--line)}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.chip.ok{border:1.5px solid var(--ink)}
+.chip.no{background:var(--mag);color:#fff}
+.chip.mid{background:var(--brown);color:#fff}
+
+/* compress */
+.coef{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:100%;max-width:220px;aspect-ratio:1}
+.coef i{border-radius:2px;background:var(--soft)}
+.coefs{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}
+.coefs figure{flex:1 1 150px;max-width:220px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.three{grid-template-columns:minmax(0,1fr)}}
+.mframes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.mframes{grid-template-columns:minmax(0,1fr)}}
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.cards3 .panel h3{margin-bottom:6px}
+.cards3 .panel p{font-size:15px;margin:0}
+
+/* gop */
+.gsvg{color:var(--ink)}
+.gsvg svg{display:block}
+.tab{border-collapse:collapse;font-size:14px;width:100%;min-width:420px}
+.tab th,.tab td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tab th{color:var(--mute);font-weight:600}
+.tab td:nth-child(2),.tab th:nth-child(2){text-align:left}
+.tabw{max-height:320px;overflow:auto;border-radius:10px;background:var(--card)}
+.msg{background:var(--card);border-radius:10px;padding:12px 14px;font-size:15px;min-height:48px}
+
+/* cli */
+.tokens{display:flex;flex-wrap:wrap;gap:6px;background:var(--pre);padding:14px;border-radius:12px}
+.tok{border:0;border-radius:7px;padding:8px 10px;min-height:44px;cursor:pointer;background:rgba(255,255,255,.07);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.tok.g{color:#e6efe9}.tok.i{color:#f2ad74}.tok.f{color:#ff86c2}.tok.m{color:#9edcee}.tok.o{color:#ffe08a}
+.tok.on{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px #fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend b{font-weight:800}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}}
+.fcol h4{color:var(--mute);font-weight:600;font-size:14px;margin-bottom:6px}
+.fi{background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:8px;border:2px solid transparent;font-size:14px}
+.fi b{display:block;font-size:15px}
+.fi2{display:block;margin-top:6px;padding:4px 8px;border-radius:6px;background:var(--soft);border:2px solid transparent;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.fi.on,.fi2.on{border-color:var(--mag)}
+
+/* filters */
+.fprev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center}
+@media(max-width:520px){.fprev{grid-template-columns:minmax(0,1fr)}}
+#fOut{width:auto;max-width:100%;max-height:440px;margin-inline:auto;background:#000}
+.gwrap{margin-top:16px;background:var(--card);border-radius:12px;padding:10px;color:var(--ink)}
+.gwrap svg{display:block}
+
+/* template */
+.tl{position:relative;margin-top:12px;user-select:none}
+.tr{display:grid;grid-template-columns:3.2em minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:var(--mute)}
+.trk{position:relative;height:34px;background:var(--soft);border-radius:6px;cursor:pointer}
+.blk{position:absolute;top:3px;bottom:3px;border-radius:5px;font-size:13px;color:#fff;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.phw{position:absolute;top:0;bottom:0;left:calc(3.2em + 8px);right:0;pointer-events:none}
+.ph{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--mag)}
+.vf{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px 10px;font-size:15px;margin:12px 0}
+.vf b{color:var(--mag);font-weight:800}
+.slides{display:grid;gap:8px}
+.slide{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:8px}
+.pipe2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.pipe2 span{background:var(--card);border-radius:8px;padding:6px 10px}
+.pipe2 span.k{background:var(--ink);color:var(--bg);font-weight:800}
+.pipe2 i{font-style:normal;color:var(--mute)}
+
+/* perf */
+.lanes{display:grid;grid-template-columns:5.2em minmax(0,1fr) 2.8em minmax(0,1fr) 2.8em minmax(0,1fr);gap:8px;align-items:stretch;max-width:760px}
+@media(max-width:520px){.lanes{grid-template-columns:3.4em minmax(0,1fr) 2.4em minmax(0,1fr) 2.4em minmax(0,1fr);gap:5px}.stg{font-size:13px}.stg b{font-size:15px}}
+.lanes .lbl{font-size:13px;color:var(--mute);display:flex;align-items:center}
+.stg{min-height:64px;border-radius:10px;border:2px solid var(--ink);background:var(--card);cursor:pointer;font-weight:700;font-size:14px;padding:4px}
+.stg b{display:block;font-size:17px}
+.stg.g{background:var(--brown);border-color:var(--brown);color:#fff}
+.slot{border:1.5px dashed var(--line);border-radius:10px;min-height:64px;cursor:pointer;background:transparent}
+.lk{display:grid;place-items:center;font-size:20px;color:var(--mute)}
+.lk.x{background:var(--mag);color:#fff;border-radius:10px;font-size:13px;font-weight:700;text-align:center;line-height:1.3}
+.sbar{display:flex;height:40px;border-radius:8px;overflow:hidden;background:var(--soft)}
+.sbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#fff;font-weight:700;overflow:hidden;white-space:nowrap;border-right:2px solid var(--sea)}
+.hw{display:grid;gap:8px;margin-top:10px}
+.hw div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:10px;font-size:14px;align-items:baseline}
+
+/* system */
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.col{background:var(--card);border-radius:12px;padding:10px;min-height:150px}
+.col h4{font-size:14px;margin-bottom:8px}
+.job{background:var(--soft);border-radius:8px;padding:6px 8px;font-size:13px;margin-bottom:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.job i{display:block;height:4px;background:var(--mag);border-radius:2px;margin-top:4px}
+.job.bad{box-shadow:inset 0 0 0 1.5px var(--mag)}
+.log{font-size:13px;color:var(--mute);max-height:160px;overflow:auto;background:var(--card);border-radius:10px;padding:10px 12px;margin-top:10px;list-style:none}
+.log li{margin:0 0 4px}
+.checks{columns:2 260px;column-gap:28px;padding-left:20px}
+
+/* quiz */
+.qz{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.q{background:var(--card);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.q p{margin:0;font-weight:700}
+.q .row .btn{flex:1 1 130px;font-size:14px}
+.q .ex{font-size:14px;color:var(--mute);font-weight:400}
+.q.right{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.q.wrong{box-shadow:inset 0 0 0 2.5px var(--mag)}
+
+/* roadmap */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stp{text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);cursor:pointer}
+.stp b{display:block;font-size:17px}
+.stp span{font-size:13px;color:var(--mute)}
+.stp.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stp.on span{color:var(--bg);opacity:.8}
+.tasks{list-style:none;padding:0;display:grid;gap:10px;margin-top:14px}
+.task{background:var(--card);border-radius:12px;padding:6px 14px 12px}
+.task label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;font-weight:700}
+.task pre{font-size:13px}
+
+footer.band{background:var(--pre);color:#e6efe9}
+footer a{color:#ff86c2}
+footer .mute,footer .note{color:#9fb4bb}
+.abil{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;margin:18px 0 30px}
+.abil b{display:block;font-size:20px;margin-bottom:4px}
+.refs{columns:2 300px;column-gap:32px;padding-left:20px;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="band sea hero" id="pipeline">
+  <div class="wrap herogrid">
+    <div class="ha">
+      <h1>FFmpeg 是一条可以编程的媒体流水线</h1>
+      <p class="lede">文件进来，先拆成数据包，再解码成画面和声音，经过滤镜加工，最后压缩、封装、输出。看懂这条流水线，就看懂了 FFmpeg 的大半。</p>
+      <div class="seg" id="mode" role="group" aria-label="处理模式">
+        <button class="btn on" data-v="tx" aria-pressed="true">转码</button>
+        <button class="btn" data-v="cp" aria-pressed="false">流复制 -c copy</button>
+      </div>
+      <p id="modeTxt" class="note" style="margin:12px 0 0"></p>
+    </div>
+    <div class="hb">
+      <div class="cmdh"><span>对应命令</span><button class="btn sm ghost" data-copy="heroCmd">复制</button></div>
+      <pre id="heroCmd"></pre>
+      <ul class="keys">
+        <li><i class="kp"></i><span>视频 Packet：压缩后的数据。1080p、8 Mbit/s 的视频，平均每帧约 33 KB</span></li>
+        <li><i class="ka"></i><span>音频 Packet：一帧 AAC 只有几百字节</span></li>
+        <li><i class="kf"></i><span>Frame：解码后的原始画面。1080p YUV420P 一帧约 3.1 MB，大约是 Packet 的近百倍</span></li>
+      </ul>
+    </div>
+    <div class="hs">
+      <canvas id="pipe" role="img" aria-label="FFmpeg 处理流水线动画：输入、解复用、解码、滤镜、编码、封装、输出。流复制模式下数据包绕过解码、滤镜和编码。"></canvas>
+      <div class="seg stbtn" id="stBtns" role="group" aria-label="选择环节"></div>
+      <div class="panel" id="stInfo" aria-live="polite"></div>
+      <p class="util">贯穿所有环节的还有 <code>libavutil</code>：内存管理、时间基换算、像素格式描述等通用工具。</p>
+    </div>
+  </div>
+</header>
+
+<nav class="toc scroll" aria-label="章节">
+  <a href="#pipeline">流水线</a><a href="#map">知识地图</a><a href="#pixels">像素与数据量</a><a href="#audio">音频采样</a><a href="#container">容器与编码</a><a href="#compress">压缩原理</a><a href="#gop">GOP 与时间戳</a><a href="#cli">读懂命令</a><a href="#filters">Filtergraph</a><a href="#generate">程序化生成</a><a href="#perf">硬件加速</a><a href="#system">生产系统</a><a href="#quiz">自测</a><a href="#roadmap">学习路线</a>
+</nav>
+
+<section class="band" id="map">
+  <div class="wrap">
+    <div class="hd">
+      <h2>八个模块，一条推荐主线</h2>
+      <p class="lede">箭头表示“先学这个，再学那个”。点任意模块，查看它的二级知识点和前置模块；打开推荐主线，就是文档建议的最短路径：视频基础 → FFmpeg 架构 → Filtergraph → 程序化生成。</p>
+    </div>
+    <div class="mapgrid">
+      <div>
+        <div id="mapSvg"></div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" id="mapRoute" aria-pressed="false">显示推荐主线</button><span class="note">品红色描边是所选模块的全部前置模块</span></div>
+      </div>
+      <div class="panel" id="mapInfo" aria-live="polite"></div>
+    </div>
+    <h3 style="margin-top:32px">六层思维模型：从理解媒体到构建生产系统</h3>
+    <div class="layers" id="layers"></div>
+  </div>
+</section>
+
+<section class="band sea" id="pixels">
+  <div class="wrap">
+    <div class="hd">
+      <h2>一秒未压缩的 1080p，约有 1.5 Gbit</h2>
+      <p class="lede">视频是按时间排列的图像。数据量 = 宽 × 高 × 每像素位数 × 帧率。调一调参数，看看为什么视频必须压缩，以及为什么几乎所有编码都先把 RGB 换成 YUV 4:2:0。</p>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h3>未压缩数据量计算器</h3>
+        <div class="grid3">
+          <label class="f">分辨率<select id="pRes"></select></label>
+          <label class="f">像素格式<select id="pPix"></select></label>
+          <label class="f">帧率<select id="pFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
+        </div>
+        <p class="formula" id="pForm"></p>
+        <div class="stat" id="pStat"></div>
+        <label class="f" style="margin-top:6px">压缩后的码率（H.264 常见取值）<b id="pBrv"></b><input type="range" id="pBr" min="1" max="40" value="8"></label>
+        <div id="pBars"></div>
+        <p class="note" style="margin-top:12px">像素格式里的数字：RGB24 每像素 24 bit；YUV420P 每 4 个像素共用一组色度，平均每像素 12 bit，数据量直接减半。</p>
+      </div>
+      <div>
+        <h3>色度抽样：人眼对亮度敏感，对颜色细节迟钝</h3>
+        <p class="note">拖动左图上的取景框，放大比较原图和抽样后重建的结果。红字边缘和彩色细条纹最能看出差别。</p>
+        <div class="seg" id="csMode" role="group" aria-label="抽样方式">
+          <button class="btn sm" data-v="444" aria-pressed="false">4:4:4</button>
+          <button class="btn sm" data-v="422" aria-pressed="false">4:2:2</button>
+          <button class="btn sm on" data-v="420" aria-pressed="true">4:2:0</button>
+        </div>
+        <canvas id="csFull" class="pix" width="192" height="108" tabindex="0" style="margin-top:12px;cursor:crosshair;touch-action:none" role="img" aria-label="测试图像，可拖动取景框；获得焦点后可用方向键移动"></canvas>
+        <div class="zooms">
+          <figure><canvas id="zA" class="pix" width="240" height="240"></canvas><figcaption>原图（放大 10 倍）</figcaption></figure>
+          <figure><canvas id="zB" class="pix" width="240" height="240"></canvas><figcaption id="zBc"></figcaption></figure>
+        </div>
+        <label class="chk"><input type="checkbox" id="csY"> 右图只显示亮度 Y：细节几乎都在这里</label>
+        <div class="planes" id="planes"></div>
+        <p class="note" id="csInfo"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="audio">
+  <div class="wrap">
+    <div class="hd">
+      <h2>声音是一串采样点：采得够快，才能还原</h2>
+      <p class="lede">声波是连续的，计算机只能每隔一段时间记一个数（采样），每个数也只能取有限个值（量化）。采样率必须大于信号最高频率的两倍，否则高频会“伪装”成低频，这叫混叠。</p>
+    </div>
+    <div class="two">
+      <div>
+        <canvas id="wave" role="img" aria-label="正弦信号、采样点和量化后的阶梯波形"></canvas>
+        <p class="note">细线：原始信号 · 品红圆点：采样点 · 棕色阶梯：量化后的数字信号 · 品红虚线：混叠后“听起来”的信号</p>
+        <div class="grid3" style="margin-top:10px">
+          <label class="f">信号频率 f <b id="aFv"></b><input type="range" id="aF" min="1" max="12" value="3"></label>
+          <label class="f">采样率 fs <b id="aFsv"></b><input type="range" id="aFs" min="2" max="60" value="24"></label>
+          <label class="f">量化位深 <b id="aBv"></b><input type="range" id="aB" min="2" max="8" value="3"></label>
+        </div>
+        <p class="msg" id="aMsg" aria-live="polite" style="margin-top:12px"></p>
+      </div>
+      <div class="ctrls">
+        <div class="panel">
+          <h3>为什么是 44.1 kHz 和 48 kHz</h3>
+          <p>人耳上限约 20 kHz，按采样定理至少要 40 kHz。CD 选了 44.1 kHz，视频领域通常用 48 kHz。位深决定动态范围：16 bit 约 98 dB，24 bit 约 146 dB。</p>
+          <p style="margin:0">48 kHz × 16 bit × 2 声道的 PCM 是 <b>1536 kbit/s</b>；AAC 常用 128–192 kbit/s，约为它的十分之一。</p>
+        </div>
+        <div class="panel">
+          <h3>同样的采样，两种摆法</h3>
+          <div class="seg" id="ilv" role="group" aria-label="采样排列方式">
+            <button class="btn sm on" data-v="i" aria-pressed="true">交错 Interleaved（s16）</button>
+            <button class="btn sm" data-v="p" aria-pressed="false">平面 Planar（fltp）</button>
+          </div>
+          <div class="cells" id="cells"></div>
+          <p class="note" style="margin:10px 0 0">FFmpeg 自带的 AAC 编码器只接受 fltp（浮点、平面）。输入是交错的 s16 时，libswresample 会自动转换。</p>
+        </div>
+      </div>
+    </div>
+    <div class="panel sub">
+      <h3>为什么合成后音频总比视频长一点</h3>
+      <p>AAC 每帧固定 1024 个采样，48 kHz 下是 21.333 ms；30 fps 的视频每帧 33.333 ms。两者的边界大约每 533 ms 才对齐一次，所以音频的结尾几乎总要多出一点。</p>
+      <div id="aacSvg" class="gsvg" style="margin:8px 0"></div>
+      <label class="f">视频时长 <b id="aDv"></b><input type="range" id="aD" min="1" max="60" step="0.5" value="10"></label>
+      <p class="msg" id="aacMsg" style="margin-top:10px"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band sea" id="container">
+  <div class="wrap">
+    <div class="hd">
+      <h2>MP4 是盒子，H.264 是盒子里视频的压缩方式</h2>
+      <p class="lede">容器负责组织流、时间和索引，编码负责压缩。两者独立，所以“换容器”和“换编码”是两件事。选出输入文件里有哪些流、要装进哪种容器，看看哪些流能原样复制，哪些必须重新编码。</p>
+    </div>
+    <div class="two r">
+      <div class="panel ctrls">
+        <h3>输入文件 input.mkv 里的流</h3>
+        <label class="f">视频编码<select id="cV"><option value="h264">H.264 / AVC</option><option value="hevc">H.265 / HEVC</option><option value="av1">AV1</option><option value="vp9">VP9</option><option value="prores">Apple ProRes</option></select></label>
+        <label class="f">音频编码<select id="cA"><option value="aac">AAC</option><option value="opus">Opus</option><option value="mp3">MP3</option><option value="flac">FLAC</option></select></label>
+        <label class="f">字幕<select id="cS"><option value="">无字幕</option><option value="srt" selected>SRT（纯文本）</option><option value="ass">ASS（带样式）</option></select></label>
+        <div><span class="note">目标容器</span>
+          <div class="seg" id="cT" role="group" aria-label="目标容器" style="margin-top:6px">
+            <button class="btn sm on" data-v="mp4" aria-pressed="true">MP4</button>
+            <button class="btn sm" data-v="mkv" aria-pressed="false">MKV</button>
+            <button class="btn sm" data-v="mov" aria-pressed="false">MOV</button>
+            <button class="btn sm" data-v="webm" aria-pressed="false">WebM</button>
+          </div>
+        </div>
+        <p class="note" style="margin:0">兼容性以较新的 FFmpeg（6.x 及以上）为准，播放器是否支持是另一回事。</p>
+      </div>
+      <div>
+        <div id="cBox"></div>
+        <div class="cmdh"><span>对应命令</span><button class="btn sm ghost" data-copy="cCmd">复制</button></div>
+        <pre id="cCmd"></pre>
+        <p id="cSum" style="margin-top:12px"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="compress">
+  <div class="wrap">
+    <div class="hd">
+      <h2>压缩靠两件事：丢掉看不出的细节，只记录变化</h2>
+      <p class="lede">一帧之内，相邻像素很像（空间冗余）；前后帧之间，大部分画面没动或只是平移（时间冗余）。编码器用变换 + 量化处理前者，用运动估计 + 运动补偿处理后者，最后再用熵编码把统计冗余挤掉。</p>
+    </div>
+
+    <div class="two">
+      <div>
+        <h3>帧内：8×8 DCT + 量化</h3>
+        <canvas id="dct" class="pix" width="256" height="144" style="cursor:pointer" role="img" aria-label="经过 DCT 和量化后重建的亮度图像，可点击选择 8×8 块"></canvas>
+        <div class="row" style="margin-top:8px"><label class="chk"><input type="checkbox" id="dErr"> 显示误差（越暗误差越大）</label></div>
+        <p class="note">点图像任意位置选中一个 8×8 块（品红框），右侧显示它的频率系数。</p>
+      </div>
+      <div class="ctrls">
+        <label class="f">量化参数 QP <b id="dQPv"></b><input type="range" id="dQP" min="0" max="51" value="30"></label>
+        <div class="stat" id="dStat" style="margin:0"></div>
+        <div class="coefs">
+          <figure><div class="coef" id="coA"></div><figcaption>DCT 系数：能量集中在左上角（低频）</figcaption></figure>
+          <figure><div class="coef" id="coB"></div><figcaption id="coBc">量化后：大量高频系数变成 0</figcaption></figure>
+        </div>
+        <div><span class="note">率失真曲线：横轴是需要编码的数据量（近似为非零系数占比），纵轴是 PSNR</span><div id="rd" style="margin-top:6px"></div></div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px">这里用了 H.264 的量化规律：QP 每增加 6，量化步长翻倍；高频系数还乘了更大的权重，对应“感知冗余”——人眼对高频细节不敏感。演示只处理亮度平面，数据量用非零系数个数近似。</p>
+
+    <hr class="cut">
+
+    <div class="two r">
+      <div class="ctrls">
+        <h3>帧间：运动估计与运动补偿</h3>
+        <p>P 帧不重新画整张图。编码器把当前帧切成 16×16 的块，在上一帧里找最像的位置，只记下“从哪里搬过来”（运动矢量）和“搬过来后还差多少”（残差）。</p>
+        <label class="chk"><input type="checkbox" id="mPan" checked> 镜头向左平移（整幅画面都在动）</label>
+        <div class="row"><button class="btn sm" id="mPlay">暂停</button><button class="btn sm ghost" id="mStep">下一帧</button></div>
+        <div class="stat" id="mStat" style="margin:0"></div>
+      </div>
+      <div>
+        <div class="mframes">
+          <figure><canvas id="mCur" class="pix" width="192" height="112"></canvas><figcaption>当前帧 + 运动矢量</figcaption></figure>
+          <figure><canvas id="mDiff" class="pix" width="192" height="112"></canvas><figcaption>直接与上一帧相减</figcaption></figure>
+          <figure><canvas id="mRes" class="pix" width="192" height="112"></canvas><figcaption>运动补偿后的残差</figcaption></figure>
+        </div>
+        <p class="note" style="margin-top:8px">后两张图越白，需要编码的信息越少。镜头平移时，直接相减几乎整幅都是差异，补偿之后只剩车身和边缘。</p>
+      </div>
+    </div>
+
+    <hr class="cut">
+
+    <h3>三个最常被混淆的编码参数</h3>
+    <div class="cards3">
+      <div class="panel"><h3>-crf：质量目标</h3><p>告诉编码器“要多好的画质”，复杂画面自动多给码率，简单画面少给。适合存档和点播。</p></div>
+      <div class="panel"><h3>-b:v：码率目标</h3><p>告诉编码器“每秒能用多少数据”，用于控制文件大小和带宽，常见于直播（CBR / VBR / ABR）。</p></div>
+      <div class="panel"><h3>-preset：速度与效率</h3><p>不改变目标，只决定编码器搜索得多仔细：越慢，同等画质下文件越小。默认 medium。</p></div>
+    </div>
+    <div class="two" style="margin-top:20px">
+      <div class="panel">
+        <label class="f">libx264 的 CRF <b id="crfv"></b><input type="range" id="crf" min="0" max="51" value="23"></label>
+        <div class="bl"><span>相对码率</span><div class="bar"><i class="m" id="crfBar"></i><em class="o" id="crfE"></em></div></div>
+        <p class="note" id="crfTxt" style="margin-top:10px"></p>
+      </div>
+      <div class="panel">
+        <h3>怎么判断画质够不够</h3>
+        <p><b>PSNR</b> 衡量像素误差；<b>SSIM</b> 衡量结构相似；<b>VMAF</b> 融合多种特征预测人眼感受。不能只看文件大小。</p>
+<pre>ffmpeg -i out.mp4 -i ref.mp4 -lavfi "[0:v][1:v]psnr" -f null -
+ffmpeg -i out.mp4 -i ref.mp4 -lavfi "[0:v][1:v]ssim" -f null -
+<span class="c"># 需要编译时启用 libvmaf；第一个输入是待测视频，第二个是参考</span>
+ffmpeg -i out.mp4 -i ref.mp4 -lavfi "[0:v][1:v]libvmaf" -f null -</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sea" id="gop">
+  <div class="wrap">
+    <div class="hd">
+      <h2>帧的解码顺序，不等于播放顺序</h2>
+      <p class="lede">I 帧自己就能解码；P 帧参考前面的帧；B 帧同时参考前后两帧，所以它的“后一帧”必须先解码。于是文件里 Packet 的顺序（DTS）和画面的显示顺序（PTS）就分开了。点任意一帧，把它当作剪辑起点。</p>
+    </div>
+    <div class="grid3">
+      <label class="f">GOP 长度（关键帧间隔） <b id="gGv"></b><input type="range" id="gG" min="4" max="24" value="12"></label>
+      <label class="f">连续 B 帧数 <b id="gBv"></b><input type="range" id="gB" min="0" max="3" value="2"></label>
+      <label class="f">时间基 time_base<select id="gT"><option value="15360">1/15360（MP4 常见）</option><option value="90000">1/90000（MPEG-TS）</option><option value="30">1/30（等于帧率）</option></select></label>
+    </div>
+    <h3 style="margin-top:22px">显示顺序与参考关系</h3>
+    <div class="scroll gsvg panel" id="gStrip" style="padding:6px"></div>
+    <p class="note" style="margin-top:6px">上方弧线：参考前面的帧；下方弧线：参考后面的帧。品红框：要显示所选帧必须先解码的全部帧。</p>
+    <div class="two" style="margin-top:14px">
+      <div>
+        <label class="f">剪辑起点 <b id="gCv"></b><input type="range" id="gC" min="0" max="23" value="7"></label>
+        <p class="msg" id="gCutMsg" style="margin-top:10px"></p>
+      </div>
+      <div><div class="cmdh"><span>两种剪法</span><button class="btn sm ghost" data-copy="gCutCmd">复制</button></div><pre id="gCutCmd"></pre></div>
+    </div>
+
+    <h3 class="sub" style="margin-bottom:6px">解码器的 send / receive：Packet 按 DTS 送进去，Frame 按 PTS 拿出来</h3>
+    <div class="row" style="margin-bottom:10px"><button class="btn sm" id="gSend">avcodec_send_packet() 送入下一个</button><button class="btn sm ghost" id="gReset">重置</button></div>
+    <p class="msg mono" id="gMsg" aria-live="polite" style="font-size:14px"></p>
+    <div class="scroll gsvg panel" id="gRe" style="padding:6px;margin-top:10px"></div>
+    <h3 style="margin-top:22px">ffprobe -show_packets 会看到的时间戳</h3>
+    <div class="tabw" id="gTab"></div>
+    <p class="note" style="margin-top:8px">PTS（秒）= PTS × time_base。文件通常整体平移时间戳，让第一个 DTS 从 0 开始，于是有 B 帧时 PTS 会带一帧的偏移。帧率是 30 fps，但时间戳的单位是 time_base，所以它不一定是 1/30 的整数倍。</p>
+  </div>
+</section>
+
+<section class="band" id="cli">
+  <div class="wrap">
+    <div class="hd">
+      <h2>参数写在哪里，就作用于谁</h2>
+      <p class="lede">FFmpeg 从左往右读命令：参数作用于紧跟在它后面的那个输入或输出文件。点命令里的任意一段看解释，再试试把 <code>-ss</code> 挪到不同位置。</p>
+    </div>
+    <div class="tokens" id="cliTok"></div>
+    <div class="legend"><span><b style="color:var(--ink)">全局</b></span><span><b style="color:var(--brown)">输入参数与输入</b></span><span><b style="color:var(--mag)">滤镜图</b></span><span><b>流映射 -map</b></span><span><b>输出参数与输出</b></span></div>
+    <div class="row" style="margin-top:14px"><span class="note">把 -ss 10 放在：</span>
+      <div class="seg" id="cliPos" role="group" aria-label="-ss 的位置">
+        <button class="btn sm on" data-v="in0" aria-pressed="true">-i input.mp4 之前</button>
+        <button class="btn sm" data-v="in1" aria-pressed="false">-i logo.png 之前</button>
+        <button class="btn sm" data-v="out" aria-pressed="false">output.mp4 之前</button>
+      </div>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div>
+        <div class="flow" style="margin-top:0">
+          <div class="fcol"><h4>输入</h4>
+            <div class="fi" data-k="i0"><b>#0 input.mp4</b><span class="fi2" data-k="i0v">0:v 视频</span><span class="fi2" data-k="i0a">0:a 音频</span></div>
+            <div class="fi" data-k="i1"><b>#1 logo.png</b><span class="fi2" data-k="i1v">1:v 一帧图片</span></div>
+          </div>
+          <div class="fcol"><h4>处理</h4>
+            <div class="fi" data-k="f1">[0:v] → scale → [bg]</div>
+            <div class="fi" data-k="f2">[bg] + [1:v] → overlay → [v]</div>
+            <div class="fi" data-k="pa">0:a → 不解码，原样复制</div>
+          </div>
+          <div class="fcol"><h4>输出</h4>
+            <div class="fi" data-k="oo"><b>output.mp4</b><span class="fi2" data-k="o0">#0 视频 ← [v] · libx264</span><span class="fi2" data-k="o1">#1 音频 ← 0:a · copy</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="cliExp" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sea" id="filters">
+  <div class="wrap">
+    <div class="hd">
+      <h2>滤镜不是一串命令，而是一张数据流图</h2>
+      <p class="lede">这是“横屏转竖屏”和“多素材合成”两个经典案例的工作台。每改一个选项，预览、滤镜图和 FFmpeg 命令会一起变化。逗号把滤镜连成一条链，分号分隔不同的链，方括号里的标签把链连成图。</p>
+    </div>
+    <div class="two">
+      <div>
+        <div class="fprev">
+          <figure><canvas id="fIn" width="640" height="360"></canvas><figcaption>输入 [0:v]：1920×1080 横屏</figcaption></figure>
+          <figure><canvas id="fOut" width="360" height="640"></canvas><figcaption id="fOc"></figcaption></figure>
+        </div>
+        <div class="gwrap scroll" id="fGraph"></div>
+      </div>
+      <div class="panel ctrls">
+        <div><span class="note">画幅（案例二：横屏转竖屏）</span>
+          <div class="seg" id="fAsp" role="group" aria-label="画幅处理方式" style="margin-top:6px">
+            <button class="btn sm" data-v="keep" aria-pressed="false">保持 16:9</button>
+            <button class="btn sm" data-v="crop" aria-pressed="false">9:16 中心裁剪</button>
+            <button class="btn sm" data-v="pad" aria-pressed="false">9:16 加黑边</button>
+            <button class="btn sm on" data-v="blur" aria-pressed="true">9:16 模糊背景</button>
+          </div>
+        </div>
+        <div class="grid3">
+          <label class="f">亮度 <b id="fBrv"></b><input type="range" id="fBr" min="-0.3" max="0.3" step="0.05" value="0"></label>
+          <label class="f">对比度 <b id="fCtv"></b><input type="range" id="fCt" min="0.5" max="1.8" step="0.05" value="1"></label>
+          <label class="f">饱和度 <b id="fSav"></b><input type="range" id="fSa" min="0" max="2" step="0.05" value="1.2"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="fFlip"> 水平翻转 hflip</label>
+        <div class="slide"><label class="f">文字 drawtext<input type="text" id="fText" value="夏日海岸" maxlength="16"></label><label class="f">位置<select id="fTpos"><option value="top">顶部</option><option value="bottom">底部</option></select></label></div>
+        <div class="slide"><label class="chk"><input type="checkbox" id="fLogo" checked> 叠加 Logo（第二个输入 [1:v]）</label><label class="f">角落<select id="fCorner"><option value="tr">右上</option><option value="tl">左上</option><option value="br">右下</option><option value="bl">左下</option></select></label></div>
+        <label class="chk"><input type="checkbox" id="fFade" checked> 开头淡入、结尾淡出（素材按 6 秒算）</label>
+        <div class="row"><button class="btn sm" id="fPlay">暂停</button><span class="note" id="fTime"></span></div>
+        <p class="note" style="margin:0">预览在浏览器里近似模拟这些滤镜，效果以 FFmpeg 实际输出为准。</p>
+      </div>
+    </div>
+    <div class="cmdh"><span>生成的命令（中文字体文件请换成本机路径）</span><button class="btn sm ghost" data-copy="fCmd">复制</button></div>
+    <pre id="fCmd"></pre>
+    <p class="note" style="margin-top:10px">滤镜图要经过 shell、filtergraph、滤镜参数三层解析，文字里有冒号、逗号、引号时很容易出错。复杂文案建议写进文件，用 <code>drawtext=textfile=title.txt</code> 读取。</p>
+  </div>
+</section>
+
+<section class="band" id="generate">
+  <div class="wrap">
+    <div class="hd">
+      <h2>视频 = 素材 + 时间 + 规则：V = F(M, T, C, E)</h2>
+      <p class="lede">程序化生成的核心，是把视频看成由素材、时间安排、处理配置和输出环境共同决定的产物。同一个模板，换一组数据就是一条新视频。下面是案例三“图片自动生成视频”的模板。</p>
+    </div>
+    <div class="two">
+      <div>
+        <canvas id="tpPrev" width="640" height="360" role="img" aria-label="模板渲染预览：图片轮播、Ken Burns 缩放、转场和字幕"></canvas>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="tpPlay">暂停</button><span class="note" id="tpTime"></span></div>
+        <div class="tl" id="tpTl"></div>
+        <p class="formula" id="tpForm"></p>
+        <div class="vf" id="tpVF"></div>
+      </div>
+      <div class="panel ctrls">
+        <div><span class="note">同一模板，三组数据（示例文案）</span>
+          <div class="seg" id="tpData" role="group" aria-label="数据集" style="margin-top:6px">
+            <button class="btn sm on" data-v="0" aria-pressed="true">旅行相册</button>
+            <button class="btn sm" data-v="1" aria-pressed="false">产品介绍</button>
+            <button class="btn sm" data-v="2" aria-pressed="false">知识卡片</button>
+          </div>
+        </div>
+        <label class="f">标题<input type="text" id="tpTitle" maxlength="14"></label>
+        <div class="slides" id="tpSlides"></div>
+        <div class="grid3">
+          <label class="f">每张时长 d <b id="tpDv"></b><input type="range" id="tpD" min="2" max="6" step="0.5" value="4"></label>
+          <label class="f">转场时长 t <b id="tpTv"></b><input type="range" id="tpT" min="0" max="1.5" step="0.1" value="0.8"></label>
+          <label class="f">转场 xfade<select id="tpType"><option value="fade">fade 淡化</option><option value="slideleft">slideleft 推移</option><option value="wipeleft">wipeleft 擦除</option><option value="circleopen">circleopen 圆形展开</option></select></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="tpKb" checked> Ken Burns 动效（zoompan 缓慢推拉）</label>
+        <label class="chk"><input type="checkbox" id="tpBgm" checked> 背景音乐（淡入淡出、截到视频长度）</label>
+      </div>
+    </div>
+    <div class="half" style="margin-top:20px">
+      <div><div class="cmdh"><span>模板配置（JSON）</span><button class="btn sm ghost" data-copy="tpJson">复制</button></div><pre id="tpJson" style="max-height:340px"></pre></div>
+      <div><div class="cmdh"><span>渲染命令</span><button class="btn sm ghost" data-copy="tpCmd">复制</button></div><pre id="tpCmd" style="max-height:340px"></pre></div>
+    </div>
+    <p class="note" style="margin-top:10px">示意命令，假设图片是 16:9。xfade 要求两路输入的分辨率、帧率和像素格式一致，所以每张图都先统一成 1920×1080、30 fps、yuv420p。</p>
+    <h3 class="sub">延伸：把文章自动变成视频</h3>
+    <div class="pipe2"><span>文章 / 知识点</span><i>→</i><span>大语言模型写脚本</span><i>→</i><span>章节拆分</span><i>→</i><span>图片 / 视频素材匹配</span><i>→</i><span>TTS 配音</span><i>→</i><span>ASR 校对字幕</span><i>→</i><span>模板渲染</span><i>→</i><span class="k">FFmpeg 合成与编码</span></div>
+    <p class="note" style="margin-top:10px">Blender、Python、AI 图像与视频生成负责“造素材”，FFmpeg 负责统一的后期处理和交付。它们是组合关系，不是替代关系。</p>
+  </div>
+</section>
+
+<section class="band sea" id="perf">
+  <div class="wrap">
+    <div class="hd">
+      <h2>GPU 有多快，要看整条数据路径</h2>
+      <p class="lede">文档里的例子：解码 10 秒、滤镜 20 秒、编码 30 秒。只把编码提速一倍，总时间从 60 秒变成 45 秒，而不是 30 秒。点下面的环节，把它在 CPU 和 GPU 之间来回搬，看总耗时怎么变。</p>
+    </div>
+    <div class="row" style="margin-bottom:14px">
+      <div class="seg" id="hwPre" role="group" aria-label="预设方案"></div>
+      <label class="chk"><input type="checkbox" id="hwX2"> 编码器速度 ×2</label>
+    </div>
+    <div class="lanes" id="hwLanes"></div>
+    <div style="margin-top:20px">
+      <div class="bl"><span>全 CPU</span><div class="sbar" id="hwBase"></div></div>
+      <div class="bl"><span>当前方案</span><div class="sbar" id="hwBar"></div></div>
+    </div>
+    <p class="msg" id="hwMsg" style="margin-top:14px"></p>
+    <p class="note">示例数字：CPU 耗时来自文档中的例子；GPU 耗时和每次未压缩帧在内存与显存之间拷贝的 6 秒是假设值，只用来说明结构。压缩后的 Packet 很小，上传下载几乎不花时间，贵的是 Frame 的来回拷贝。</p>
+    <div class="two" style="margin-top:14px">
+      <div><div class="cmdh"><span>对应命令（NVIDIA 示例）</span><button class="btn sm ghost" data-copy="hwCmd">复制</button></div><pre id="hwCmd"></pre></div>
+      <div>
+        <h3 style="margin-top:14px">各平台的硬件加速</h3>
+        <div class="hw">
+          <div><b>Apple</b><span>VideoToolbox · <code>-hwaccel videotoolbox</code> · <code>h264_videotoolbox</code> <code>hevc_videotoolbox</code></span></div>
+          <div><b>NVIDIA</b><span>NVDEC / NVENC · <code>-hwaccel cuda</code> · <code>h264_nvenc</code> <code>hevc_nvenc</code> <code>av1_nvenc</code></span></div>
+          <div><b>Intel</b><span>Quick Sync · <code>-hwaccel qsv</code> · <code>h264_qsv</code> <code>hevc_qsv</code></span></div>
+          <div><b>Linux 通用</b><span>VAAPI · <code>-hwaccel vaapi</code> · <code>h264_vaapi</code></span></div>
+          <div><b>AMD</b><span>AMF · <code>h264_amf</code> <code>hevc_amf</code></span></div>
+          <div><b>Windows</b><span>D3D11VA / DXVA2 · <code>-hwaccel d3d11va</code>（解码）</span></div>
+        </div>
+        <p class="note" style="margin-top:10px">硬件编码器的画质控制参数、支持的像素格式和 Profile 各不相同，同样的 CRF 思路在不同编码器上要换成不同的参数。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="system">
+  <div class="wrap">
+    <div class="hd">
+      <h2>从一条命令到一个视频工厂</h2>
+      <p class="lede">生产系统把 FFmpeg 当成 Worker：任务进队列，Worker 按并发上限领取，跑完 ffmpeg 再用 ffprobe 校验，失败就重试，多次失败进入人工处理。提交几个任务试试。</p>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn" id="jbSubmit">提交 5 个任务</button>
+      <button class="btn ghost" id="jbClear">清空</button>
+      <label class="f" style="min-width:200px">Worker 并发上限 <b id="jbCv"></b><input type="range" id="jbC" min="1" max="4" value="2"></label>
+      <label class="chk"><input type="checkbox" id="jbBad" checked> 混入一个坏文件</label>
+    </div>
+    <div class="board" id="jbBoard"></div>
+    <ul class="log" id="jbLog" aria-live="polite"></ul>
+    <div class="two" style="margin-top:28px">
+      <div>
+        <div class="cmdh"><span>用 Python 调用 FFmpeg 的骨架</span><button class="btn sm ghost" data-copy="pyCode">复制</button></div>
+<pre id="pyCode">import json, subprocess
+
+def probe(path):
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", path],
+        capture_output=True, text=True, timeout=60, check=True)
+    return json.loads(r.stdout)
+
+def render(src, logo, out, on_progress):
+    args = ["ffmpeg", "-y", "-v", "error", "-i", src, "-i", logo,
+            "-filter_complex", "[0:v][1:v]overlay=W-w-24:24[v]",
+            "-map", "[v]", "-map", "0:a?",
+            "-c:v", "libx264", "-crf", "20", "-c:a", "aac",
+            "-progress", "pipe:1", "-nostats", out]
+    with open(out + ".log", "w") as log:
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=log, text=True)
+        for line in p.stdout:              # key=value，每隔一段时间一组
+            if line.startswith("out_time_ms="):
+                on_progress(int(line.split("=")[1]) / 1e6)   # 单位其实是微秒
+        code = p.wait()
+    if code != 0:
+        raise RuntimeError(f"ffmpeg 退出码 {code}，详见 {out}.log")
+
+def validate(out, want_w, want_h):
+    info = probe(out)
+    v = next(s for s in info["streams"] if s["codec_type"] == "video")
+    a = next(s for s in info["streams"] if s["codec_type"] == "audio")
+    assert v["codec_name"] == "h264" and v["pix_fmt"] == "yuv420p"
+    assert (v["width"], v["height"]) == (want_w, want_h)
+    assert abs(float(v["duration"]) - float(a["duration"])) &lt; 0.1  # 音画时长差</pre>
+      </div>
+      <div class="ctrls">
+        <div class="panel">
+          <h3>进程调用要点</h3>
+          <ul style="margin:0">
+            <li>参数用列表传，不拼 shell 字符串，避免注入。</li>
+            <li>stdout 读进度，stderr 写日志文件，避免管道写满卡死。</li>
+            <li>检查退出码；设置超时，超时后终止进程并清理临时文件。</li>
+            <li>每个任务一个独立临时目录，限制文件大小和处理时长。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>校验清单</h3>
+          <ul class="checks" style="margin:0">
+            <li>文件完整、能被 ffprobe 打开</li><li>视频 / 音频编码符合要求</li><li>分辨率与帧率</li><li>音画时长差</li><li>字幕存在且时间正确</li><li>文件大小在范围内</li><li>PSNR / SSIM / VMAF 抽检</li><li>目标播放器能播</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>安全与合规</h3>
+          <p style="margin-bottom:8px">用户上传的媒体是不可信输入，解码器要及时更新。FFmpeg 默认是 LGPL；启用 libx264 等 GPL 组件后整个构建变成 GPL。项目授权、外部编码库授权、编码标准专利是三件不同的事，商用前按实际构建核查。</p>
+          <p class="note" style="margin:0">部署前记下环境：<code>ffmpeg -version</code> <code>ffmpeg -encoders</code> <code>ffmpeg -filters</code> <code>ffmpeg -hwaccels</code>。不同机器上的 FFmpeg 功能并不相同。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sea" id="quiz">
+  <div class="wrap">
+    <div class="hd">
+      <h2>自测：这一步需要重新编码视频吗？</h2>
+      <p class="lede">七条原理里最实用的两条：媒体处理本质上是数据变换；容器和编码是两个独立维度。能流复制就不要重编码，因为重编码既慢又会再损失画质。</p>
+      <p class="big" id="qzScore" aria-live="polite"></p>
+    </div>
+    <div class="qz" id="qz"></div>
+  </div>
+</section>
+
+<section class="band" id="roadmap">
+  <div class="wrap">
+    <div class="hd">
+      <h2>四个阶段的研究路线</h2>
+      <p class="lede">按理解视频 → 掌握处理 → 程序化生成 → 生产系统推进，而不是按命令参数的顺序学。勾选的进度保存在这台设备的浏览器里。</p>
+    </div>
+    <div class="steps" id="rdSteps"></div>
+    <div id="rdBody" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <h2 style="max-width:none">不要背命令，把 FFmpeg 当成可编程的多媒体引擎</h2>
+    <div class="abil">
+      <div><b>理解数据</b><span class="mute">看懂视频文件内部的数据结构、编码和时间信息。</span></div>
+      <div><b>组合处理</b><span class="mute">熟练使用 Filtergraph，把图片、视频、音频和字幕组合起来。</span></div>
+      <div><b>程序化生产</b><span class="mute">把视频生成变成可配置、可批量、可复用的工程流程。</span></div>
+    </div>
+    <h3>继续阅读</h3>
+    <ul class="refs">
+      <li><a href="https://ffmpeg.org/ffmpeg.html">ffmpeg 命令行文档</a>：输入输出、Stream Mapping、参数作用域</li>
+      <li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg Filters</a>：滤镜、Filtergraph、Timeline</li>
+      <li><a href="https://ffmpeg.org/ffmpeg-codecs.html">FFmpeg Codecs</a>与<a href="https://ffmpeg.org/ffmpeg-formats.html">Formats</a></li>
+      <li><a href="https://ffmpeg.org/ffprobe.html">ffprobe</a>：流、帧和 Packet 分析</li>
+      <li><a href="https://ffmpeg.org/doxygen/trunk/">Doxygen API</a>：C 接口与内部结构</li>
+      <li><a href="https://trac.ffmpeg.org/wiki">FFmpeg Wiki</a>：H.264 编码指南等社区实践</li>
+      <li><a href="https://github.com/Netflix/vmaf">Netflix VMAF</a>：感知质量评价</li>
+      <li>Charles Poynton《Digital Video and HD》：数字视频与色彩</li>
+      <li>Iain Richardson《The H.264 Advanced Video Compression Standard》</li>
+      <li>Wiegand 等 2003《Overview of the H.264/AVC Video Coding Standard》</li>
+    </ul>
+    <p class="note" style="margin-top:20px">依据知识库笔记《FFmpeg 研究专题知识架构》制作。软件版本、标准状态和编码器支持会变化，以官方文档为准。</p>
+  </div>
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FF='Overpass,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+const P={};const TF=[];
+function pal(){const d=document.createElement('i');d.style.display='none';document.body.appendChild(d);for(const k of['ink','mute','brown','mag','card','sea','bg','line']){d.style.color='var(--'+k+')';P[k]=getComputedStyle(d).color}d.remove()}
+pal();
+const onTheme=f=>TF.push(f);
+const reTheme=()=>{pal();for(const f of TF){try{f()}catch(e){console.error(e)}}};
+new MutationObserver(reTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',reTheme);
+const AN=[];const VIO=new IntersectionObserver(es=>{for(const e of es)e.target._v=e.isIntersecting},{rootMargin:'80px'});
+function anim(el,fn){el._v=false;VIO.observe(el);AN.push([el,fn])}
+let LAST=0;function LOOP(t){const dt=LAST?Math.min(.05,(t-LAST)/1000):0;LAST=t;for(const[el,fn]of AN)if(el._v){try{fn(dt)}catch(e){console.error(e)}}requestAnimationFrame(LOOP)}
+requestAnimationFrame(LOOP);
+function fit(cv,h){const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth||300;cv.style.height=h+'px';cv.width=Math.round(w*d);cv.height=Math.round(h*d);const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return[w,h,c]}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx=(v,n)=>(+v).toFixed(n);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;const el=$(b.dataset.copy);if(!el)return;const done=m=>{b.textContent=m;setTimeout(()=>{b.textContent='复制'},1500)};try{navigator.clipboard.writeText(el.textContent).then(()=>done('已复制'),()=>done('请手动选择'))}catch(err){done('请手动选择')}});
+function seg(el,cb){el.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b||!el.contains(b))return;for(const x of el.querySelectorAll('button[data-v]')){const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}cb(b.dataset.v)})}
+function setSeg(el,v){for(const x of el.querySelectorAll('button[data-v]')){const on=x.dataset.v===String(v);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}}
+/* 一个可重复绘制的风景：用于滤镜预览、DCT 和运动估计演示 */
+function scene(c,w,h,t,pan){
+  pan=Math.round(pan||0);
+  const g=c.createLinearGradient(0,0,0,h*.75);g.addColorStop(0,'#2d6cc0');g.addColorStop(1,'#cfeaf3');c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.fillStyle='#ffd447';c.beginPath();c.arc(w*.8,h*.2,h*.085,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.92)';
+  for(let i=0;i<3;i++){const L=1.3*w,x=(((i*.43*w+t*.025*w-pan*.25)%L)+L)%L-.15*w,y=h*(.12+i*.07);c.beginPath();c.ellipse(x,y,w*.05,h*.035,0,0,7);c.ellipse(x+w*.04,y-h*.02,w*.04,h*.04,0,0,7);c.ellipse(x+w*.08,y,w*.045,h*.03,0,0,7);c.fill()}
+  const R=(off,base,amp,f1,f2,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,h);for(let x=0;x<=w;x+=2){const X=(x+off)/w*6.2832;c.lineTo(x,h*(base-amp*(.6*Math.sin(X*f1)+.4*Math.sin(X*f2+1.3))))}c.lineTo(w,h);c.closePath();c.fill()};
+  R(Math.round(pan*.5),.5,.1,1,3,'#8aa6c1');R(pan,.62,.08,2,5,'#4e7d55');
+  c.fillStyle='#7c9a45';c.fillRect(0,h*.72,w,h*.28);
+  for(let i=0;i<6;i++){const x0=((i*w/6+w*.05-pan)%w+w)%w;for(const x of[x0,x0-w]){c.fillStyle='#5b3a1e';c.fillRect(x-w*.006,h*.64,w*.012,h*.1);c.fillStyle='#2f5f36';c.beginPath();c.arc(x,h*.62,h*.06,0,7);c.fill()}}
+  c.fillStyle='#3a3f46';c.fillRect(0,h*.8,w,h*.13);c.fillStyle='#f3efe2';
+  for(let i=0;i<8;i++){const x0=((i*w/8-pan)%w+w)%w;c.fillRect(x0,h*.86,w*.05,h*.012);c.fillRect(x0-w,h*.86,w*.05,h*.012)}
+  const L=1.4*w,cx=(((t*.15*w-pan+.2*w)%L)+L)%L-.2*w,cy=h*.83,cw=w*.13,ch=h*.065;
+  c.fillStyle='#d8322b';c.fillRect(cx,cy-ch,cw,ch);c.fillRect(cx+cw*.2,cy-ch*1.7,cw*.55,ch*.8);
+  c.fillStyle='#cfe8f2';c.fillRect(cx+cw*.27,cy-ch*1.55,cw*.18,ch*.55);c.fillRect(cx+cw*.5,cy-ch*1.55,cw*.18,ch*.55);
+  c.fillStyle='#16181b';c.beginPath();c.arc(cx+cw*.22,cy,ch*.42,0,7);c.fill();c.beginPath();c.arc(cx+cw*.78,cy,ch*.42,0,7);c.fill();
+}
+</script>
+
+<script>
+{/* 流水线 */
+const ST=[
+{n:'输入',sh:'input.mkv',lib:'文件 · 设备 · 网络流',d:'可以是本地文件，也可以是摄像头等采集设备（由 libavdevice 抽象），或 HTTP、RTMP、HLS 等网络流。',st:'',cli:'-i input.mkv'},
+{n:'解复用',sh:'avformat',lib:'libavformat · Demuxer',d:'识别容器格式，把交织存放的音视频数据拆成独立的流，按顺序读出一个个 Packet，并带上时间戳。',st:'AVFormatContext · AVStream · AVPacket',cli:'ffprobe -show_streams input.mkv'},
+{n:'解码',sh:'avcodec',lib:'libavcodec · Decoder',d:'把压缩的 Packet 还原成未压缩的 Frame：视频是像素平面，音频是采样点。接口是 send/receive 模型：avcodec_send_packet() 送进去，avcodec_receive_frame() 取出来，两边的节奏可以不同。',st:'AVCodec · AVCodecContext · AVFrame',cli:'通常按流的编码自动选择解码器'},
+{n:'滤镜',sh:'avfilter',lib:'libavfilter · libswscale · libswresample',d:'在 Frame 上做加工：缩放、裁剪、调色、叠加、字幕、混音。多个滤镜可以连成 Filtergraph。分辨率和像素格式转换由 libswscale 完成，采样率和声道转换由 libswresample 完成。',st:'AVFilterGraph · buffersrc · buffersink',cli:'-vf · -af · -filter_complex'},
+{n:'编码',sh:'avcodec',lib:'libavcodec · Encoder',d:'把处理后的 Frame 重新压缩成 Packet。选编码器（libx264、h264_videotoolbox……）和质量参数（CRF、码率、preset）就在这一步。',st:'avcodec_send_frame() → avcodec_receive_packet()',cli:'-c:v libx264 -crf 20 -preset medium'},
+{n:'封装',sh:'avformat',lib:'libavformat · Muxer',d:'按时间把音视频 Packet 交织写入容器，并写好索引和元数据。MP4 加上 -movflags +faststart 会把索引（moov）移到文件开头，方便边下载边播放。',st:'avformat_write_header() · av_interleaved_write_frame()',cli:'-movflags +faststart'},
+{n:'输出',sh:'output.mp4',lib:'文件 · 推流 · 切片',d:'写入本地文件，或推送到 RTMP 服务器，或切成 HLS / DASH 分片。',st:'',cli:'output.mp4'}];
+const CMD={tx:'ffmpeg -i input.mkv -vf "scale=1280:-2" \\\n  -c:v libx264 -crf 20 -c:a aac -b:a 192k output.mp4',cp:'ffmpeg -i input.mkv -c copy output.mp4'};
+const TXT={tx:'完整走一遍：解码 → 滤镜 → 重新编码。可以改动画面和声音，但耗时，每次有损编码还会再损失一点画质。',cp:'只换容器：Packet 原样搬运，跳过解码、滤镜和编码。速度接近读写磁盘，画质零损失，但不能改动画面。'};
+const cv=$('pipe');let W=0,H=0,c=null,vert=false,S=[],PT=[],PC=[],LT=[],LC=[],CON=[],mode='tx',sel=2,toks=[],acc=0,seq=0;const hot=[0,0,0,0,0,0,0];
+const plen=Q=>{const L=[0];for(let i=1;i<Q.length;i++)L.push(L[i-1]+Math.hypot(Q[i].x-Q[i-1].x,Q[i].y-Q[i-1].y));return L};
+const at=(Q,L,d)=>{let i=1;while(i<L.length-1&&L[i]<d)i++;const t=Math.max(0,Math.min(1,(d-L[i-1])/((L[i]-L[i-1])||1)));return{x:Q[i-1].x+(Q[i].x-Q[i-1].x)*t,y:Q[i-1].y+(Q[i].y-Q[i-1].y)*t}};
+function staticToks(){toks=Array.from({length:12},(_,i)=>({u:(i+.5)/12,k:i%3===2?'a':'v',m:mode}))}
+function lay(){
+  vert=cv.clientWidth<560;
+  [W,H,c]=fit(cv,vert?600:Math.round(Math.min(380,Math.max(300,cv.clientWidth*.42))));
+  if(vert){const x=Math.round(W*.46);S=ST.map((s,i)=>({x,y:Math.round(40+i*(H-80)/6)}))}
+  else{const m=60,y=H-118;S=ST.map((s,i)=>({x:Math.round(m+i*(W-2*m)/6),y}))}
+  const o=vert?{x:Math.round(W*.4),y:0}:{x:0,y:-Math.round(H*.42)};
+  PT=S.slice();PC=[S[0],S[1],{x:S[1].x+o.x,y:S[1].y+o.y},{x:S[5].x+o.x,y:S[5].y+o.y},S[5],S[6]];
+  LT=plen(PT);LC=plen(PC);
+  CON=[];const ring=(cx,cy,R,j)=>{const p=new Path2D();for(let a=0;a<=72;a++){const t=a/72*Math.PI*2,r=R*(1+.1*Math.sin(3*t+j)+.05*Math.sin(5*t+2*j));const x=cx+r*Math.cos(t),y=cy+r*.7*Math.sin(t);a?p.lineTo(x,y):p.moveTo(x,y)}p.closePath();return p};
+  for(let k=1;k<7;k++){CON.push(ring(W*.08,H*.12,k*24,k*.7));CON.push(ring(W*.94,H*.96,k*30,k*.5))}
+  if(RM)staticToks();
+}
+function rr(x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)}
+function line(Q){c.beginPath();Q.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.stroke()}
+function draw(){
+  if(!c)return;c.clearRect(0,0,W,H);
+  c.lineWidth=1;c.strokeStyle=P.brown;c.globalAlpha=.28;for(const p of CON)c.stroke(p);c.globalAlpha=1;
+  c.lineCap='round';c.lineJoin='round';c.lineWidth=3;c.strokeStyle=P.ink;
+  c.globalAlpha=.6;line(PT.slice(0,2));line(PT.slice(5));c.globalAlpha=mode==='tx'?.6:.16;line(PT.slice(1,6));
+  c.setLineDash([9,7]);c.strokeStyle=P.mag;c.globalAlpha=mode==='cp'?1:.3;line(PC.slice(1,5));c.setLineDash([]);
+  const mid={x:(PC[2].x+PC[3].x)/2,y:(PC[2].y+PC[3].y)/2},lbl=vert?'-c copy':'-c copy：Packet 原样搬运';
+  c.font='700 14px '+FF;c.textAlign='center';c.textBaseline='middle';const tw=c.measureText(lbl).width+16;
+  c.globalAlpha=mode==='cp'?1:.55;c.fillStyle=P.sea;c.fillRect(mid.x-tw/2,mid.y-12,tw,24);c.fillStyle=P.mag;c.fillText(lbl,mid.x,mid.y);c.globalAlpha=1;
+  const Z=[[1,2,'Packet'],[2,4,vert?'Frame':'Frame（未压缩）'],[4,5,'Packet']];
+  c.strokeStyle=P.brown;c.fillStyle=P.brown;c.lineWidth=1.5;c.font='600 13px '+FF;
+  for(const[a,b,t]of Z){c.globalAlpha=mode==='cp'&&a===2?.3:1;
+    if(vert){const x=S[a].x+30,y1=S[a].y+20,y2=S[b].y-20;c.beginPath();c.moveTo(x-5,y1);c.lineTo(x,y1);c.lineTo(x,y2);c.lineTo(x-5,y2);c.stroke();c.textAlign='left';c.textBaseline='middle';c.fillText(t,x+8,(y1+y2)/2)}
+    else{const y=S[a].y+70,x1=S[a].x+20,x2=S[b].x-20;c.beginPath();c.moveTo(x1,y-5);c.lineTo(x1,y);c.lineTo(x2,y);c.lineTo(x2,y-5);c.stroke();c.textAlign='center';c.textBaseline='top';c.fillText(t,(x1+x2)/2,y+6)}}
+  c.globalAlpha=1;
+  for(const t of toks){const tx=t.m==='tx',Q=tx?PT:PC,L=tx?LT:LC,d=t.u*L[L.length-1],p=at(Q,L,d),col=t.k==='v'?P.mag:P.brown;
+    if(tx&&d>L[2]&&d<L[4]){const fw=t.k==='v'?32:30,fh=t.k==='v'?22:16;c.fillStyle=P.card;rr(p.x-fw/2,p.y-fh/2,fw,fh,3);c.fill();c.lineWidth=d>L[3]?3:1.5;c.strokeStyle=col;c.stroke();
+      c.lineWidth=1;c.globalAlpha=.55;c.beginPath();
+      if(t.k==='v'){for(let i=1;i<4;i++){c.moveTo(p.x-fw/2+i*fw/4,p.y-fh/2);c.lineTo(p.x-fw/2+i*fw/4,p.y+fh/2)}c.moveTo(p.x-fw/2,p.y);c.lineTo(p.x+fw/2,p.y)}
+      else{for(let i=0;i<=fw-8;i++){const x=p.x-fw/2+4+i,y=p.y+Math.sin(i*.7)*fh*.28;i?c.lineTo(x,y):c.moveTo(x,y)}}
+      c.stroke();c.globalAlpha=1}
+    else{c.fillStyle=col;rr(p.x-6,p.y-4.5,12,9,2);c.fill()}}
+  S.forEach((p,i)=>{const sk=mode==='cp'&&i>=2&&i<=4;
+    if(hot[i]>.02&&!sk){c.globalAlpha=hot[i]*.3;c.fillStyle=P.mag;c.beginPath();c.arc(p.x,p.y,22,0,7);c.fill()}
+    c.globalAlpha=sk?.35:1;c.fillStyle=P.card;c.beginPath();c.arc(p.x,p.y,15,0,7);c.fill();c.lineWidth=i===sel?4:2.5;c.strokeStyle=i===sel?P.mag:P.ink;c.stroke();
+    c.textBaseline='middle';c.fillStyle=P.ink;c.font='800 15px '+FF;
+    if(vert){c.textAlign='right';c.fillText(ST[i].n,p.x-26,p.y-9);c.fillStyle=P.mute;c.font='13px '+FF;c.fillText(ST[i].sh,p.x-26,p.y+10)}
+    else{c.textAlign='center';c.fillText(ST[i].n,p.x,p.y+31);c.fillStyle=P.mute;c.font='13px '+FF;c.fillText(ST[i].sh,p.x,p.y+50)}
+    c.globalAlpha=1});
+}
+function step(dt){
+  acc+=dt;if(acc>.42){acc=0;seq++;toks.push({u:0,k:seq%3===0?'a':'v',m:mode})}
+  for(const t of toks){const L=t.m==='tx'?LT:LC;t.u+=dt*95/L[L.length-1]}
+  toks=toks.filter(t=>t.u<1);
+  for(let i=0;i<7;i++)hot[i]=Math.max(0,hot[i]-dt*4.5);
+  const MAPC=[0,1,-1,-1,5,6];
+  for(const t of toks){const tx=t.m==='tx',L=tx?LT:LC,d=t.u*L[L.length-1];for(let v=0;v<L.length;v++){if(Math.abs(d-L[v])<5){const s=tx?v:MAPC[v];if(s>=0)hot[s]=1}}}
+  draw();
+}
+function pick(i){sel=i;const s=ST[i];
+  $('stInfo').innerHTML=`<h3>${s.n} <span class="mute">· ${s.lib}</span></h3><p>${s.d}</p>${s.st?`<p class="note" style="margin-bottom:6px">核心结构：<code>${s.st}</code></p>`:''}<p class="note" style="margin:0">相关命令：<code>${s.cli}</code></p>`;
+  for(const b of $('stBtns').children){const on=+b.dataset.i===i;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  draw()}
+$('stBtns').innerHTML=ST.map((s,i)=>`<button class="btn sm ghost" data-i="${i}" aria-pressed="false">${s.n}</button>`).join('');
+$('stBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)});
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;S.forEach((p,i)=>{const hit=vert?(Math.abs(y-p.y)<26&&x>p.x-130&&x<p.x+26):(Math.abs(x-p.x)<42&&y>p.y-24&&y<p.y+60);if(hit)pick(i)})});
+function setMode(m){mode=m;$('heroCmd').textContent=CMD[m];$('modeTxt').textContent=TXT[m];if(m==='cp'&&sel>=2&&sel<=4)pick(1);if(RM)staticToks();draw()}
+seg($('mode'),setMode);
+const ro=new ResizeObserver(()=>{lay();draw()});ro.observe(cv);
+anim(cv,dt=>{if(!RM&&c)step(dt)});
+onTheme(draw);
+setMode('tx');pick(2);
+}
+</script>
+
+<script>
+{/* 知识地图 */
+const MODS=[
+{id:'m1',n:'数字音视频基础',q:'计算机如何表示视频和声音？',v:'理解一切操作的底层原理',p:'最高',sub:['数字图像：像素、分辨率、位深度、RGB 与 YUV、像素格式、色度抽样','数字视频：帧与帧率（CFR / VFR）、逐行与隔行、SAR / DAR、Time Base、PTS / DTS','数字音频：采样率、量化、声道、PCM、Interleaved / Planar','信号处理：采样定理、奈奎斯特频率、傅里叶变换、卷积与滤波'],go:'#pixels'},
+{id:'m2',n:'媒体格式与封装',q:'音视频数据如何组织和传输？',v:'掌握文件结构和媒体兼容性',p:'最高',sub:['容器：MP4、MOV、MKV、WebM、MPEG-TS、FLV；Box / Atom、Track、索引','流：视频流、音频流、字幕流、多音轨、Stream Mapping','数据包：Packet 与 Frame、时间戳、Extradata','封装：Demuxer、Muxer、Stream Copy、Remux','传输协议：HTTP、RTMP、RTSP、RTP、HLS、MPEG-DASH'],go:'#container'},
+{id:'m3',n:'编码与压缩',q:'如何减少数据量并保持画质？',v:'掌握转码与输出质量',p:'最高',sub:['压缩理论：空间、时间、统计、感知冗余；无损与有损；率失真','编码原理：帧内 / 帧间预测、运动估计与补偿、DCT、量化、熵编码、环路滤波','关键帧体系：I / P / B / IDR、GOP、参考帧','标准：H.264、HEVC、AV1、VVC，以及 VP9、MPEG-2','参数：CBR / VBR / ABR、CRF、Preset、Tune、Profile、Level','质量评价：PSNR、SSIM、MS-SSIM、VMAF、主观评价'],go:'#compress'},
+{id:'m4',n:'FFmpeg 软件架构',q:'FFmpeg 如何完成媒体处理？',v:'建立整体技术认知',p:'最高',sub:['工具：ffmpeg、ffprobe、ffplay','库：libavformat、libavcodec、libavfilter、libavutil、libswscale、libswresample、libavdevice','处理模型：Input → Stream → Packet → Decoder → Frame → Filter → Encoder → Muxer','命令行：参数作用域、输入索引、Stream Mapping、多输入多输出','C API：send / receive 编解码模型、资源释放、错误码'],go:'#pipeline'},
+{id:'m5',n:'视频编辑与滤镜',q:'如何修改视频画面和声音？',v:'掌握核心编辑能力',p:'最高',sub:['剪辑：截取、分段、拼接、变速、倒放、冻结帧、循环','画面变换：scale、crop、pad、rotate、flip、fps、setsar / setdar','增强：亮度、对比度、饱和度、曲线、LUT、锐化、降噪','叠加：overlay、hstack / vstack、blend、alpha、画中画','转场：fade、xfade、wipe、slide','字幕与文字：SRT、ASS、drawtext、烧录字幕','音频：volume、afade、amix、atempo、loudnorm、afftdn','Filtergraph：链、标签、多输入多输出、framesync、转义'],go:'#filters'},
+{id:'m6',n:'视频生成与合成',q:'如何从素材生成完整视频？',v:'直接满足视频创作目的',p:'最高',sub:['生成基础：画布、时长、帧率、背景、时间线','图片生成视频：图片序列、Ken Burns、zoompan、转场','文字生成视频：标题动画、滚动字幕、信息卡片','音频驱动：波形、频谱可视化、节奏驱动','素材合成：多段组合、Logo、绿幕抠像、透明通道','程序化：参数化模板、批量、多语言、数据驱动渲染','结合：Blender、Python、AI 图像 / 视频、TTS、ASR、大语言模型'],go:'#generate'},
+{id:'m7',n:'性能与硬件加速',q:'如何提高速度和资源利用率？',v:'处理大型任务和批量工作',p:'高',sub:['CPU：多线程（frame / slice threading）、SIMD、缓存与内存带宽','GPU：硬件解码 / 编码 / 滤镜、Hardware Frames、Zero-copy','生态：VideoToolbox、NVENC / NVDEC、QSV、VAAPI、AMF、D3D11VA','优化：选 preset、避免重复解码和不必要的重编码、减少拷贝、控制并发'],go:'#perf'},
+{id:'m8',n:'自动化与生产系统',q:'如何把处理能力变成生产工具？',v:'开发实际应用',p:'高',sub:['自动化：Shell、Python、Java、REST API、定时与批处理','进程调用：参数构建、stdout / stderr、退出码、超时、进度','服务架构：上传 → 解析 → 队列 → Worker → 存储 → 交付','质量验证：完整性、编码、分辨率、帧率、音画同步、字幕、画质','安全合规：不可信文件、资源限制、参数安全、LGPL / GPL、专利'],go:'#system'}];
+const ED=[['m1','m2'],['m2','m4'],['m3','m4'],['m4','m5'],['m5','m6'],['m4','m7'],['m6','m8'],['m7','m8']];
+const LAY=[{n:'理解媒体',k:'数字图像 · 数字音频 · 数字视频 · 时间与信号',m:['m1']},{n:'理解媒体数据',k:'容器 · 编码 · 数据流 · Packet · Frame · 时间戳',m:['m2','m3']},{n:'掌握处理引擎',k:'libavformat · libavcodec · libavfilter · libswscale · libswresample',m:['m4']},{n:'掌握视频操作',k:'剪辑 · 转换 · 滤镜 · 音频 · 字幕 · 合成',m:['m5']},{n:'实现视频生成',k:'图片视频 · 文字视频 · 自动剪辑 · 视频模板 · AI 视频后处理',m:['m6']},{n:'构建生产系统',k:'自动化 · 批量处理 · GPU 加速 · 服务化 · 质量监控',m:['m7','m8']}];
+const ROUTE=['m1','m4','m5','m6'];
+const PW={m1:[94,70],m2:[290,70],m3:[94,262],m4:[486,166],m5:[682,70],m6:[878,70],m7:[682,262],m8:[878,262]};
+const PN={m1:[90,46],m3:[270,46],m2:[90,146],m4:[180,246],m5:[90,346],m7:[270,346],m6:[90,446],m8:[180,546]};
+const box=$('mapSvg');let sel='m5',route=false,layer=-1;
+const byId=id=>MODS.find(m=>m.id===id);
+function anc(id){const s=new Set();const f=x=>{for(const[a,b]of ED)if(b===x&&!s.has(a)){s.add(a);f(a)}};f(id);return s}
+function draw(){
+  const wide=box.clientWidth>=720,POS=wide?PW:PN,vw=wide?972:360,vh=wide?332:592,nw=wide?168:156,nh=wide?62:58;
+  box.style.maxWidth=wide?'none':'460px';
+  const A=anc(sel),hl=new Set(layer>=0?LAY[layer].m:[]);
+  let s=`<svg viewBox="0 0 ${vw} ${vh}" role="img" aria-label="八个研究模块与前置依赖关系" font-family='Overpass,"PingFang SC",sans-serif'><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker><marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mag)"/></marker></defs>`;
+  if(route){s+=`<polyline points="${ROUTE.map(id=>POS[id].join(',')).join(' ')}" fill="none" style="stroke:var(--mag)" stroke-width="10" stroke-opacity=".28" stroke-linecap="round" stroke-linejoin="round"/>`}
+  for(const[a,b]of ED){const[x1,y1]=POS[a],[x2,y2]=POS[b],dx=x2-x1,dy=y2-y1,t=Math.min((nw/2+5)/Math.abs(dx||1e-9),(nh/2+5)/Math.abs(dy||1e-9));const on=(A.has(a)||a===sel)&&(A.has(b)||b===sel);
+    s+=`<line x1="${x1+dx*t}" y1="${y1+dy*t}" x2="${x2-dx*t}" y2="${y2-dy*t}" style="stroke:${on?'var(--mag)':'var(--ink)'}" stroke-width="${on?2.5:1.5}" stroke-opacity="${on?1:.55}" marker-end="url(#${on?'ahm':'ah'})"/>`}
+  for(const m of MODS){const[x,y]=POS[m.id],isS=m.id===sel,isA=A.has(m.id),isL=hl.has(m.id);
+    s+=`<g class="node" data-id="${m.id}" tabindex="0" role="button" aria-label="${m.n}"><rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="12" style="fill:${isL?'var(--sea)':'var(--card)'};stroke:${isS||isA?'var(--mag)':'var(--ink)'}" stroke-width="${isS?4:isA?2.5:1.5}"/><text x="${x}" y="${y-5}" text-anchor="middle" style="fill:var(--ink)" font-size="${wide?17:16}" font-weight="800">${m.n}</text><text x="${x}" y="${y+16}" text-anchor="middle" style="fill:var(--mute)" font-size="13">优先级 ${m.p}</text></g>`}
+  box.innerHTML=s+'</svg>';
+}
+function info(){const m=byId(sel),pre=ED.filter(e=>e[1]===sel).map(e=>byId(e[0]).n),nxt=ED.filter(e=>e[0]===sel).map(e=>byId(e[1]).n);
+  $('mapInfo').innerHTML=`<h3>${m.n}</h3><p><b>${m.q}</b><br><span class="mute">${m.v}</span></p><ul>${m.sub.map(x=>`<li>${x}</li>`).join('')}</ul><p class="note">前置：${pre.length?pre.join('、'):'无，可以从这里开始'}<br>后续：${nxt.length?nxt.join('、'):'这是终点'}</p><a href="${m.go}">去看对应的演示</a>`}
+function choose(id){sel=id;draw();info()}
+box.addEventListener('click',e=>{const g=e.target.closest('[data-id]');if(g)choose(g.dataset.id)});
+box.addEventListener('keydown',e=>{const g=e.target.closest('[data-id]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(g.dataset.id);const n=box.querySelector(`[data-id="${g.dataset.id}"]`);if(n)n.focus()}});
+$('mapRoute').addEventListener('click',e=>{route=!route;e.currentTarget.classList.toggle('on',route);e.currentTarget.setAttribute('aria-pressed',route);e.currentTarget.textContent=route?'隐藏推荐主线':'显示推荐主线';draw()});
+$('layers').innerHTML=LAY.map((l,i)=>`<button class="layer" data-i="${i}" aria-pressed="false"><b>${l.n}</b><span>${l.k}</span></button>`).join('');
+$('layers').addEventListener('click',e=>{const b=e.target.closest('.layer');if(!b)return;const i=+b.dataset.i;layer=layer===i?-1:i;for(const x of $('layers').children){const on=+x.dataset.i===layer;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}if(layer>=0)sel=LAY[layer].m[0];draw();info()});
+const ro=new ResizeObserver(draw);ro.observe(box);
+info();
+}
+</script>
+
+<script>
+{/* 数据量计算器 */
+const RES=[['3840×2160（4K）',3840,2160],['2560×1440',2560,1440],['1920×1080（1080p）',1920,1080],['1280×720（720p）',1280,720],['854×480（480p）',854,480]];
+const PIX=[['RGB24 · 24 bit',24],['RGBA · 32 bit',32],['YUV444P · 24 bit',24],['YUV422P · 16 bit',16],['YUV420P · 12 bit',12],['NV12 · 12 bit',12]];
+$('pRes').innerHTML=RES.map((r,i)=>`<option value="${i}"${i===2?' selected':''}>${r[0]}</option>`).join('');
+$('pPix').innerHTML=PIX.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join('');
+const nf=(v,d)=>v.toLocaleString('zh-CN',{maximumFractionDigits:d,minimumFractionDigits:d});
+function upd(){const[,w,h]=RES[$('pRes').value],bpp=PIX[$('pPix').value][1],fps=+$('pFps').value,br=+$('pBr').value;
+  const bps=w*h*bpp*fps,frame=w*h*bpp/8,min=bps*60/8,ratio=bps/(br*1e6);
+  $('pForm').textContent=`${w} × ${h} × ${bpp} bit × ${fps} fps = ${nf(bps/1e9,3)} Gbit/s`;
+  $('pStat').innerHTML=`<div><span>一帧</span><b>${nf(frame/1e6,2)} MB</b></div><div><span>一分钟未压缩</span><b>${nf(min/1e9,1)} GB</b></div><div><span>压缩后一分钟</span><b>${nf(br*60/8,0)} MB</b></div><div><span>压缩比</span><b class="acc">约 ${nf(ratio,0)} : 1</b></div>`;
+  $('pBrv').textContent=br+' Mbit/s';
+  const cw=Math.max(.5,100/ratio);
+  $('pBars').innerHTML=`<div class="bl"><span>未压缩</span><div class="bar"><i style="width:100%"></i><em>${nf(bps/1e6,0)} Mbit/s</em></div></div><div class="bl"><span>H.264</span><div class="bar"><i class="m" style="width:${cw}%"></i><em class="o" style="left:calc(${cw}% + 8px)">${br} Mbit/s，只占 ${nf(100/ratio,2)}%</em></div></div>`}
+for(const id of['pRes','pPix','pFps','pBr'])$(id).addEventListener('input',upd);
+upd();
+}
+</script>
+
+<script>
+{/* 色度抽样 */
+const bw=192,bh=108,LS=24;
+const base=document.createElement('canvas');base.width=bw;base.height=bh;const b=base.getContext('2d',{willReadFrequently:true});
+let g=b.createLinearGradient(0,0,bw,bh);g.addColorStop(0,'#1d3fa0');g.addColorStop(1,'#7a2a96');b.fillStyle=g;b.fillRect(0,0,bw,bh);
+b.fillStyle='#ffd23f';b.beginPath();b.arc(164,24,14,0,7);b.fill();
+b.fillStyle='#ff2a2a';b.font='900 30px Arial, Helvetica, sans-serif';b.textBaseline='alphabetic';b.fillText('FFmpeg',6,50);
+for(let x=6;x<96;x++){b.fillStyle=x%2?'#00d26a':'#ff1fb4';b.fillRect(x,60,1,16)}
+for(let x=6;x<96;x+=2){b.fillStyle=(x/2)%2?'#ffffff':'#101010';b.fillRect(x,82,2,18)}
+b.fillStyle='#e9b08c';b.beginPath();b.arc(150,78,20,0,7);b.fill();b.fillStyle='#3a2418';b.fillRect(142,72,4,4);b.fillRect(154,72,4,4);b.fillStyle='#c0392b';b.fillRect(144,86,12,3);
+const src=b.getImageData(0,0,bw,bh).data,N=bw*bh;
+const Y=new Float32Array(N),U=new Float32Array(N),V=new Float32Array(N);
+for(let i=0;i<N;i++){const r=src[i*4],gg=src[i*4+1],bb=src[i*4+2];Y[i]=.299*r+.587*gg+.114*bb;U[i]=128-.168736*r-.331264*gg+.5*bb;V[i]=128+.5*r-.418688*gg-.081312*bb}
+const rec=document.createElement('canvas');rec.width=bw;rec.height=bh;const rc=rec.getContext('2d');
+const yc=document.createElement('canvas');yc.width=bw;yc.height=bh;{const yd=new ImageData(bw,bh);for(let i=0;i<N;i++){yd.data[i*4]=yd.data[i*4+1]=yd.data[i*4+2]=Y[i];yd.data[i*4+3]=255}yc.getContext('2d').putImageData(yd,0,0)}
+let mode='420',lx=4,ly=36,sx=2,sy=2,cw=96,ch=54,Cb,Cr;
+function conv(){sx=mode==='444'?1:2;sy=mode==='420'?2:1;cw=bw/sx;ch=bh/sy;Cb=new Float32Array(cw*ch);Cr=new Float32Array(cw*ch);
+  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){let su=0,sv=0;for(let j=0;j<sy;j++)for(let i=0;i<sx;i++){const k=(y*sy+j)*bw+x*sx+i;su+=U[k];sv+=V[k]}Cb[y*cw+x]=su/(sx*sy);Cr[y*cw+x]=sv/(sx*sy)}
+  const o=new ImageData(bw,bh),d=o.data;
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const i=y*bw+x,ci=((y/sy)|0)*cw+((x/sx)|0),yy=Y[i],u=Cb[ci]-128,v=Cr[ci]-128;d[i*4]=yy+1.402*v;d[i*4+1]=yy-.344136*u-.714136*v;d[i*4+2]=yy+1.772*u;d[i*4+3]=255}
+  rc.putImageData(o,0,0)}
+function zoom(cv,img,grid){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(img,lx,ly,LS,LS,0,0,240,240);
+  c.lineWidth=1;c.strokeStyle='rgba(0,0,0,.16)';c.beginPath();for(let i=1;i<LS;i++){c.moveTo(i*10+.5,0);c.lineTo(i*10+.5,240);c.moveTo(0,i*10+.5);c.lineTo(240,i*10+.5)}c.stroke();
+  if(grid&&(sx>1||sy>1)){c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1.5;c.beginPath();for(let i=0;i<=LS;i+=sx){c.moveTo(i*10,0);c.lineTo(i*10,240)}for(let j=0;j<=LS;j+=sy){c.moveTo(0,j*10);c.lineTo(240,j*10)}c.stroke()}}
+function planeCanvas(arr,w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const d=new ImageData(w,h);for(let i=0;i<w*h;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=arr[i];d.data[i*4+3]=255}cv.getContext('2d').putImageData(d,0,0);cv.className='pix';return cv}
+function render(){
+  const f=$('csFull').getContext('2d');f.imageSmoothingEnabled=false;f.drawImage(base,0,0);f.strokeStyle='#ff2d95';f.lineWidth=1;f.strokeRect(lx+.5,ly+.5,LS-1,LS-1);
+  zoom($('zA'),base,false);const yOnly=$('csY').checked;zoom($('zB'),yOnly?yc:rec,!yOnly);
+  $('zBc').textContent=yOnly?'只看亮度 Y（放大 10 倍）':`${mode.split('').join(':')} 重建（白线：共用一组色度的像素块）`;
+  const pl=$('planes');pl.innerHTML='';const lab=['Y 亮度','Cb 蓝色差','Cr 红色差'];
+  [[Y,bw,bh],[Cb,cw,ch],[Cr,cw,ch]].forEach(([a,w,h],i)=>{const fig=document.createElement('figure');const cv=planeCanvas(a,w,h);cv.style.width=(31*w/bw)+'vw';cv.style.maxWidth=(180*w/bw)+'px';cv.style.minWidth=(90*w/bw)+'px';fig.appendChild(cv);const cap=document.createElement('figcaption');cap.textContent=`${lab[i]} ${w}×${h}`;fig.appendChild(cap);pl.appendChild(fig)});
+  const yb=bw*bh,cb=2*cw*ch;$('csInfo').textContent=`三个平面合计 ${yb+cb} 字节：Y ${yb} + 色度 ${cb}，平均每像素 ${(yb+cb)*8/yb} bit。色度平面越小，数据越少，但颜色边缘会变糊。`}
+seg($('csMode'),v=>{mode=v;conv();render()});
+$('csY').addEventListener('change',render);
+const full=$('csFull');let drag=false;
+function moveTo(e){const r=full.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*bw,y=(e.clientY-r.top)/r.height*bh;lx=Math.max(0,Math.min(bw-LS,Math.round((x-LS/2)/2)*2));ly=Math.max(0,Math.min(bh-LS,Math.round((y-LS/2)/2)*2));render()}
+full.addEventListener('pointerdown',e=>{drag=true;full.setPointerCapture(e.pointerId);moveTo(e)});
+full.addEventListener('pointermove',e=>{if(drag)moveTo(e)});
+full.addEventListener('pointerup',()=>{drag=false});
+full.addEventListener('keydown',e=>{const k={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key];if(!k)return;e.preventDefault();lx=Math.max(0,Math.min(bw-LS,lx+k[0]));ly=Math.max(0,Math.min(bh-LS,ly+k[1]));render()});
+conv();render();
+}
+</script>
+
+<script>
+{/* 音频采样 */
+const cv=$('wave');
+function draw(){const f=+$('aF').value,fs=+$('aFs').value,bits=+$('aB').value,Lv=2**bits;
+  $('aFv').textContent=f+' Hz';$('aFsv').textContent=fs+' Hz';$('aBv').textContent=bits+' bit · '+Lv+' 级';
+  const[W,H,c]=fit(cv,260),mid=H/2,A=(H/2-16);
+  c.clearRect(0,0,W,H);c.lineWidth=1;c.strokeStyle=P.line;
+  if(Lv<=64){for(let q=0;q<Lv;q++){const y=mid-A*(q/(Lv-1)*2-1);c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}}
+  c.strokeStyle=P.ink;c.globalAlpha=.5;c.lineWidth=1.5;c.beginPath();for(let x=0;x<=W;x++){const v=Math.sin(2*Math.PI*f*x/W);x?c.lineTo(x,mid-A*v):c.moveTo(x,mid-A*v)}c.stroke();c.globalAlpha=1;
+  const fa=f-fs*Math.round(f/fs),alias=fs<=2*f;
+  if(alias){c.strokeStyle=P.mag;c.setLineDash([6,5]);c.lineWidth=2;c.beginPath();for(let x=0;x<=W;x++){const v=Math.sin(2*Math.PI*fa*x/W);x?c.lineTo(x,mid-A*v):c.moveTo(x,mid-A*v)}c.stroke();c.setLineDash([])}
+  const qz=v=>Math.round((v+1)/2*(Lv-1))/(Lv-1)*2-1;
+  c.strokeStyle=P.brown;c.lineWidth=2.5;c.beginPath();for(let k=0;k<fs;k++){const x0=k*W/fs,x1=(k+1)*W/fs,v=qz(Math.sin(2*Math.PI*f*k/fs));k?c.lineTo(x0,mid-A*v):c.moveTo(x0,mid-A*v);c.lineTo(x1,mid-A*v)}c.stroke();
+  c.fillStyle=P.mag;for(let k=0;k<fs;k++){const x=k*W/fs,v=Math.sin(2*Math.PI*f*k/fs);c.beginPath();c.arc(x,mid-A*v,3.5,0,7);c.fill()}
+  const snr=(6.02*bits+1.76).toFixed(1);
+  $('aMsg').innerHTML=(alias?`<b class="acc">采样率 ${fs} Hz ≤ 2 × ${f} Hz：发生混叠。</b> 这些采样点同样可以由频率 ${Math.abs(fa)} Hz 的信号（虚线）产生，解码时还原出来的就是它。`:`<b>采样率 ${fs} Hz &gt; 2 × ${f} Hz：</b>满足采样定理，这个频率可以被还原。奈奎斯特频率是 ${fs/2} Hz。`)+` 量化 ${bits} bit 时信噪比约 ${snr} dB。`}
+for(const id of['aF','aFs','aB'])$(id).addEventListener('input',draw);
+const ro=new ResizeObserver(draw);ro.observe(cv);onTheme(draw);
+function cells(m){$('cells').innerHTML=m==='i'?`<div><span>内存</span>${'LR'.repeat(8).split('').map(x=>`<i class="${x}">${x}</i>`).join('')}</div>`:`<div><span>平面 0</span>${'L'.repeat(8).split('').map(x=>`<i class="L">L</i>`).join('')}</div><div><span>平面 1</span>${'R'.repeat(8).split('').map(x=>`<i class="R">R</i>`).join('')}</div>`}
+seg($('ilv'),cells);cells('i');
+const box=$('aacSvg');
+function aac(){const W=box.clientWidth||600,H=92,ms=600,X=v=>8+v/ms*(W-16);
+  let s=`<svg width="${W}" height="${H}" role="img" aria-label="视频帧与 AAC 帧的时间边界对比" font-family='Overpass,"PingFang SC",sans-serif'>`;
+  s+=`<text x="8" y="14" font-size="13" style="fill:var(--mute)">视频帧 33.333 ms</text><text x="8" y="${H-4}" font-size="13" style="fill:var(--mute)">AAC 帧 21.333 ms</text>`;
+  for(let t=0;t<=ms+.01;t+=1000/30)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="22" y2="44" style="stroke:var(--ink)" stroke-width="1.5"/>`;
+  for(let t=0;t<=ms+.01;t+=1024/48)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="50" y2="72" style="stroke:var(--brown)" stroke-width="1.5"/>`;
+  const al=1600/3;s+=`<line x1="${X(al)}" x2="${X(al)}" y1="18" y2="76" style="stroke:var(--mag)" stroke-width="3"/><text x="${X(al)-6}" y="14" text-anchor="end" font-size="13" font-weight="700" style="fill:var(--mag)">533.3 ms 再次对齐</text>`;
+  box.innerHTML=s+'</svg>';
+  const T=+$('aD').value,nv=Math.round(T*30),vt=nv/30,na=Math.ceil(vt/(1024/48000)-1e-9),at=na*1024/48000;
+  $('aDv').textContent=T+' 秒';
+  $('aacMsg').innerHTML=`视频 ${nv} 帧 = ${vt.toFixed(3)} s；音频需要 ${na} 个 AAC 帧 = ${at.toFixed(3)} s，<b class="acc">多出 ${((at-vt)*1000).toFixed(1)} ms</b>。编码器还会在开头加入几十毫秒的启动延迟（priming）样本，所以拼接多段视频时误差会越积越多，需要靠时间戳对齐，而不是只看帧率和采样率。`}
+$('aD').addEventListener('input',aac);const ro2=new ResizeObserver(aac);ro2.observe(box);
+}
+</script>
+
+<script>
+{/* 容器与编码 */
+const CT={
+mp4:{n:'MP4',h:'ISO BMFF：ftyp · moov（索引与元数据）· mdat（媒体数据）',v:{h264:1,hevc:1,av1:1,vp9:1,prores:0},a:{aac:1,mp3:1,opus:1,flac:1},s:'mov_text',ve:'libx264 -crf 20',ae:'aac -b:a 192k'},
+mkv:{n:'MKV',h:'Matroska：EBML 头 · Segment · Cluster，几乎任何编码都能装',v:{h264:1,hevc:1,av1:1,vp9:1,prores:1},a:{aac:1,mp3:1,opus:1,flac:1},s:'copy',ve:'libx264 -crf 20',ae:'aac -b:a 192k'},
+mov:{n:'MOV',h:'QuickTime：与 MP4 同源的 atom 结构，剪辑软件和 ProRes 的常用容器',v:{h264:1,hevc:1,av1:2,vp9:2,prores:1},a:{aac:1,mp3:1,opus:2,flac:2},s:'mov_text',ve:'libx264 -crf 20',ae:'aac -b:a 192k'},
+webm:{n:'WebM',h:'Matroska 的子集：只接受 VP8 / VP9 / AV1 视频、Vorbis / Opus 音频、WebVTT 字幕',v:{h264:0,hevc:0,av1:1,vp9:1,prores:0},a:{aac:0,mp3:0,opus:1,flac:0},s:'webvtt',ve:'libvpx-vp9 -crf 32 -b:v 0',ae:'libopus -b:a 128k'}};
+const NM={h264:'H.264',hevc:'HEVC',av1:'AV1',vp9:'VP9',prores:'ProRes',aac:'AAC',mp3:'MP3',opus:'Opus',flac:'FLAC',srt:'SRT',ass:'ASS'};
+let tgt='mp4';
+function chip(k,txt){return`<span class="chip ${k}">${txt}</span>`}
+function upd(){const v=$('cV').value,a=$('cA').value,s=$('cS').value,C=CT[tgt];const lanes=[],cmd=['ffmpeg -i input.mkv -map 0'];let re=0;
+  const vs=C.v[v],as=C.a[a];
+  let vn='';if(vs===1){cmd.push('-c:v copy');if(tgt!=='mkv'&&v==='hevc'){cmd.push('-tag:v hvc1');vn='加上 -tag:v hvc1，苹果设备才会识别 MP4 / MOV 里的 HEVC。'}if(tgt==='mp4'&&v==='vp9')vn='可以封装，但并非所有播放器都支持 MP4 里的 VP9。'}
+  else{re++;const enc=C.ve.split(' ')[0];cmd.push('-c:v '+C.ve);vn=vs===2?'能否直接封装取决于 FFmpeg 版本，播放器支持也差，稳妥起见重新编码。':v==='prores'?'ProRes 不能放进 '+C.n+'，需要转成交付用的编码。':NM[v]+' 不在 '+C.n+' 允许的编码列表里。'}
+  lanes.push(['#0 视频',NM[v],vs===1?chip('ok','直接复制'):vs===2?chip('mid','建议重编码 → '+C.ve.split(' ')[0]):chip('no','重新编码 → '+C.ve.split(' ')[0]),vn]);
+  let an='';if(as===1){cmd.push('-c:a copy');if(tgt==='mp4'&&(a==='opus'||a==='flac'))an='较旧的 FFmpeg 需要加 -strict experimental。'}
+  else{re++;cmd.push('-c:a '+C.ae);an=as===2?'MOV 对它的支持取决于版本和播放器，转成 AAC 最稳妥。':NM[a]+' 不能放进 '+C.n+'。'}
+  lanes.push(['#1 音频',NM[a],as===1?chip('ok','直接复制'):as===2?chip('mid','建议转码 → '+C.ae.split(' ')[0]):chip('no','重新编码 → '+C.ae.split(' ')[0]),an]);
+  if(s){let sn='',sc;if(C.s==='copy'){cmd.push('-c:s copy');sc=chip('ok','直接复制')}else{cmd.push('-c:s '+C.s);sc=chip('mid','转换 → '+C.s);sn=s==='ass'?'文本字幕转换很快，但 ASS 的字体、颜色、位置等样式会丢失。想保留样式，只能把字幕烧录进画面，那就要重新编码视频。':C.n+' 不支持 SRT 字幕流，要转成 '+C.s+'。文本转换几乎不花时间。'}
+    lanes.push(['#2 字幕',NM[s],sc,sn])}
+  cmd.push(tgt==='mkv'?'output_new.mkv':'output.'+tgt);
+  $('cBox').innerHTML=`<div class="ctn"><div class="ctnh"><b>${C.n}</b><span>${C.h}</span></div>${lanes.map(l=>`<div class="lane"><span class="tg">${l[0]}</span><span class="cd">${l[1]}</span>${l[2]}${l[3]?`<small>${l[3]}</small>`:''}</div>`).join('')}<div class="ctnf">容器还记录：时间戳、每条流的元数据、索引（用于拖动进度条）</div></div>`;
+  $('cCmd').textContent=cmd.join(' ').replace(' -c:v',' \\\n  -c:v');
+  $('cSum').innerHTML=re===0?'<b>全部流复制。</b>这就是 Remux：只重新打包，几秒完成，画质零损失。':`<b class="acc">有 ${re} 条音视频流需要重新编码。</b>耗时取决于时长和编码器；视频重编码还会带来额外的画质损失。`}
+for(const id of['cV','cA','cS'])$(id).addEventListener('change',upd);
+seg($('cT'),v=>{tgt=v;upd()});
+upd();
+}
+</script>
+
+<script>
+{/* DCT 与量化 */
+const w=256,h=144,bx=w/8,by=h/8,nb=bx*by;
+const oc=document.createElement('canvas');oc.width=w;oc.height=h;const o=oc.getContext('2d',{willReadFrequently:true});scene(o,w,h,1.2,0);
+const d=o.getImageData(0,0,w,h).data;const Yo=new Float32Array(w*h);for(let i=0;i<w*h;i++)Yo[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+const Cm=new Float32Array(64);for(let u=0;u<8;u++)for(let x=0;x<8;x++)Cm[u*8+x]=(u?Math.sqrt(.25):Math.sqrt(.125))*Math.cos((2*x+1)*u*Math.PI/16);
+const CO=new Float32Array(nb*64),tmp=new Float32Array(64);
+for(let k=0;k<nb;k++){const X=(k%bx)*8,Yb=((k/bx)|0)*8;
+  for(let y=0;y<8;y++)for(let u=0;u<8;u++){let s=0;for(let x=0;x<8;x++)s+=Cm[u*8+x]*(Yo[(Yb+y)*w+X+x]-128);tmp[y*8+u]=s}
+  for(let v=0;v<8;v++)for(let u=0;u<8;u++){let s=0;for(let y=0;y<8;y++)s+=Cm[v*8+y]*tmp[y*8+u];CO[k*64+v*8+u]=s}}
+const WT=new Float32Array(64);for(let v=0;v<8;v++)for(let u=0;u<8;u++)WT[v*8+u]=1+(u+v)*.35;
+const qs=qp=>2**((qp-4)/6);
+function code(qp,rec){const st=qs(qp),q=new Float32Array(64),t2=new Float32Array(64);let nz=0,se=0;
+  for(let k=0;k<nb;k++){for(let j=0;j<64;j++){const s=st*WT[j],l=Math.round(CO[k*64+j]/s);if(l)nz++;q[j]=l*s}
+    const X=(k%bx)*8,Yb=((k/bx)|0)*8;
+    for(let y=0;y<8;y++)for(let u=0;u<8;u++){let s=0;for(let v=0;v<8;v++)s+=Cm[v*8+y]*q[v*8+u];t2[y*8+u]=s}
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){let s=0;for(let u=0;u<8;u++)s+=Cm[u*8+x]*t2[y*8+u];const val=Math.max(0,Math.min(255,Math.round(s+128))),i=(Yb+y)*w+X+x,e=val-Yo[i];se+=e*e;if(rec)rec[i]=val}}
+  const mse=se/(w*h);return{nz,psnr:mse<1e-9?99:10*Math.log10(255*255/mse)}}
+let blk=bx*9+6,CURVE=null;const rec=new Float32Array(w*h);const cv=$('dct'),cx=cv.getContext('2d');
+function cells(el,vals,m){el.innerHTML=Array.from(vals,v=>{const a=Math.min(1,Math.log10(1+Math.abs(v))/3);return`<i style="background:${v===0&&m?'transparent':`color-mix(in srgb, var(${m?'--mag':'--ink'}) ${Math.round(8+a*92)}%, transparent)`};${v===0&&m?'box-shadow:inset 0 0 0 1px var(--line)':''}"></i>`}).join('')}
+function render(){const qp=+$('dQP').value,r=code(qp,rec);
+  const img=new ImageData(w,h),err=$('dErr').checked;for(let i=0;i<w*h;i++){const v=err?255-Math.min(255,Math.abs(rec[i]-Yo[i])*8):rec[i];img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=v;img.data[i*4+3]=255}
+  cx.putImageData(img,0,0);const X=(blk%bx)*8,Yb=((blk/bx)|0)*8;cx.strokeStyle='#ff2d95';cx.lineWidth=1;cx.strokeRect(X+.5,Yb+.5,7,7);
+  $('dQPv').textContent=`${qp} · 量化步长 ${qs(qp).toFixed(2)}`;
+  const pct=r.nz/(nb*64)*100;
+  $('dStat').innerHTML=`<div><span>非零系数</span><b>${pct.toFixed(1)}%</b></div><div><span>PSNR</span><b>${r.psnr>=99?'∞':r.psnr.toFixed(1)} dB</b></div>`;
+  const A=CO.subarray(blk*64,blk*64+64),st=qs(qp),Bq=Array.from(A,(c,j)=>Math.round(c/(st*WT[j])));
+  cells($('coA'),A,false);cells($('coB'),Bq,true);$('coBc').textContent=`量化后：这个块只剩 ${Bq.filter(x=>x).length} / 64 个非零系数`;
+  rd(qp)}
+function rd(qp){const box=$('rd');if(!CURVE){box.innerHTML='<p class="note">正在计算曲线…</p>';return}
+  const W=box.clientWidth||320,H=190,pl=44,pb=34,pt=12,pr=14;
+  const xs=CURVE.map(p=>p.nz/(nb*64)*100),ys=CURVE.map(p=>Math.min(60,p.psnr)),xM=Math.max(...xs)*1.05,y0=Math.floor(Math.min(...ys)/10)*10,y1=Math.ceil(Math.max(...ys)/10)*10;
+  const X=v=>pl+v/xM*(W-pl-pr),Yv=v=>pt+(1-(v-y0)/(y1-y0))*(H-pt-pb);
+  let s=`<svg width="${W}" height="${H}" role="img" aria-label="率失真曲线" font-family='Overpass,"PingFang SC",sans-serif' font-size="13">`;
+  for(let v=y0;v<=y1;v+=10)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Yv(v)}" y2="${Yv(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${Yv(v)+4}" text-anchor="end" style="fill:var(--mute)">${v}</text>`;
+  for(const v of[0,xM/2,xM])s+=`<text x="${X(v)}" y="${H-12}" text-anchor="middle" style="fill:var(--mute)">${v.toFixed(0)}%</text>`;
+  s+=`<text x="${pl}" y="${pt-2}" style="fill:var(--mute)" font-size="12">dB</text>`;
+  s+=`<polyline points="${xs.map((x,i)=>X(x).toFixed(1)+','+Yv(ys[i]).toFixed(1)).join(' ')}" fill="none" style="stroke:var(--ink)" stroke-width="2"/>`;
+  const cxp=X(xs[qp]),cyp=Yv(ys[qp]);s+=`<circle cx="${cxp}" cy="${cyp}" r="7" style="fill:var(--mag)"/><text x="${cxp+(cxp>W/2?-12:12)}" y="${cyp+(cyp<H/2?20:-12)}" text-anchor="${cxp>W/2?'end':'start'}" font-weight="700" style="fill:var(--mag)">QP ${qp}</text>`;
+  box.innerHTML=s+'</svg>'}
+$('dQP').addEventListener('input',render);$('dErr').addEventListener('change',render);
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*bx),y=Math.floor((e.clientY-r.top)/r.height*by);blk=Math.max(0,Math.min(by-1,y))*bx+Math.max(0,Math.min(bx-1,x));render()});
+render();
+setTimeout(()=>{CURVE=[];for(let qp=0;qp<=51;qp++)CURVE.push(code(qp,null));rd(+$('dQP').value)},60);
+const ro=new ResizeObserver(()=>rd(+$('dQP').value));ro.observe($('rd'));
+}
+</script>
+
+<script>
+{/* 运动估计 */
+const w=192,h=112,B=16,R=8,nbx=w/B,nby=h/B;
+const fc=document.createElement('canvas');fc.width=w;fc.height=h;const ca=fc.getContext('2d',{willReadFrequently:true});
+let t=2,play=!RM,acc=0;
+function frame(tt){scene(ca,w,h,tt,$('mPan').checked?tt*16:0);const img=ca.getImageData(0,0,w,h),d=img.data,Y=new Float32Array(w*h);for(let i=0;i<w*h;i++)Y[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return{img,Y}}
+function me(cur,ref){const mv=[],pred=new Float32Array(w*h);let eD=0,eR=0;
+  const sad=(X,Yb,dx,dy,best)=>{let s=0;for(let y=0;y<B;y++){const r=(Yb+y)*w+X,q=(Yb+dy+y)*w+X+dx;for(let x=0;x<B;x++){const e=cur[r+x]-ref[q+x];s+=e<0?-e:e}if(s>=best)return s}return s};
+  for(let j=0;j<nby;j++)for(let i=0;i<nbx;i++){const X=i*B,Yb=j*B;let best=sad(X,Yb,0,0,1e18),bdx=0,bdy=0;
+    for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if((!dx&&!dy)||X+dx<0||Yb+dy<0||X+dx+B>w||Yb+dy+B>h)continue;const s=sad(X,Yb,dx,dy,best);if(s<best){best=s;bdx=dx;bdy=dy}}
+    mv.push([bdx,bdy]);
+    for(let y=0;y<B;y++)for(let x=0;x<B;x++){const k=(Yb+y)*w+X+x,p=ref[(Yb+bdy+y)*w+X+bdx+x];pred[k]=p;const a=cur[k]-ref[k],b2=cur[k]-p;eD+=a*a;eR+=b2*b2}}
+  return{mv,pred,eD,eR}}
+function gray(cv,f){const c=cv.getContext('2d'),img=new ImageData(w,h);for(let i=0;i<w*h;i++){const v=f(i);img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=v;img.data[i*4+3]=255}c.putImageData(img,0,0)}
+function run(){const A=frame(t-.25),Bf=frame(t),m=me(Bf.Y,A.Y);
+  const c=$('mCur').getContext('2d');c.putImageData(Bf.img,0,0);c.strokeStyle='#ff2d95';c.fillStyle='#ff2d95';c.lineWidth=1.2;
+  m.mv.forEach(([dx,dy],k)=>{if(!dx&&!dy)return;const x=(k%nbx)*B+B/2,y=((k/nbx)|0)*B+B/2,x0=x+dx*1.4,y0=y+dy*1.4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x,y);c.stroke();c.beginPath();c.arc(x,y,1.6,0,7);c.fill()});
+  gray($('mDiff'),i=>255-Math.min(255,Math.abs(Bf.Y[i]-A.Y[i])*3));gray($('mRes'),i=>255-Math.min(255,Math.abs(Bf.Y[i]-m.pred[i])*3));
+  const moved=m.mv.filter(v=>v[0]||v[1]).length,left=m.eD?m.eR/m.eD*100:0;
+  $('mStat').innerHTML=`<div><span>有运动的块</span><b>${moved} / ${nbx*nby}</b></div><div><span>补偿后剩余的能量</span><b class="acc">${left.toFixed(1)}%</b></div>`}
+$('mPlay').addEventListener('click',e=>{play=!play;e.currentTarget.textContent=play?'暂停':'播放'});
+$('mStep').addEventListener('click',()=>{t+=.25;run()});
+$('mPan').addEventListener('change',run);
+if(!play)$('mPlay').textContent='播放';
+anim($('mCur'),dt=>{if(!play)return;acc+=dt;if(acc>=.55){acc=0;t+=.25;run()}});
+run();
+}
+</script>
+
+<script>
+{/* CRF */
+function upd(){const v=+$('crf').value,r=2**((23-v)/6);$('crfv').textContent=v+(v===23?'（默认）':'');
+  $('crfBar').style.width=Math.min(100,r/4*100)+'%';const e=$('crfE');e.textContent='≈ '+(r>=10?r.toFixed(0):r.toFixed(2))+' 倍';e.style.left=`calc(${Math.min(100,r/4*100)}% + 8px)`;if(r/4>.75){e.style.left='8px';e.className=''}else e.className='o';
+  $('crfTxt').textContent=(v===0?'0 是无损（8 bit），文件会非常大。':v<=18?'17–18 左右通常被认为接近视觉无损。':v<=23?'18–23 是常用区间，23 是 libx264 的默认值。':v<=28?'23–28 适合对体积敏感的场景，细节开始变糊。':'28 以上画质下降明显，51 是最差。')+' 经验规律：CRF 每 +6，码率大约减半；每 −6，大约翻倍。条长以 4 倍为满格。'}
+$('crf').addEventListener('input',upd);upd();
+}
+</script>
+
+<script>
+{/* GOP 与时间戳 */
+const N=24,FPS=30,PW=42,CW=34;let G=12,BN=2,TB=15360,cut=7,sent=0,M=null;
+function model(){const T=[];for(let n=0;n<N;n++){const p=n%G;T.push(p===0?'I':(BN===0||p%(BN+1)===0||p===G-1||n===N-1)?'P':'B')}
+  const anc=T.map((t,i)=>t!=='B'?i:-1).filter(i=>i>=0);
+  const prevA=n=>{let r=-1;for(const a of anc)if(a<n)r=a;return r},nextA=n=>{for(const a of anc)if(a>n)return a;return -1};
+  const ref=T.map((t,n)=>t==='I'?[]:t==='P'?[prevA(n)]:[prevA(n),nextA(n)]);
+  const dec=[];let pend=[];T.forEach((t,n)=>{if(t==='B')pend.push(n);else{dec.push(n,...pend);pend=[]}});dec.push(...pend);
+  return{T,ref,dec,delay:T.includes('B')?1:0}}
+const clo=(n,s=new Set())=>{if(s.has(n))return s;s.add(n);for(const r of M.ref[n])clo(r,s);return s};
+const lastI=n=>{for(let i=n;i>=0;i--)if(M.T[i]==='I')return i;return 0};
+const FILL=t=>t==='I'?'var(--mag)':t==='P'?'var(--brown)':'var(--card)',TC=t=>t==='B'?'var(--ink)':'#fff';
+const FONT=`font-family='Overpass,"PingFang SC",sans-serif'`;
+function strip(){const{T,ref}=M,cl=clo(cut),K=lastI(cut),W=N*PW+16,H=196,y0=74,ch=44;
+  let s=`<svg width="${W}" height="${H}" ${FONT} role="img" aria-label="按显示顺序排列的帧及参考关系"><defs><marker id="ga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)" fill-opacity=".45"/></marker><marker id="gm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mag)"/></marker></defs>`;
+  T.forEach((t,n)=>{if(t==='I'){const x=8+n*PW-4;s+=`<line x1="${x}" x2="${x}" y1="6" y2="${H-24}" style="stroke:var(--line)" stroke-dasharray="4 4"/><text x="${x+4}" y="16" font-size="13" style="fill:var(--mute)">GOP ${Math.floor(n/G)+1}</text>`}});
+  T.forEach((t,n)=>ref[n].forEach(r=>{if(r<0)return;const x1=8+n*PW+CW/2,x2=8+r*PW+CW/2,up=r<n,on=cl.has(n),dist=Math.abs(n-r),yy=up?y0-3:y0+ch+3,cy=up?yy-14-dist*8:yy+14+dist*8;
+    s+=`<path d="M${x1} ${yy} Q${(x1+x2)/2} ${cy} ${x2} ${yy}" fill="none" style="stroke:${on?'var(--mag)':'var(--ink)'}" stroke-opacity="${on?1:.3}" stroke-width="${on?2:1.2}" marker-end="url(#${on?'gm':'ga'})"/>`}));
+  T.forEach((t,n)=>{const x=8+n*PW,inC=cl.has(n);s+=`<g data-n="${n}" style="cursor:pointer;opacity:${n<K?.35:1}"><rect x="${x}" y="${y0}" width="${CW}" height="${ch}" rx="6" style="fill:${FILL(t)};stroke:${n===cut?'var(--ink)':inC?'var(--mag)':'var(--line)'}" stroke-width="${n===cut?3.5:inC?3:1}"/><text x="${x+CW/2}" y="${y0+20}" text-anchor="middle" font-size="16" font-weight="800" style="fill:${TC(t)}">${t}</text><text x="${x+CW/2}" y="${y0+37}" text-anchor="middle" font-size="13" style="fill:${TC(t)}">${n}</text></g>`});
+  s+=`<text x="${8+cut*PW+CW/2}" y="${H-6}" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--ink)">起点</text>`;
+  $('gStrip').innerHTML=s+'</svg>'}
+function cutInfo(){const{T}=M,K=lastI(cut),cl=clo(cut),ts=(cut/FPS).toFixed(3),tk=(K/FPS).toFixed(3);
+  $('gCv').textContent=`第 ${cut} 帧 · ${ts} s`;
+  $('gCutMsg').innerHTML=T[cut]==='I'?`<b>第 ${cut} 帧是 I 帧（关键帧）。</b>它不依赖任何帧，-c copy 可以从这里干净地开始，不需要重新编码。`:`<b class="acc">第 ${cut} 帧是 ${T[cut]} 帧。</b>要显示它，解码器得先解码 ${cl.size-1} 个参考帧（品红框）。流复制只能从关键帧开始，起点会退回到第 ${K} 帧（${tk} s），早了 ${((cut-K)/FPS).toFixed(3)} s；想精确从 ${ts} s 开始，就得重新编码。`;
+  $('gCutCmd').textContent=`# 流复制：快，但起点会落到 ${tk} s 的关键帧\nffmpeg -ss ${ts} -i input.mp4 -c copy cut.mp4\n\n# 重新编码：慢一些，起点精确\nffmpeg -ss ${ts} -i input.mp4 -c:v libx264 -crf 18 -c:a aac cut.mp4`}
+function outCount(k){const done=new Set(M.dec.slice(0,k));let o=0;while(o<N&&done.has(o))o++;return o}
+function reorder(){const{T,dec}=M,W=N*PW+16,H=176,yt=26,yb=122,ch=28,out=outCount(sent);
+  let s=`<svg width="${W}" height="${H}" ${FONT} role="img" aria-label="Packet 解码顺序与 Frame 显示顺序的对应关系"><text x="8" y="16" font-size="13" style="fill:var(--mute)">Packet：文件里的存放顺序（DTS 递增）</text><text x="8" y="${H-4}" font-size="13" style="fill:var(--mute)">Frame：解码器输出的顺序（PTS 递增）</text>`;
+  dec.forEach((n,k)=>{const x1=8+k*PW+CW/2,x2=8+n*PW+CW/2,on=k<sent;s+=`<line x1="${x1}" y1="${yt+ch}" x2="${x2}" y2="${yb}" style="stroke:${on?'var(--mag)':'var(--ink)'}" stroke-opacity="${on?1:.28}" stroke-width="${on?2:1.2}"/>`});
+  dec.forEach((n,k)=>{const x=8+k*PW,on=k<sent;s+=`<rect x="${x}" y="${yt}" width="${CW}" height="${ch}" rx="5" style="fill:${on?FILL(T[n]):'var(--card)'};stroke:${k===sent-1?'var(--ink)':'var(--line)'}" stroke-width="${k===sent-1?3:1}"/><text x="${x+CW/2}" y="${yt+19}" text-anchor="middle" font-size="13" font-weight="700" style="fill:${on?TC(T[n]):'var(--ink)'}">${T[n]}${n}</text>`});
+  T.forEach((t,n)=>{const x=8+n*PW,on=n<out;s+=`<rect x="${x}" y="${yb}" width="${CW}" height="${ch}" rx="5" style="fill:${on?FILL(t):'var(--card)'};stroke:var(--line)"/><text x="${x+CW/2}" y="${yb+19}" text-anchor="middle" font-size="13" font-weight="700" style="fill:${on?TC(t):'var(--mute)'}">${t}${n}</text>`});
+  $('gRe').innerHTML=s+'</svg>';
+  let msg='还没有送入 Packet。点“送入下一个”，看看解码器什么时候吐出 Frame。';
+  if(sent>0){const n=dec[sent-1],o0=outCount(sent-1),got=[];for(let f=o0;f<out;f++)got.push(T[f]+f);msg=`avcodec_send_packet(${T[n]}${n})  →  avcodec_receive_frame() `+(got.length?`得到 ${got.join('、')}`:'返回 EAGAIN：需要更多 Packet 才能输出下一帧')}
+  if(sent>=N)msg+='。全部送完，最后用 avcodec_send_packet(NULL) 冲刷（flush）解码器。';
+  $('gMsg').textContent=msg;$('gSend').disabled=sent>=N}
+function table(){const{T,dec,delay}=M,tick=TB/FPS;
+  $('gTab').innerHTML=`<table class="tab"><thead><tr><th>Packet 序号</th><th>帧</th><th>DTS</th><th>PTS</th><th>PTS（秒）</th></tr></thead><tbody>${dec.map((n,k)=>`<tr><td>${k}</td><td>${T[n]}${n}</td><td>${k*tick}</td><td>${(n+delay)*tick}</td><td>${((n+delay)*tick/TB).toFixed(3)}</td></tr>`).join('')}</tbody></table>`}
+function all(){M=model();$('gGv').textContent=G+' 帧';$('gBv').textContent=BN;strip();cutInfo();reorder();table()}
+$('gG').addEventListener('input',e=>{G=+e.target.value;sent=0;all()});
+$('gB').addEventListener('input',e=>{BN=+e.target.value;sent=0;all()});
+$('gT').addEventListener('change',e=>{TB=+e.target.value;table()});
+$('gC').addEventListener('input',e=>{cut=+e.target.value;strip();cutInfo()});
+$('gStrip').addEventListener('click',e=>{const g=e.target.closest('[data-n]');if(!g)return;cut=+g.dataset.n;$('gC').value=cut;strip();cutInfo()});
+$('gSend').addEventListener('click',()=>{if(sent<N){sent++;reorder()}});
+$('gReset').addEventListener('click',()=>{sent=0;reorder()});
+all();
+}
+</script>
+
+<script>
+{/* 命令结构 */
+const BASE=[['prog','ffmpeg','g'],['y','-y','g'],['in0','-i input.mp4','i'],['in1','-i logo.png','i'],['fc','-filter_complex "[0:v]scale=1280:-2[bg];[bg][1:v]overlay=W-w-24:24[v]"','f'],['m1','-map "[v]"','m'],['m2','-map 0:a','m'],['cv','-c:v libx264 -crf 20 -preset medium','o'],['ca','-c:a copy','o'],['mf','-movflags +faststart','o'],['out','output.mp4','o']];
+const D={prog:'程序本身。命令从左往右读：全局参数 → 每个输入的参数和 -i → 输出参数和输出文件。',
+y:'全局参数：输出文件已存在时直接覆盖，不再询问。全局参数放在哪都行，习惯上写在最前面。',
+in0:'输入 #0。它的流按“文件序号:类型:序号”编号：0:v:0 是视频，0:a:0 是音频，简写成 0:v、0:a。',
+in1:'输入 #1。一张 PNG 图片也会被当作只有一帧的视频流 1:v。',
+fc:'复杂滤镜图，可以接收多个输入。[0:v] 缩放后命名为 [bg]，再和 [1:v] 叠加，输出标签 [v]。W、H 是底图尺寸，w、h 是叠加物尺寸，所以 W-w-24:24 就是右上角留 24 像素边距。',
+m1:'流映射：把滤镜图的输出 [v] 放进输出文件。一旦用了 -map，FFmpeg 就不再自动选流，想要的流都得写出来。',
+m2:'把输入 #0 的音频也放进输出文件。',
+cv:'输出参数：视频用 libx264 编码，CRF 20 控制质量，preset 控制编码速度与压缩效率。滤镜图的输出必须编码，不能 copy。',
+ca:'输出参数：音频流复制，不解码也不编码，Packet 原样搬运。',
+mf:'MP4 专用的输出参数：把 moov 索引移到文件开头，网页播放可以更快开始。',
+out:'输出文件。扩展名决定默认的容器格式（也可以用 -f 指定）。写在它前面、上一个输出之后的输出参数，只作用于它。'};
+const SS={in0:'作为 input.mp4 的输入参数：先跳到 10 秒之前最近的关键帧，速度很快。转码时，FFmpeg 会把关键帧到 10 秒之间的帧解码后丢掉，所以起点仍然准确（-accurate_seek 默认开启）；流复制时这一段会被保留，起点就不精确了。',
+in1:'作用到了 logo.png 上，而不是视频！图片只有一帧，跳到 10 秒以后就没有画面了，叠加多半会失败或得到空结果。参数的位置决定作用对象，这是最常见的坑。',
+out:'作为 output.mp4 的输出参数：从头开始解码，时间戳不到 10 秒的帧全部丢弃。结果准确，但长视频要白白解码前面的部分，会慢很多。'};
+const HL={prog:[],y:[],in0:['i0','i0v','i0a'],in1:['i1','i1v'],fc:['f1','f2'],m1:['o0'],m2:['o1'],cv:['o0'],ca:['o1','pa'],mf:['oo'],out:['oo','o0','o1']};
+let pos='in0',sel='fc';
+function order(){const a=BASE.slice(),i=a.findIndex(t=>t[0]===pos);a.splice(i,0,['ss','-ss 10',pos==='out'?'o':'i']);return a}
+function render(){const a=order();
+  $('cliTok').innerHTML=a.map(([k,t,c])=>`<button class="tok ${c}${k===sel?' on':''}" data-k="${k}" aria-pressed="${k===sel}">${esc(t)}</button>`).join('');
+  const hl=sel==='ss'?{in0:['i0'],in1:['i1'],out:['oo']}[pos]:HL[sel];
+  for(const el of document.querySelectorAll('#cli [data-k]'))if(!el.classList.contains('tok'))el.classList.toggle('on',hl.includes(el.dataset.k));
+  const t=a.find(x=>x[0]===sel);$('cliExp').innerHTML=`<h3 class="mono" style="font-size:16px;overflow-wrap:anywhere">${esc(t[1])}</h3><p style="margin:0">${sel==='ss'?SS[pos]:D[sel]}</p>`}
+$('cliTok').addEventListener('click',e=>{const b=e.target.closest('.tok');if(!b)return;sel=b.dataset.k;render()});
+seg($('cliPos'),v=>{pos=v;sel='ss';render()});
+render();
+}
+</script>
+
+<script>
+{/* Filtergraph 工作台 */
+const st={asp:'blur',br:0,ct:1,sat:1.2,flip:false,text:'夏日海岸',tpos:'top',logo:true,corner:'tr',fade:true};
+const src=document.createElement('canvas');src.width=640;src.height=360;const sc=src.getContext('2d');
+const pre=document.createElement('canvas');pre.width=640;pre.height=360;const pc=pre.getContext('2d');
+const ci=$('fIn').getContext('2d'),oCv=$('fOut'),oc=oCv.getContext('2d'),hasF='filter' in oc;
+const logo=document.createElement('canvas');logo.width=120;logo.height=120;{const l=logo.getContext('2d');l.fillStyle='#d6127e';l.beginPath();if(l.roundRect)l.roundRect(0,0,120,120,26);else l.rect(0,0,120,120);l.fill();l.fillStyle='#fff';l.beginPath();l.moveTo(46,32);l.lineTo(92,60);l.lineTo(46,88);l.closePath();l.fill()}
+let t=1.5,play=!RM;
+const clean=s=>s.replace(/['"\\:;,%\[\]=`$]/g,'').slice(0,16);
+function render(){
+  scene(sc,640,360,t,t*40);ci.drawImage(src,0,0);
+  pc.save();pc.clearRect(0,0,640,360);if(hasF)pc.filter=`brightness(${1+st.br}) contrast(${st.ct}) saturate(${st.sat})`;if(st.flip){pc.translate(640,0);pc.scale(-1,1)}pc.drawImage(src,0,0);pc.restore();
+  const keep=st.asp==='keep',OW=keep?640:360,OH=keep?360:640,sw=360*360/640;
+  if(oCv.width!==OW||oCv.height!==OH){oCv.width=OW;oCv.height=OH}
+  oc.fillStyle='#000';oc.fillRect(0,0,OW,OH);
+  if(keep)oc.drawImage(pre,0,0);
+  else if(st.asp==='crop')oc.drawImage(pre,(640-sw)/2,0,sw,360,0,0,360,640);
+  else{if(st.asp==='blur'){oc.save();if(hasF)oc.filter='blur(12px)';oc.drawImage(pre,(640-sw)/2,0,sw,360,-24,-24,408,688);oc.restore()}oc.drawImage(pre,0,(640-sw)/2,360,sw)}
+  if(st.logo){const s=40,m=13,x=st.corner[1]==='r'?OW-s-m:m,y=st.corner[0]==='b'?OH-s-m:m;oc.drawImage(logo,x,y,s,s)}
+  const tx=clean(st.text);if(tx){const fs=Math.round((keep?OH:OW)*.075);oc.font=`800 ${fs}px "PingFang SC","Noto Sans SC",sans-serif`;oc.textAlign='center';oc.textBaseline='middle';const y=st.tpos==='top'?OH*.12:OH*.88;oc.lineWidth=fs*.16;oc.lineJoin='round';oc.strokeStyle='rgba(0,0,0,.55)';oc.strokeText(tx,OW/2,y);oc.fillStyle='#fff';oc.fillText(tx,OW/2,y)}
+  if(st.fade){const lt=t%6,a=Math.min(1,lt,6-lt);if(a<1){oc.fillStyle=`rgba(0,0,0,${1-a})`;oc.fillRect(0,0,OW,OH)}}
+  $('fTime').textContent=`t = ${(t%6).toFixed(1)} s（按 6 秒循环）`;
+  $('fOc').textContent=keep?'输出 [v]：1920×1080':'输出 [v]：1080×1920 竖屏'}
+function build(){
+  const pf=[];if(st.flip)pf.push(['hflip','']);const eq=[];if(st.br)eq.push('brightness='+st.br.toFixed(2));if(st.ct!==1)eq.push('contrast='+st.ct.toFixed(2));if(st.sat!==1)eq.push('saturation='+st.sat.toFixed(2));if(eq.length)pf.push(['eq',eq.join(':')]);
+  const SC='1080:1920:force_original_aspect_ratio=',ch=[];let cur='0:v';
+  if(st.asp==='blur'){ch.push({i:['0:v'],f:[...pf,['split','2']],o:['bg','fg'],ln:0});ch.push({i:['bg'],f:[['scale',SC+'increase'],['crop','1080:1920'],['boxblur','20:5']],o:['bgb'],ln:0});ch.push({i:['fg'],f:[['scale','1080:-2']],o:['fgs'],ln:1});ch.push({i:['bgb','fgs'],f:[['overlay','(W-w)/2:(H-h)/2']],o:['base'],ln:0});cur='base'}
+  else{const a=st.asp==='crop'?[['scale',SC+'increase'],['crop','1080:1920']]:st.asp==='pad'?[['scale',SC+'decrease'],['pad','1080:1920:(ow-iw)/2:(oh-ih)/2']]:[];const f=[...pf,...a];if(f.length){ch.push({i:['0:v'],f,o:['base'],ln:0});cur='base'}}
+  if(st.logo){const L=st.asp==='blur'?2:1,p={tr:'W-w-40:40',tl:'40:40',br:'W-w-40:H-h-40',bl:'40:H-h-40'}[st.corner];ch.push({i:['1:v'],f:[['scale','-2:120']],o:['logo'],ln:L});ch.push({i:[cur,'logo'],f:[['overlay',p]],o:['ov'],ln:0});cur='ov'}
+  const post=[],tx=clean(st.text);
+  if(tx)post.push(['drawtext',`fontfile=NotoSansSC-Bold.otf:text='${tx}':fontsize=72:fontcolor=white:borderw=6:bordercolor=black@0.5:x=(w-text_w)/2:y=${st.tpos==='top'?'h*0.12':'h*0.88'}-text_h/2`]);
+  if(st.fade)post.push(['fade','t=in:st=0:d=1'],['fade','t=out:st=5:d=1']);
+  if(post.length)ch.push({i:[cur],f:post,o:['v'],ln:0});else if(ch.length)ch[ch.length-1].o=['v'];else ch.push({i:['0:v'],f:[['null','']],o:['v'],ln:0});
+  const lab=a=>`<span class="l">${a.map(l=>'['+l+']').join('')}</span>`;
+  const html=ch.map(c=>lab(c.i)+c.f.map(([n,a])=>`<span class="f">${n}</span>${a?'='+esc(a):''}`).join('<span class="s">,</span>')+lab(c.o)).join('<span class="s">;</span>\n  ');
+  $('fCmd').innerHTML=esc('ffmpeg -i input.mp4'+(st.logo?' -i logo.png':'')+' -filter_complex "')+'\n  '+html+esc('" \\\n  -map "[v]" -map "0:a?" -c:v libx264 -crf 20 -preset medium -c:a copy output.mp4');
+  graph(ch)}
+function graph(ch){
+  const prod={'0:v':'s0','1:v':'s1'};ch.forEach((c,k)=>c.o.forEach(l=>{prod[l]='c'+k}));
+  const dep={s0:0,s1:0};ch.forEach((c,k)=>{dep['c'+k]=1+Math.max(...c.i.map(l=>dep[prod[l]]))});
+  const maxD=Math.max(...ch.map((_,k)=>dep['c'+k]));
+  const nodes=[{id:'s0',d:0,ln:0,lines:['input.mp4'],sub:'[0:v]',k:'src'}];
+  if(st.logo)nodes.push({id:'s1',d:0,ln:ch.find(c=>c.i[0]==='1:v').ln,lines:['logo.png'],sub:'[1:v]',k:'src'});
+  ch.forEach((c,k)=>nodes.push({id:'c'+k,d:dep['c'+k],ln:c.ln,lines:c.f.map(f=>f[0]),k:'f'}));
+  nodes.push({id:'sink',d:maxD+1,ln:0,lines:['编码输出'],sub:'[v]',k:'sink'});
+  const NW=112,NP=172,RP=96,pos={};let maxL=0;
+  for(const n of nodes){const h=n.k==='f'?18+n.lines.length*18:48;pos[n.id]={x:8+n.d*NP,y:10+n.ln*RP,h};maxL=Math.max(maxL,n.ln)}
+  const W=16+(maxD+1)*NP+NW,H=Math.max(...nodes.map(n=>pos[n.id].y+pos[n.id].h))+12;
+  let s=`<svg width="${W}" height="${H}" font-family='Overpass,"PingFang SC",sans-serif' role="img" aria-label="滤镜图：节点是滤镜链，连线上的方括号是标签">`;
+  const edge=(a,b,l)=>{const A=pos[a],Bp=pos[b],x1=A.x+NW,y1=A.y+A.h/2,x2=Bp.x,y2=Bp.y+Bp.h/2,mx=(x1+x2)/2;
+    s+=`<path d="M${x1} ${y1} C${x1+40} ${y1} ${x2-40} ${y2} ${x2} ${y2}" fill="none" style="stroke:var(--ink)" stroke-opacity=".55" stroke-width="1.6"/>`;
+    const lx=x2-NP+NW+(NP-NW)/2,ly=y2;const tw=l.length*7.6+12;s+=`<rect x="${lx-tw/2}" y="${ly-11}" width="${tw}" height="22" rx="11" style="fill:var(--card);stroke:var(--mag)"/><text x="${lx}" y="${ly+4.5}" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--mag)">[${l}]</text>`};
+  ch.forEach((c,k)=>c.i.forEach(l=>edge(prod[l],'c'+k,l)));edge(prod['v'],'sink','v');
+  for(const n of nodes){const p=pos[n.id],st2=n.k==='src'?'stroke:var(--brown);stroke-dasharray:5 4':n.k==='sink'?'stroke:var(--mag)':'stroke:var(--ink)';
+    s+=`<rect x="${p.x}" y="${p.y}" width="${NW}" height="${p.h}" rx="10" style="fill:var(--card);${st2}" stroke-width="2"/>`;
+    if(n.k==='f')n.lines.forEach((t,i)=>{s+=`<text x="${p.x+NW/2}" y="${p.y+22+i*18}" text-anchor="middle" font-size="14" font-weight="${i?600:700}" style="fill:var(--ink)">${t}</text>`});
+    else s+=`<text x="${p.x+NW/2}" y="${p.y+20}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--ink)">${n.lines[0]}</text><text x="${p.x+NW/2}" y="${p.y+38}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${n.sub}</text>`}
+  $('fGraph').innerHTML=s+'</svg>'}
+function upd(){render();build()}
+seg($('fAsp'),v=>{st.asp=v;upd()});
+const bind=(id,k,fmt)=>$(id).addEventListener('input',e=>{st[k]=+e.target.value;$(id+'v').textContent=fmt(st[k]);upd()});
+bind('fBr','br',v=>(v>0?'+':'')+v.toFixed(2));bind('fCt','ct',v=>v.toFixed(2));bind('fSa','sat',v=>v.toFixed(2));
+$('fBrv').textContent='0.00';$('fCtv').textContent='1.00';$('fSav').textContent='1.20';
+$('fFlip').addEventListener('change',e=>{st.flip=e.target.checked;upd()});
+$('fText').addEventListener('input',e=>{st.text=e.target.value;upd()});
+$('fTpos').addEventListener('change',e=>{st.tpos=e.target.value;upd()});
+$('fLogo').addEventListener('change',e=>{st.logo=e.target.checked;upd()});
+$('fCorner').addEventListener('change',e=>{st.corner=e.target.value;upd()});
+$('fFade').addEventListener('change',e=>{st.fade=e.target.checked;upd()});
+$('fPlay').addEventListener('click',e=>{play=!play;e.currentTarget.textContent=play?'暂停':'播放'});
+if(!play)$('fPlay').textContent='播放';
+anim(oCv,dt=>{if(play){t+=dt;render()}});
+upd();
+}
+</script>
+
+<script>
+{/* 程序化生成 */
+const rnd=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function photo(k){const c=document.createElement('canvas');c.width=960;c.height=540;const x=c.getContext('2d'),W=960,H=540,r=rnd(k.length*131+7);
+  const sky=(a,b)=>{const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H)};
+  const ridge=(base,amp,f,col,ph)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W;i+=4)x.lineTo(i,H*(base-amp*(.6*Math.sin(i/W*f+ph)+.4*Math.sin(i/W*f*2.3+ph*2))));x.lineTo(W,H);x.closePath();x.fill()};
+  if(k==='mount'){sky('#6fa8e8','#eaf4ff');x.fillStyle='#fff6d8';x.beginPath();x.arc(780,110,46,0,7);x.fill();ridge(.52,.16,7,'#a9bcd3',1);ridge(.62,.14,9,'#6b84a6',2.4);ridge(.8,.07,12,'#355a45',.5)}
+  else if(k==='sea'){sky('#ff9a76','#ffe0b0');x.fillStyle='#fff2c6';x.beginPath();x.arc(480,300,70,0,7);x.fill();const g=x.createLinearGradient(0,300,0,H);g.addColorStop(0,'#2f6f96');g.addColorStop(1,'#0f3550');x.fillStyle=g;x.fillRect(0,300,W,H-300);x.fillStyle='rgba(255,236,190,.7)';for(let i=0;i<14;i++){const ww=150-i*9;x.fillRect(480-ww/2,310+i*14,ww,4)}x.fillStyle='#e9c98f';x.beginPath();x.moveTo(0,H);x.lineTo(0,470);x.quadraticCurveTo(300,430,560,H);x.closePath();x.fill()}
+  else if(k==='city'){sky('#1e2a55','#8a5fa8');let X=0;while(X<W){const ww=50+r()*70,hh=120+r()*260;x.fillStyle='#121a36';x.fillRect(X,H-hh,ww,hh);x.fillStyle='#ffd36b';for(let yy=H-hh+12;yy<H-10;yy+=18)for(let xx=X+8;xx<X+ww-8;xx+=14)if(r()<.45)x.fillRect(xx,yy,6,9);X+=ww+4}}
+  else{sky('#040a1c','#1d2d63');x.fillStyle='#fff';for(let i=0;i<220;i++){const s=r()*1.8+.4;x.globalAlpha=.4+r()*.6;x.fillRect(r()*W,r()*H*.7,s,s)}x.globalAlpha=1;x.fillStyle='#f4f0d8';x.beginPath();x.arc(200,120,40,0,7);x.fill();x.fillStyle='#08112a';x.beginPath();x.arc(218,110,38,0,7);x.fill();ridge(.74,.1,6,'#0b1430',1.2)}
+  return c}
+const IMN={mount:'雪山',sea:'海边',city:'城市',night:'星空'};const IM={};for(const k in IMN)IM[k]=photo(k);
+const DS=[{title:'七日环线',slides:[['mount','第一天 · 雪线之上'],['sea','第三天 · 海岸公路'],['night','第七天 · 星空营地']]},{title:'新品发布',slides:[['city','更轻：仅 1.2 kg'],['sea','更久：续航 18 小时'],['mount','更稳：全天候防护']]},{title:'什么是 GOP？',slides:[['night','I 帧：完整画面'],['city','P 帧：只记变化'],['mount','B 帧：双向参考']]}];
+const S={title:'',slides:[],d:4,t:.8,tr:'fade',kb:true,bgm:true};
+const cv=$('tpPrev'),gc=cv.getContext('2d');let tau=0,play=!RM;
+const stp=()=>S.d-S.t,TT=()=>S.slides.length*S.d-(S.slides.length-1)*S.t;
+const clean=s=>s.replace(/['"\\:;,%\[\]=`$]/g,'');
+function segDraw(i,dx){const s=S.slides[i],img=IM[s.img],lt=Math.max(0,tau-i*stp()),p=Math.min(1,lt/S.d);let z=1,cx=.5,cy=.5;if(S.kb){if(i%2===0)z=1+.15*p;else{z=1.12;cx=.15+.7*p}}const sw=960/z,sh=540/z;gc.drawImage(img,(960-sw)*cx,(540-sh)*cy,sw,sh,dx||0,0,640,360)}
+function frame(){const n=S.slides.length,st=stp();gc.fillStyle='#000';gc.fillRect(0,0,640,360);
+  const k=Math.min(n-1,Math.floor(tau/st)),lt=tau-k*st;
+  if(k>0&&lt<S.t){const p=lt/S.t;if(S.tr==='slideleft'){segDraw(k-1,-640*p);segDraw(k,640*(1-p))}else{segDraw(k-1);gc.save();if(S.tr==='fade')gc.globalAlpha=p;else{gc.beginPath();if(S.tr==='wipeleft')gc.rect(640*(1-p),0,640*p,360);else gc.arc(320,180,p*368,0,7);gc.clip()}segDraw(k);gc.restore()}}
+  else segDraw(k);
+  const al=(a,b)=>Math.max(0,Math.min(1,(tau-a)/.3,(b-tau)/.3));gc.textAlign='center';gc.textBaseline='middle';
+  let a=al(.3,S.d-.4);if(a>0&&S.title){gc.globalAlpha=a;gc.font='800 46px "PingFang SC","Noto Sans SC",sans-serif';gc.lineWidth=7;gc.lineJoin='round';gc.strokeStyle='rgba(0,0,0,.4)';gc.strokeText(S.title,320,108);gc.fillStyle='#fff';gc.fillText(S.title,320,108);gc.globalAlpha=1}
+  S.slides.forEach((s,i)=>{const[x0,x1]=capT(i),q=al(x0,x1);if(q>0&&s.cap){gc.globalAlpha=q;gc.font='700 24px "PingFang SC","Noto Sans SC",sans-serif';const w=gc.measureText(s.cap).width+40;gc.fillStyle='rgba(0,0,0,.45)';gc.fillRect(320-w/2,288,w,46);gc.fillStyle='#fff';gc.fillText(s.cap,320,311);gc.globalAlpha=1}});
+  $('tpTime').textContent=`${tau.toFixed(1)} / ${TT().toFixed(1)} s`;const ph=$('tpPh');if(ph)ph.style.left=(tau/TT()*100)+'%'}
+const capT=i=>{const n=S.slides.length,st=stp();return[i*st+(i?S.t/2:0),i*st+S.d-(i<n-1?S.t/2:0)]};
+function timeline(){const n=S.slides.length,st=stp(),T=TT(),pc=v=>(v/T*100).toFixed(3)+'%';
+  let v='',tx='';S.slides.forEach((s,i)=>{v+=`<div class="blk" style="left:${pc(i*st)};width:${pc(S.d)};background:${i%2?'var(--brown)':'var(--ink)'};color:${i%2?'#fff':'var(--bg)'}">${i+1}.jpg · ${IMN[s.img]}</div>`;if(i&&S.t>0)v+=`<div class="blk" style="left:${pc(i*st)};width:${pc(S.t)};background:var(--mag);padding:0;justify-content:center" title="${S.tr}"></div>`;const[a,b]=capT(i);if(s.cap)tx+=`<div class="blk" style="left:${pc(a)};width:${pc(b-a)};background:var(--mute)">${esc(s.cap)}</div>`});
+  if(S.title)tx+=`<div class="blk" style="left:${pc(.3)};width:${pc(S.d-.7)};top:3px;bottom:auto;height:12px;background:var(--mag);padding:0"></div>`;
+  const au=S.bgm?`<div class="blk" style="left:0;width:100%;background:linear-gradient(90deg,transparent,var(--brown) ${pc(1)},var(--brown) ${pc(T-1.5)},transparent);color:var(--ink)">bgm.mp3 · 淡入 1 s · 淡出 1.5 s</div>`:'';
+  $('tpTl').innerHTML=`<div class="tr"><span>画面</span><div class="trk">${v}</div></div><div class="tr"><span>文字</span><div class="trk">${tx}</div></div><div class="tr"><span>音乐</span><div class="trk">${au}</div></div><div class="phw"><div class="ph" id="tpPh"></div></div>`;
+  $('tpForm').textContent=`总时长 = n·d − (n−1)·t = ${n}×${S.d} − ${n-1}×${S.t} = ${T.toFixed(1)} s` + (S.t>0?`；xfade offset：${S.slides.slice(1).map((_,i)=>`第 ${i+1} 次 ${((i+1)*st).toFixed(2)} s`).join('，')}`:'；转场时长为 0 时改用 concat 直接拼接');
+  $('tpVF').innerHTML=`<b>M</b><span>素材：${S.slides.map((_,i)=>`${i+1}.jpg`).join('、')}${S.bgm?'、bgm.mp3':''}</span><b>T</b><span>时间：每张 ${S.d} s，转场 ${S.t} s，总长 ${T.toFixed(1)} s</span><b>C</b><span>配置：${S.tr} 转场${S.kb?'、Ken Burns':''}、标题与字幕样式</span><b>E</b><span>输出：1920×1080 · 30 fps · H.264 CRF 20${S.bgm?' · AAC':''}</span>`}
+function json(){return JSON.stringify({template:'slideshow-v1',output:{size:'1920x1080',fps:30,video:'h264',crf:20,audio:S.bgm?'aac':null},title:S.title,slides:S.slides.map((s,i)=>({image:`${i+1}.jpg`,caption:s.cap})),timing:{per_slide:S.d,transition:S.t,type:S.tr},ken_burns:S.kb,bgm:S.bgm?'bgm.mp3':null},null,2)}
+function cmd(){const n=S.slides.length,d=S.d,t=S.t,st=d-t,T=TT(),fr=Math.round(d*30),ch=[];
+  const ins=S.slides.map((s,i)=>S.kb?`-i ${i+1}.jpg`:`-loop 1 -framerate 30 -t ${d} -i ${i+1}.jpg`);if(S.bgm)ins.push('-i bgm.mp3');
+  S.slides.forEach((s,i)=>ch.push(S.kb?`[${i}:v]scale=3840:-2,zoompan=z='min(zoom+${(0.15/fr).toFixed(5)},1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${fr}:s=1920x1080:fps=30,setsar=1,format=yuv420p[v${i}]`:`[${i}:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=yuv420p[v${i}]`));
+  let cur='v0';
+  if(n>1){if(t>0){for(let i=1;i<n;i++){const o='x'+i;ch.push(`[${cur}][v${i}]xfade=transition=${S.tr}:duration=${t}:offset=${(i*st).toFixed(2)}[${o}]`);cur=o}}else{ch.push(S.slides.map((_,i)=>`[v${i}]`).join('')+`concat=n=${n}:v=1:a=0[x]`);cur='x'}}
+  const dt=[];if(S.title)dt.push(`drawtext=fontfile=NotoSansSC-Bold.otf:text='${clean(S.title)}':fontsize=96:fontcolor=white:borderw=6:bordercolor=black@0.4:x=(w-text_w)/2:y=h*0.3-text_h/2:enable='between(t,0.3,${(d-.4).toFixed(2)})'`);
+  S.slides.forEach((s,i)=>{if(!s.cap)return;const[a,b]=capT(i);dt.push(`drawtext=fontfile=NotoSansSC-Bold.otf:text='${clean(s.cap)}':fontsize=56:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=24:x=(w-text_w)/2:y=h*0.86-text_h/2:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'`)});
+  ch.push(`[${cur}]`+(dt.length?dt.join(',\n    '):'null')+'[v]');
+  if(S.bgm)ch.push(`[${n}:a]atrim=0:${T.toFixed(2)},afade=t=in:d=1,afade=t=out:st=${(T-1.5).toFixed(2)}:d=1.5,volume=0.8[a]`);
+  return`ffmpeg ${ins.join(' ')} \\\n  -filter_complex "\n  ${ch.join(';\n  ')}" \\\n  -map "[v]"${S.bgm?' -map "[a]"':''} -c:v libx264 -crf 20 -pix_fmt yuv420p${S.bgm?' -c:a aac -b:a 192k':''} -movflags +faststart out.mp4`}
+function slidesUI(){$('tpSlides').innerHTML=S.slides.map((s,i)=>`<div class="slide"><label class="f">第 ${i+1} 张字幕<input type="text" data-i="${i}" data-k="cap" value="${esc(s.cap)}" maxlength="16"></label><label class="f">图片<select data-i="${i}" data-k="img">${Object.keys(IMN).map(k=>`<option value="${k}"${k===s.img?' selected':''}>${IMN[k]}</option>`).join('')}</select></label></div>`).join('')}
+function all(){if(tau>TT())tau=0;timeline();frame();$('tpJson').textContent=json();$('tpCmd').textContent=cmd()}
+function load(i){const D=DS[i];S.title=D.title;S.slides=D.slides.map(([img,cap])=>({img,cap}));$('tpTitle').value=S.title;slidesUI();tau=0;all()}
+seg($('tpData'),v=>load(+v));
+$('tpTitle').addEventListener('input',e=>{S.title=e.target.value;all()});
+$('tpSlides').addEventListener('input',e=>{const el=e.target.closest('[data-i]');if(!el)return;S.slides[+el.dataset.i][el.dataset.k]=el.value;all()});
+$('tpD').addEventListener('input',e=>{S.d=+e.target.value;$('tpDv').textContent=S.d+' s';all()});
+$('tpT').addEventListener('input',e=>{S.t=+e.target.value;$('tpTv').textContent=S.t.toFixed(1)+' s';all()});
+$('tpType').addEventListener('change',e=>{S.tr=e.target.value;all()});
+$('tpKb').addEventListener('change',e=>{S.kb=e.target.checked;all()});
+$('tpBgm').addEventListener('change',e=>{S.bgm=e.target.checked;all()});
+$('tpTl').addEventListener('click',e=>{const k=e.target.closest('.trk');if(!k)return;const r=k.getBoundingClientRect();tau=Math.max(0,Math.min(TT()-.01,(e.clientX-r.left)/r.width*TT()));frame()});
+$('tpPlay').addEventListener('click',e=>{play=!play;e.currentTarget.textContent=play?'暂停':'播放'});
+if(!play)$('tpPlay').textContent='播放';
+$('tpDv').textContent='4 s';$('tpTv').textContent='0.8 s';
+anim(cv,dt=>{if(!play)return;tau+=dt;if(tau>=TT())tau=0;frame()});
+load(0);
+}
+</script>
+
+<script>
+{/* 硬件加速 */
+const STG=[{n:'解码',c:10,g:3},{n:'滤镜',c:20,g:5},{n:'编码',c:30,g:6}],XF=6;
+const PRE=[['全 CPU','ccc'],['只换 GPU 编码','ccg'],['GPU 解码 + CPU 滤镜 + GPU 编码','gcg'],['全程 GPU，零拷贝','ggg']];
+let dev=['c','c','c'];
+const fm=v=>Number.isInteger(v)?String(v):v.toFixed(1);
+const tm=i=>{let v=dev[i]==='g'?STG[i].g:STG[i].c;if(i===2&&$('hwX2').checked)v/=2;return v};
+$('hwPre').innerHTML=PRE.map(p=>`<button class="btn sm" data-v="${p[1]}" aria-pressed="false">${p[0]}</button>`).join('');
+function cmd(){const[d,f,e]=dev;let s='ffmpeg';if(d==='g')s+=' -hwaccel cuda'+(f==='g'?' -hwaccel_output_format cuda':'');s+=' -i in.mp4';
+  let vf;if(f==='g')vf=(d==='c'?'format=nv12,hwupload_cuda,':'')+'scale_cuda=1280:720'+(e==='c'?',hwdownload,format=nv12':'');else vf='scale=1280:720';
+  s+=` \\\n  -vf "${vf}"`+(e==='g'?' \\\n  -c:v h264_nvenc -preset p5 -cq 23':' \\\n  -c:v libx264 -preset medium -crf 23')+' -c:a copy out.mp4';return s}
+function render(){
+  let h='<div class="lbl" style="grid-row:1;grid-column:1">CPU · 内存</div><div class="lbl" style="grid-row:2;grid-column:1">GPU · 显存</div>';
+  STG.forEach((s,i)=>{const col=2+i*2,row=dev[i]==='c'?1:2;h+=`<button class="stg ${dev[i]}" data-i="${i}" style="grid-row:${row};grid-column:${col}" aria-label="${s.n}，当前在 ${dev[i]==='c'?'CPU':'GPU'}，点击切换">${s.n}<b>${fm(tm(i))} s</b></button><button class="slot" data-i="${i}" style="grid-row:${3-row};grid-column:${col}" aria-label="把${s.n}移到 ${dev[i]==='c'?'GPU':'CPU'}"></button>`});
+  for(let i=0;i<2;i++){const col=3+i*2;h+=dev[i]===dev[i+1]?`<div class="lk" style="grid-row:${dev[i]==='c'?1:2};grid-column:${col}">→</div>`:`<div class="lk x" style="grid-row:1/3;grid-column:${col}">拷贝<br>+${XF} s</div>`}
+  $('hwLanes').innerHTML=h;
+  const segs=[];STG.forEach((s,i)=>{segs.push([s.n,tm(i),dev[i]==='g'?'var(--brown)':'var(--ink)']);if(i<2&&dev[i]!==dev[i+1])segs.push(['拷贝',XF,'var(--mag)'])});
+  const tot=segs.reduce((a,s)=>a+s[1],0),bar=ss=>ss.map(([n,v,c])=>`<i style="width:${v/60*100}%;background:${c}" title="${n} ${fm(v)} s">${v/60>.24?`${n} ${fm(v)}s`:v/60>.07?`${fm(v)}s`:''}</i>`).join('');
+  $('hwBase').innerHTML=bar(STG.map(s=>[s.n,s.c,'var(--ink)']));$('hwBar').innerHTML=bar(segs);
+  const bn=segs.filter(s=>s[0]!=='拷贝').reduce((a,s)=>s[1]>a[1]?s:a);const cp=segs.filter(s=>s[0]==='拷贝').length;
+  $('hwMsg').innerHTML=`总耗时 <b class="acc">${fm(tot)} s</b>（全 CPU 为 60 s），提速 ${(60/tot).toFixed(1)} 倍。最慢的环节是<b>${bn[0]}</b>（${fm(bn[1])} s）${cp?`；未压缩帧在内存和显存之间来回拷贝了 ${cp} 次，多花 ${cp*XF} s`:''}。流水线并行时，吞吐量由最慢的一段决定，优化要先找瓶颈。`;
+  $('hwCmd').textContent=cmd();
+  const key=dev.join('');for(const b of $('hwPre').children){const on=b.dataset.v===key;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}}
+$('hwLanes').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;dev[i]=dev[i]==='c'?'g':'c';render()});
+$('hwPre').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;dev=b.dataset.v.split('');render()});
+$('hwX2').addEventListener('change',render);
+render();
+}
+</script>
+
+<script>
+{/* 任务看板 */
+const COLS=[['queue','排队'],['run','ffmpeg 处理中'],['check','ffprobe 校验'],['done','完成'],['fail','失败，待人工']];
+let jobs=[],id=1,timer=null;const LOG=[];
+const log=m=>{LOG.unshift(m);if(LOG.length>40)LOG.pop()};
+function render(){$('jbBoard').innerHTML=COLS.map(([k,n])=>{const js=jobs.filter(j=>j.st===k);return`<div class="col"><h4>${n} <span class="mute">${js.length}</span></h4>${js.map(j=>`<div class="job${j.bad?' bad':''}">${j.name}${j.tries?` <span class="mute">重试 ${j.tries}</span>`:''}${k==='run'||k==='check'?`<i style="width:${Math.min(100,j.p*100)}%"></i>`:''}</div>`).join('')}</div>`}).join('');
+  $('jbLog').innerHTML=LOG.length?LOG.map(m=>`<li>${esc(m)}</li>`).join(''):'<li>还没有任务。</li>'}
+function tick(){const dt=.1,conc=+$('jbC').value;
+  for(const j of jobs){if(j.st==='run'){j.p+=dt/j.dur;if(j.p>=1){j.st='check';j.p=0;log(`${j.name}：ffmpeg 退出码 0，开始用 ffprobe 校验`)}}
+    else if(j.st==='check'){j.p+=dt/.8;if(j.p>=1){if(j.bad){j.tries++;if(j.tries<2){j.st='queue';j.p=0;log(`${j.name}：校验失败，音频比视频短 0.8 s，重新入队`)}else{j.st='fail';log(`${j.name}：重试后仍然失败，转入人工处理`)}}else{j.st='done';log(`${j.name}：校验通过，已上传到对象存储`)}}}}
+  let busy=jobs.filter(j=>j.st==='run'||j.st==='check').length;
+  for(const j of jobs){if(busy>=conc)break;if(j.st==='queue'){j.st='run';j.p=0;busy++;log(`${j.name}：Worker 领取任务，启动 ffmpeg`)}}
+  render();if(!jobs.some(j=>j.st==='queue'||j.st==='run'||j.st==='check')){clearInterval(timer);timer=null}}
+$('jbSubmit').addEventListener('click',()=>{const bad=$('jbBad').checked;for(let i=0;i<5;i++){const j={id:id++,st:'queue',p:0,dur:1.4+Math.random()*2.2,tries:0,bad:bad&&i===2};j.name='job-'+String(j.id).padStart(3,'0');jobs.push(j)}log(`提交 5 个任务，并发上限 ${$('jbC').value}`);render();if(!timer)timer=setInterval(tick,100)});
+$('jbClear').addEventListener('click',()=>{jobs=[];LOG.length=0;if(timer){clearInterval(timer);timer=null}render()});
+$('jbC').addEventListener('input',e=>{$('jbCv').textContent=e.target.value});$('jbCv').textContent='2';
+render();
+}
+</script>
+
+<script>
+{/* 自测 */
+const QZ=[
+['MKV 文件（H.264 视频 + AAC 音频）改成 MP4',0,'容器和编码是两个独立维度。MP4 能装 H.264 和 AAC，-c copy 重新打包（Remux）即可。'],
+['把 1920×1080 横屏视频裁成 1080×1920 竖屏',1,'scale、crop 都作用在解码后的 Frame 上，像素变了就必须重新编码。'],
+['截取 1:00 到 2:00 的片段，1:00 恰好是关键帧',0,'起点是关键帧，后面的帧都能正常解码，可以直接流复制。'],
+['从 0:07.3 精确开始剪，而那一帧是 B 帧',1,'B 帧依赖前后的参考帧。要从它精确开始，至少开头这一段要解码后重新编码。'],
+['只替换背景音乐，画面不变',0,'视频流 -c:v copy 原样保留，只有音频需要处理和编码。'],
+['在右上角加一个 Logo 水印',1,'overlay 改变每一帧的像素，视频必须重新编码。'],
+['给 MP4 加上 +faststart，让网页更快开始播放',0,'只是把 moov 索引挪到文件开头，属于封装层的改动，-c copy 即可。'],
+['把 SRT 字幕作为可开关的软字幕放进 MKV',0,'软字幕是独立的字幕流，视频流不受影响。'],
+['把同一份字幕烧录进画面',1,'烧录会把文字画进像素里，视频必须重新编码。'],
+['把 H.264 视频转成 AV1 来减小体积',1,'更换编码格式就是转码：先解码成 Frame，再用 AV1 编码器重新压缩。']];
+const ans=new Array(QZ.length).fill(-1);
+function render(){$('qz').innerHTML=QZ.map(([q,a,e],i)=>{const r=ans[i];return`<div class="q${r<0?'':r===a?' right':' wrong'}"><p>${q}</p><div class="row">${['可以流复制','必须重编码视频'].map((t,k)=>`<button class="btn sm${r===k?' on':''}" data-q="${i}" data-a="${k}" aria-pressed="${r===k}">${t}</button>`).join('')}</div>${r<0?'':`<p class="ex"><b style="color:${r===a?'var(--ink)':'var(--mag)'}">${r===a?'答对了。':'不对。'}</b>${e}</p>`}</div>`}).join('');
+  const n=ans.filter(x=>x>=0).length,ok=ans.filter((x,i)=>x===QZ[i][1]).length;$('qzScore').textContent=n?`${ok} / ${n} 正确`:`共 ${QZ.length} 题`}
+$('qz').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;ans[+b.dataset.q]=+b.dataset.a;render()});
+render();
+}
+</script>
+
+<script>
+{/* 学习路线 */
+const RD=[
+{n:'基础阶段',s:'理解视频和 FFmpeg',g:'能独立分析一个媒体文件，准确区分 Container、Codec、Stream、Packet 和 Frame。',t:[
+['查看视频基本信息','ffprobe -v error -show_format -show_streams -of json input.mp4'],
+['查看视频中的每个流','ffprobe -show_streams input.mp4'],
+['查看视频帧信息','ffprobe -select_streams v:0 -show_frames input.mp4'],
+['只修改容器，不重新编码','ffmpeg -i input.mkv -c copy output.mp4']]},
+{n:'核心阶段',s:'掌握编辑与处理',g:'不依赖图形界面，用命令行完成常见剪辑和合成，并理解命令背后的处理逻辑。',t:[
+['E01 视频截取 · 时间戳、关键帧','ffmpeg -ss 60 -i input.mp4 -t 60 -c copy clip.mp4'],
+['E02 格式转换 · 容器、编码','ffmpeg -i input.mov -c:v libx264 -crf 20 -c:a aac output.mp4'],
+['E03 视频压缩 · CRF、Bitrate、Preset','ffmpeg -i input.mp4 -c:v libx264 -crf 26 -preset slow -c:a copy small.mp4'],
+['E04 视频拼接 · Concat（list.txt 每行写 file \'a.mp4\'）','ffmpeg -f concat -safe 0 -i list.txt -c copy joined.mp4'],
+['E05 分辨率调整 · Scale、Crop、Pad','ffmpeg -i input.mp4 -vf "scale=1280:-2" output.mp4'],
+['E06 图片叠加 · Overlay','ffmpeg -i input.mp4 -i logo.png -filter_complex "overlay=W-w-24:24" output.mp4'],
+['E07 文字水印 · Drawtext',"ffmpeg -i input.mp4 -vf \"drawtext=fontfile=font.ttf:text='Hello':x=24:y=24:fontsize=36:fontcolor=white\" output.mp4"],
+['E08 字幕合成 · Subtitles、ASS','ffmpeg -i input.mp4 -vf "subtitles=subs.ass" output.mp4'],
+['E09 背景音乐 · Amix、Volume、Afade','ffmpeg -i input.mp4 -i bgm.mp3 -filter_complex "[1:a]volume=0.3,afade=t=in:d=2[b];[0:a][b]amix=inputs=2:duration=first[a]" -map 0:v -map "[a]" -c:v copy output.mp4'],
+['E10 多路视频合成 · Filtergraph','ffmpeg -i a.mp4 -i b.mp4 -filter_complex "[0:v]scale=-2:540[l];[1:v]scale=-2:540[r];[l][r]hstack" output.mp4']]},
+{n:'进阶阶段',s:'程序化视频生成',g:'把视频生成抽象成参数化、可以重复执行的处理流程。',t:[
+['用 lavfi 生成纯色画面和正弦音，不需要任何素材','ffmpeg -f lavfi -i color=c=0x13242e:s=1280x720:d=5 -f lavfi -i sine=frequency=440:duration=5 -shortest tone.mp4'],
+['用 testsrc2 生成测试画面','ffmpeg -f lavfi -i testsrc2=s=1280x720:d=5 -pix_fmt yuv420p test.mp4'],
+['项目 A：图片文件夹 + 背景音乐 → 展示视频（参考上方“程序化生成”）',''],
+['项目 B：文章 + 图片 + 配音 + 字幕 → 知识讲解视频',''],
+['项目 C：可替换图片、文案、音乐和 Logo 的视频模板','']]},
+{n:'应用阶段',s:'自动化处理系统',g:'输入素材与 JSON 配置，自动生成视频，并返回处理状态、视频文件、元数据和质检结果。',t:[
+['用 ProcessBuilder 或 subprocess 封装 FFmpeg 调用，业务逻辑与媒体处理分离',''],
+['用 -progress 获取处理进度','ffmpeg -i input.mp4 -c:v libx264 -progress pipe:1 -nostats output.mp4'],
+['任务队列、超时、重试和临时目录管理',''],
+['用 ffprobe 自动校验输出（参考上方的 validate）',''],
+['最终项目：批量视频生产工具','']]}];
+let cur=0,done={};try{done=JSON.parse(localStorage.getItem('ffx-roadmap')||'{}')}catch(e){done={}}
+const save=()=>{try{localStorage.setItem('ffx-roadmap',JSON.stringify(done))}catch(e){}};
+function render(){$('rdSteps').innerHTML=RD.map((r,i)=>{const n=r.t.filter((_,k)=>done[i+'-'+k]).length;return`<button class="stp${i===cur?' on':''}" data-i="${i}" aria-pressed="${i===cur}"><b>${r.n}</b><span>${r.s} · ${n} / ${r.t.length}</span></button>`}).join('');
+  const r=RD[cur];$('rdBody').innerHTML=`<p><b>完成标准：</b>${r.g}</p><ul class="tasks">${r.t.map(([n,c],k)=>`<li class="task"><label><input type="checkbox" data-k="${cur}-${k}"${done[cur+'-'+k]?' checked':''}> ${esc(n)}</label>${c?`<div class="cmdh" style="margin-top:0"><span></span><button class="btn sm ghost" data-copy="rd${cur}-${k}">复制</button></div><pre id="rd${cur}-${k}">${esc(c)}</pre>`:''}</li>`).join('')}</ul>`}
+$('rdSteps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;cur=+b.dataset.i;render()});
+$('rdBody').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;done[k]=e.target.checked;save();render()});
+render();
+}
+</script>
+</body>
+</html>
