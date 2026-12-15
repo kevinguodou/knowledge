@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识库导航</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10191e);
+--ink:light-dark(#121212,#e7edf0);
+--mute:light-dark(#56636c,#97aab5);
+--red:light-dark(#e3120b,#ff5848);
+--slate:light-dark(#2e6f8e,#6db3d6);
+--pale:light-dark(#e3ecf0,#16232a);
+--rule:light-dark(#c3cfd5,#2d3e48);
+--card:light-dark(#ffffff,#0d171c);
+--serif:"Source Serif 4","Noto Serif SC","Songti SC","STSong",Georgia,serif;
+--sans:Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0}
+a{color:var(--slate)}
+.band{padding:clamp(36px,5vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mono{font-family:var(--mono)}
+
+/* hero */
+.tab{display:inline-block;background:var(--red);color:#fff;font:700 15px/1 var(--sans);padding:9px 14px 10px;margin-bottom:22px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px clamp(24px,4vw,64px);align-items:end}
+@media(max-width:880px){.hero{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(30px,4.6vw,56px);line-height:1.12;margin-bottom:18px}
+h1 span{white-space:nowrap}
+.lead{font-size:clamp(17px,1.6vw,19px);max-width:34em;margin:0;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+.stats div{padding:12px 12px 4px 0}
+.stats b{display:block;font:700 clamp(36px,4.4vw,48px)/1 var(--serif);color:var(--red)}
+.stats span{font-size:14px;color:var(--mute)}
+
+/* sticky bar: domains + search */
+.bar{position:sticky;top:0;z-index:10;background:var(--bg);border-block:1px solid var(--rule);padding:0 max(5vw,16px)}
+.bar .wrap{display:flex;align-items:center;gap:12px}
+.dom{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.dom a{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 12px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
+.dom a b{color:var(--red);font-family:var(--serif);font-size:18px}
+.dom a:hover{background:var(--pale)}
+.dom a.off{opacity:.35}
+.search{flex:none;position:relative;width:min(300px,40vw)}
+.search input{width:100%;height:36px;padding:0 34px 0 12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:15px var(--sans);border-radius:0}
+.search input:focus{outline:2px solid var(--slate);outline-offset:-1px;border-color:transparent}
+.search kbd{position:absolute;right:8px;top:7px;font:12px/20px var(--mono);padding:0 6px;border:1px solid var(--rule);color:var(--mute);pointer-events:none}
+.search input:focus+kbd,.search input:not(:placeholder-shown)+kbd{display:none}
+@media(max-width:640px){.bar .wrap{flex-direction:column;align-items:stretch;gap:0;padding-bottom:10px}.search{width:100%}.search kbd{display:none}}
+
+/* recent */
+.recent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:28px;font-size:14px}
+.recent[hidden]{display:none}
+.recent>span{color:var(--mute);margin-right:4px}
+.recent a{padding:4px 10px;border:1px solid var(--rule);color:var(--ink);text-decoration:none}
+.recent a:hover{background:var(--pale)}
+
+/* sections */
+section{margin-top:clamp(40px,5vw,64px)}
+section[hidden]{display:none}
+.sh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 20px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:20px}
+.sn{font:700 clamp(56px,7vw,88px)/.8 var(--serif);color:var(--red)}
+.sh h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1}
+.sh p{margin:6px 0 0;color:var(--mute);font-size:16px}
+.sh .ct{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap}
+@media(max-width:600px){.sh{grid-template-columns:auto minmax(0,1fr)}.sh .ct{display:none}}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.card{position:relative;display:flex;flex-direction:column;border:1px solid var(--rule);background:var(--card);padding:18px 20px 16px;transition:background .15s,border-color .15s}
+.card:hover,.card:focus-within{background:var(--pale);border-color:var(--ink)}
+.card.hl{border-top:4px solid var(--red);padding-top:15px}
+.card h3{font-size:20px;line-height:1.3;margin-bottom:8px}
+.card h3 a{color:var(--ink);text-decoration:none}
+.card h3 a::after{content:"";position:absolute;inset:0}
+.card h3 a:focus-visible{outline:none}
+.card:has(h3 a:focus-visible){outline:3px solid var(--slate);outline-offset:2px}
+.card p{margin:0 0 14px;font-size:15px;color:var(--mute);flex:1}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tags span{font-size:12px;line-height:20px;padding:0 7px;background:var(--pale);color:var(--ink)}
+.card:hover .tags span{background:var(--bg)}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;border-top:1px solid var(--rule);padding-top:10px;font-size:13px}
+.foot .path{color:var(--mute);font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.foot .ex{display:flex;gap:10px}
+.foot .ex a{position:relative;z-index:1;font-weight:600;text-decoration:none;white-space:nowrap}
+.foot .ex a:hover{text-decoration:underline}
+.badge{display:inline-block;font:700 11px/18px var(--sans);letter-spacing:.04em;color:var(--red);margin-bottom:6px}
+.empty{border:1px dashed var(--rule);padding:22px 20px;color:var(--mute);font-size:15px}
+.none{padding:48px 0;text-align:center;color:var(--mute)}
+.none[hidden]{display:none}
+mark{background:light-dark(#ffe58a,#6b5a12);color:inherit;padding:0 1px}
+
+footer{margin-top:clamp(48px,6vw,80px);border-top:1px solid var(--rule);padding:20px max(5vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer code{font-family:var(--mono)}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">知识库</span>
+   <h1><span>所有领域的知识，</span><br><span>和能动手验证的页面</span></h1>
+   <p class="lead">每个专题都有一份完整的知识架构笔记，配一组可交互的实验页：先拖一拖、点一点看现象，再回到笔记读原理。</p>
+  </div>
+  <div class="stats" id="stats"></div>
+ </div>
+ <div class="wrap recent" id="recent" hidden></div>
+</header>
+
+<nav class="bar" aria-label="领域导航">
+ <div class="wrap">
+  <div class="dom" id="dom"></div>
+  <label class="search">
+   <input id="q" type="search" placeholder="搜索标题、主题、关键词…" autocomplete="off" aria-label="搜索">
+   <kbd>/</kbd>
+  </label>
+ </div>
+</nav>
+
+<main class="band" style="padding-top:0">
+ <div class="wrap" id="main"></div>
+ <div class="wrap none" id="none" hidden>没有匹配的页面。试试别的关键词，比如「TCP」「傅里叶」「GC」。</div>
+</main>
+
+<footer>
+ <div class="wrap">
+  以 <code>index.html</code> 为入口，链接都是相对路径：整个文件夹搬到哪里都能用。新增页面时，在本文件底部的 <code>DOMAINS</code> 数组里加一条即可。
+  <span class="mono">.md</span> 笔记在浏览器里显示为纯文本，用 Markdown 编辑器打开阅读体验更好。
+ </div>
+</footer>
+
+<script>
+/* ===== 内容清单：新增页面就在这里加一条 =====
+   href: 互动页路径   doc: 配套 Markdown 笔记（可选）   extra: 其他附件（可选）
+   hl: true 表示「体系课」（有完整笔记 + 互动讲解） */
+const DOMAINS = [
+ {id:"computer", name:"计算机原理", desc:"从晶体管、CPU 到操作系统：一行代码在机器里经历了什么。", dir:"computer/", items:[
+  {title:"计算机原理互动讲解", href:"computer/computer_base_interactive/index.html", doc:"computer/computer_base_artifact.md", hl:true,
+   desc:"一行 c = a + b 穿过七层：补码、UTF-8、逻辑门、加法器、玩具 CPU、流水线、Cache、虚拟内存、调度、MESI，共 M01–M08 八个模块。",
+   tags:["七层抽象","组成原理","操作系统"]},
+  {title:"CPU 计算原理交互式模拟器", href:"computer/cpu.html",
+   desc:"单步观察取指、译码、执行、写回；看地址总线、数据总线和 ALU 逻辑门怎样配合，还能自己编一段小程序载入内存运行。",
+   tags:["指令周期","总线","ALU"]},
+  {title:"Linux 系统原理交互式全景实验室", href:"computer/linux.html",
+   desc:"追踪 read、fork/execve、socket、malloc 的系统调用路径；进程状态机与 CFS 调度、MMU 页表映射、VFS 与 inode。",
+   tags:["系统调用","CFS","页表","VFS"]}
+ ]},
+ {id:"network", name:"计算机网络", desc:"一个请求怎样穿过协议栈，再穿过整个互联网。", dir:"network/", items:[
+  {title:"网络通信互动讲解", href:"network/internet_interactive/index.html", doc:"network/internet.md", hl:true,
+   desc:"按下回车之后，一个 HTTPS 请求穿过 TLS、TCP、IP、以太网直到物理信号；N01–N09 九个模块：子网计算、最长前缀匹配、BGP、拥塞控制等。",
+   tags:["协议栈","TCP","路由","TLS"]},
+  {title:"计算机网络核心原理交互实验室", href:"computer/network_artifact.html",
+   desc:"TCP/IP 分层封装与解封装、三次握手与丢包重传、分组交换与动态路由、DNS 域名解析全流程。",
+   tags:["封装","握手","DNS"]}
+ ]},
+ {id:"media", name:"音频、图像与视频", desc:"声音、像素和画面怎样变成数字，又怎样被压缩和处理。", dir:"computer/", items:[
+  {title:"音频数据处理实验室", href:"computer/audio/audio-explorer.html", doc:"computer/audio/ audio.md", hl:true,
+   desc:"采样与量化、傅里叶与 STFT 声谱图、Mel 与 MFCC、节奏检测、变速变调、HPSS 分离与音频分类，参数可拖动、结果可播放。",
+   tags:["信号处理","频谱","MFCC"]},
+  {title:"FFmpeg 互动讲解", href:"computer/video/FFmpeg-interactive.html", doc:"computer/video/FFmpeg.md", hl:true,
+   desc:"色度抽样、DCT 量化、运动补偿、GOP 与时间戳、Filtergraph 工作台与硬件加速；拖动参数即生成对应的 ffmpeg 命令。",
+   tags:["编解码","封装","滤镜"]},
+  {title:"音频原理交互实验室", href:"computer/audio_code_artifact.html",
+   desc:"Web Audio 实时合成：声波三要素与音色、空气分子纵波、叠加与主动降噪、模数转换（ADC）。",
+   tags:["声学","波形","ADC"]},
+  {title:"像素实验室 · 图像底层原理", href:"computer/img_code_artifact.html",
+   desc:"屏幕上的图像怎样由 0 和 1 构成：像素与坐标矩阵、RGB 与位深、位图与矢量、压缩与文件体积。",
+   tags:["像素","RGB","压缩"]},
+  {title:"视频工程实验室", href:"computer/video_code_artifact.html",
+   desc:"从静止画面到流畅影像：帧率与视觉暂留、像素与 RGB 合成、隔行与逐行扫描、I 帧/P 帧压缩原理。",
+   tags:["帧率","扫描","帧间压缩"]}
+ ]},
+ {id:"backend", name:"中间件与运行时", desc:"后端常用组件的内部机制：为什么快，怎样管内存。", dir:"computer/hot_program/", items:[
+  {title:"Redis 核心原理与交互实验室", href:"computer/hot_program/redis.html",
+   desc:"内存与磁盘的延迟鸿沟、单线程 + epoll、底层数据结构、RDB 与 AOF 持久化、TTL 与 LRU 淘汰。",
+   tags:["缓存","epoll","持久化"]},
+  {title:"JVM 虚拟机原理实验室", href:"computer/hot_program/jvm.html",
+   desc:"JVM 全景架构、字节码执行模拟、堆内存与分代 GC 沙盒、类加载与双亲委派。",
+   tags:["字节码","GC","类加载"]}
+ ]},
+ {id:"math", name:"数学", desc:"从高中数学出发，走到计算机真正用到的数学。", dir:"math/", items:[
+  {title:"计算机数学互动讲解", href:"math/computer_math_interactive/index.html", doc:"math/computer_math.md", hl:true,
+   desc:"逻辑与集合、离散数学、算法复杂度、线性代数、微积分、概率统计、信息论、优化与数值计算，A–H 八个模块。",
+   tags:["离散数学","线性代数","概率"]},
+  {title:"数学全景交互地图", href:"math/the_map_of_mathematics.html",
+   desc:"37 个知识点，从数学起源到纯粹数学、应用数学；附关联脉络、记忆闪卡和概念自测。",
+   tags:["全景","闪卡","自测"]},
+  {title:"《Mathematics for Computer Science》交互实验室", href:"computer/mathematics_for_computer_science/mathematics_for_computer_science.html",
+   extra:{label:"架构图 .drawio", href:"computer/mathematics_for_computer_science/mathematics_for_computer_science_architecture.drawio"},
+   desc:"MIT 6.042J 的知识架构，外加五个实验：状态机与不变量、模算术与 RSA、稳定匹配、渐近与递推、蒙提霍尔与集中不等式。",
+   tags:["MIT 6.042J","RSA","概率"]}
+ ]},
+ {id:"code", name:"编程思想", desc:"抽象、模块化、函数式、消息传递，都在管住复杂性。", dir:"code/", items:[
+  {title:"编程思想互动讲解", href:"code/code_base_interactive.html", doc:"code/code_base.md", hl:true,
+   desc:"编程范式逐步执行对比、信息隐藏与变化传播、竞争条件与 Actor 模拟、Unix 管道拼装、Rust 所有权单步演示。",
+   tags:["范式","并发","模块化"]}
+ ]},
+ {id:"economic", name:"经济", desc:"这个领域还在筹备中。", dir:"economic/", items:[]}
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const url = p => p.split("/").map(encodeURIComponent).join("/");
+const RECENT_KEY = "kb-recent";
+
+/* 统计 */
+const all = DOMAINS.flatMap(d => d.items);
+const docs = all.filter(i => i.doc).length;
+const live = DOMAINS.filter(d => d.items.length).length;
+$("#stats").innerHTML =
+ `<div><b>${all.length}</b><span>互动页</span></div>` +
+ `<div><b>${docs}</b><span>知识架构笔记</span></div>` +
+ `<div><b>${live}</b><span>个领域</span></div>`;
+
+/* 渲染 */
+function card(it, d, q){
+ const hi = s => q ? esc(s).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"), m => `<mark>${m}</mark>`) : esc(s);
+ const ex = [];
+ if (it.doc) ex.push(`<a href="${url(it.doc)}" data-rec="${esc(it.title)} · 笔记">笔记 .md</a>`);
+ if (it.extra) ex.push(`<a href="${url(it.extra.href)}">${esc(it.extra.label)}</a>`);
+ return `<article class="card${it.hl?" hl":""}">
+  ${it.hl?'<span class="badge">体系课 · 笔记 + 互动</span>':""}
+  <h3><a href="${url(it.href)}" data-rec="${esc(it.title)}">${hi(it.title)}</a></h3>
+  <p>${hi(it.desc)}</p>
+  <div class="tags">${it.tags.map(t=>`<span>${hi(t)}</span>`).join("")}</div>
+  <div class="foot"><span class="path">${esc(it.href)}</span>${ex.length?`<span class="ex">${ex.join("")}</span>`:""}</div>
+ </article>`;
+}
+
+function render(){
+ const q = $("#q").value.trim();
+ const ql = q.toLowerCase();
+ let shown = 0, n = 0;
+ const html = [], nav = [];
+ for (const d of DOMAINS){
+  n++;
+  const num = String(n).padStart(2,"0");
+  const hit = !ql ? d.items : d.items.filter(it =>
+   [it.title, it.desc, it.href, it.doc||"", d.name, ...it.tags].join(" ").toLowerCase().includes(ql));
+  shown += hit.length;
+  const hide = ql && !hit.length;
+  nav.push(`<a href="#${d.id}" class="${hide?"off":""}"><b>${num}</b>${d.name}</a>`);
+  html.push(`<section id="${d.id}"${hide?" hidden":""}>
+   <div class="sh"><span class="sn">${num}</span><div><h2>${d.name}</h2><p>${d.desc}</p></div>
+   <span class="ct">${ql?`${hit.length} / `:""}${d.items.length} 页 · <span class="mono">${d.dir}</span></span></div>
+   ${d.items.length
+     ? `<div class="grid">${hit.map(it=>card(it,d,q)).join("")}</div>`
+     : `<div class="empty">还没有内容。文件夹 <span class="mono">${d.dir}</span> 已经建好，放进笔记和互动页后，在 <span class="mono">DOMAINS</span> 里登记即可。</div>`}
+  </section>`);
+ }
+ $("#main").innerHTML = html.join("");
+ $("#dom").innerHTML = nav.join("");
+ $("#none").hidden = !ql || shown > 0;
+}
+
+/* 最近打开 */
+function getRecent(){ try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } }
+function showRecent(){
+ const r = getRecent();
+ const box = $("#recent");
+ if (!r.length){ box.hidden = true; return; }
+ box.hidden = false;
+ box.innerHTML = `<span>最近打开</span>` + r.map(x=>`<a href="${x.href}" data-rec="${esc(x.label)}">${esc(x.label)}</a>`).join("");
+}
+document.addEventListener("click", e => {
+ const a = e.target.closest("a[data-rec]");
+ if (!a) return;
+ const href = a.getAttribute("href");
+ const r = getRecent().filter(x => x.href !== href);
+ r.unshift({href, label:a.dataset.rec});
+ try { localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0,5))); } catch {}
+});
+
+/* 搜索：/ 聚焦，Esc 清空，Enter 打开第一个结果 */
+$("#q").addEventListener("input", render);
+$("#q").addEventListener("keydown", e => {
+ if (e.key === "Escape"){ e.target.value = ""; render(); e.target.blur(); }
+ if (e.key === "Enter"){ const a = $("#main .card h3 a"); if (a) a.click(); }
+});
+document.addEventListener("keydown", e => {
+ if (e.key === "/" && document.activeElement !== $("#q") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); $("#q").focus(); }
+});
+
+render();
+showRecent();
+window.addEventListener("pageshow", showRecent);
+</script>
+</body>
+</html>
