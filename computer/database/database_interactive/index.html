@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市场主流数据库 · 互动讲解</title>
+<meta name="description" content="把《市场主流数据库：完整研究专题知识架构》讲成可动手的互动页：DBMS 内部分层、演进与驱动力、八大模块与六条主线，以及关系代数、范式、SQL 执行旅程、优化器、B+Tree、LSM-Tree、行存列存、倒排索引、隔离级别、MVCC、WAL 恢复、一致性哈希、Raft、Quorum 与 CAP、两阶段提交、选型与多数据库架构、向量检索等实验。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/m02-03.css">
+<link rel="stylesheet" href="css/m04.css">
+<link rel="stylesheet" href="css/m05.css">
+<link rel="stylesheet" href="css/m06.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>一条 SQL 发出去之后，数据库替你做了什么？</h1>
+   <p class="lead">笔记《市场主流数据库》不按产品名称学，而是按数据模型、工作负载、存储结构、查询执行、事务机制和分布式架构这几条主线学，再把 MySQL、Redis、ClickHouse 这些产品放回这套理论里。这一页把它做成能动手的地图和实验：先点一点、拖一拖，再读「这说明」。</p>
+   <p class="bigq">数据库的本质，是一套帮助计算机系统可靠地组织、存储、查询、修改和管理数据的机制。</p>
+   <p class="small" style="margin:0">从第一性原理看，它要回答六个根本问题，每一问由不同模块负责：</p>
+   <ol class="six">
+    <li><b>1</b><span>数据如何组织</span><small>数据模型：表、文档、键值、图 <a class="mc" href="#m02">02 模型</a></small></li>
+    <li><b>2</b><span>数据如何存储</span><small>页、文件组织、存储引擎 <a class="mc" href="#m04">04 存储</a></small></li>
+    <li><b>3</b><span>数据如何查找</span><small>SQL、索引、查询优化器 <a class="mc" href="#m03">03 内核</a><a class="mc" href="#m04">04 存储</a></small></li>
+    <li><b>4</b><span>数据如何正确修改</span><small>事务、锁、MVCC、日志、恢复 <a class="mc" href="#m05">05 事务</a></small></li>
+    <li><b>5</b><span>数据如何扩展</span><small>复制、分片、分布式事务、共识 <a class="mc" href="#m06">06 分布式</a></small></li>
+    <li><b>6</b><span>数据如何管理</span><small>权限、备份恢复、审计、监控 <a class="mc" href="#m08">08 工程</a></small></li>
+   </ol>
+  </div>
+  <figure class="loopbox" id="d-stack">
+   <svg id="stk-svg" viewBox="0 0 520 430" role="img" aria-label="数据库系统的概念模型：应用程序发出请求，DBMS 内的六个组件协作，最终落到内存、磁盘和网络上"></svg>
+   <div class="cap" aria-live="polite"><p class="small" id="stk-n" style="margin:0"></p><h4 id="stk-h"></h4><p id="stk-d" style="margin:0 0 4px"></p><div id="stk-m"></div></div>
+   <div class="row"><button class="b" id="stk-prev">上一步</button><button class="b p" id="stk-next">下一步</button><button class="b" id="stk-play" aria-pressed="false">自动播放</button></div>
+  </figure>
+ </div>
+ <div class="wrap"><p class="small" style="margin-top:18px">带虚线下划线的词是术语，比如 <span class="t" data-k="mvcc">MVCC</span>：鼠标停在上面（手机上轻点）会弹出一句大白话解释。页面里的延迟、成本、数据量等数字除非注明，都是帮助理解的示意值，不是某个产品的实测结果。</p></div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a class="home" href="../../../index.html">← 知识库</a>
+ <a href="#why">定位</a>
+ <a href="#history">演进</a>
+ <a href="#map">地图</a>
+ <a href="#m01"><b>01</b>基础</a>
+ <a href="#m02"><b>02</b>模型</a>
+ <a href="#m03"><b>03</b>内核</a>
+ <a href="#m04"><b>04</b>存储</a>
+ <a href="#m05"><b>05</b>事务</a>
+ <a href="#m06"><b>06</b>分布式</a>
+ <a href="#m07"><b>07</b>产品</a>
+ <a href="#m08"><b>08</b>工程</a>
+ <a href="#cases">案例</a>
+ <a href="#road">路线</a>
+ <a href="#qs">问题库</a>
+ <a href="#gloss">术语</a>
+</div></nav>
+
+<main>
+
+
+<!-- ============ 1 定位 ============ -->
+<section class="band pale" id="why">
+ <div class="wrap">
+  <div class="sh"><h2>这个专题研究什么</h2><p class="q">研究数据库不能只停留在「怎么建表、怎么写 SQL」。要回答的是：一条 SQL 从应用发出后，数据库内部究竟做了什么？数据最终放在哪里？并发写入如何保证正确？单机失效或网络分区时系统如何处理？</p></div>
+
+  <div class="cols2">
+   <div>
+    <h4 style="margin-bottom:6px">要建立的四种能力 <span class="small">1.2</span></h4>
+    <ol class="ladder">
+     <li><b>1</b><span>分类能力</span><p>判断一个数据库属于什么技术路线：关系型、文档型、键值型、列式、图、向量的本质差异。</p></li>
+     <li><b>2</b><span>机制理解</span><p>能解释索引、事务、MVCC、WAL、B+Tree、LSM-Tree、优化器、复制、分片和共识协议怎样工作。</p></li>
+     <li><b>3</b><span>选型能力</span><p>从数据模型、读写模式、一致性、延迟、吞吐、容量、成本和运维复杂度出发做选择。</p></li>
+     <li><b>4</b><span>架构设计</span><p>理解单机、主从、分布式数据库、数据仓库、数据湖和多数据库组合架构。</p></li>
+    </ol>
+   </div>
+   <div>
+    <h4 style="margin-bottom:6px">研究对象分四层 <span class="small">1.3</span></h4>
+    <ol class="ladder">
+     <li><b>1</b><span>理论</span><p>数据模型、事务理论、存储结构、分布式系统 <small>关注：为什么这样设计</small></p></li>
+     <li><b>2</b><span>技术</span><p>存储引擎、索引、执行引擎、复制和分片 <small>关注：如何实现</small></p></li>
+     <li><b>3</b><span>产品</span><p>PostgreSQL、MySQL、Redis、MongoDB、ClickHouse 等 <small>关注：各自如何取舍</small></p></li>
+     <li><b>4</b><span>应用</span><p>OLTP、OLAP、缓存、搜索、实时分析、AI 数据检索 <small>关注：在什么场景使用</small></p></li>
+    </ol>
+   </div>
+  </div>
+
+  <article class="demo" id="d-dims">
+   <div class="dh"><h3>分类维度练习：它到底是「哪一种」东西？</h3><div class="tags"><span class="tag">1.4 必须区分的核心术语</span><span class="tag">4.4 三个分类维度</span></div></div>
+   <p class="how">每张卡片是一个常见名词。判断它属于哪个维度：逻辑模型、物理布局、存储组织、工作负载、产品、机制，还是数据基础设施。答完会告诉你为什么。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="dm-top"><span class="small" id="dm-prog"></span><span class="small" id="dm-score"></span></div>
+     <p class="dm-card" id="dm-card" aria-live="polite"></p>
+     <div class="dm-opts" id="dm-opts" role="group" aria-label="选择维度"></div>
+     <p class="note" id="dm-fb" aria-live="polite"></p>
+     <div class="row"><button class="b p" id="dm-next" disabled>下一张</button><button class="b" id="dm-reset">重新开始</button></div>
+    </div>
+    <div class="side">
+     <div><h4 style="margin-bottom:6px">已分好的卡片</h4><div class="dm-bins" id="dm-bins"></div></div>
+     <p class="note"><b>这说明</b>笔记反复强调三组「不是一回事」：<b style="display:inline;color:var(--ink)">数据库模型与存储结构</b>（关系型是逻辑模型，行存列存是物理布局）；<b style="display:inline;color:var(--ink)">产品与架构</b>（PostgreSQL 是产品，MVCC 是并发控制机制，B+Tree 是索引结构，主从复制是高可用机制）；<b style="display:inline;color:var(--ink)">数据库与数据基础设施</b>（Kafka、对象存储会和数据库协同，但不都是 DBMS）。还要把「行式/列式」「B+Tree/LSM-Tree」「OLTP/OLAP」看成三个独立的维度：它们相关，但不在同一个分类轴上。</p>
+    </div>
+   </div>
+   <div class="scrollx" style="margin-top:18px"><table class="tbl">
+    <thead><tr><th>概念</th><th>含义</th><th>代表</th></tr></thead>
+    <tbody>
+     <tr><td>Database</td><td>数据的逻辑集合或组织形式</td><td>MySQL 中的一个数据库</td></tr>
+     <tr><td><span class="t" data-k="dbms">DBMS</span></td><td>管理数据库的软件系统</td><td>PostgreSQL、MySQL</td></tr>
+     <tr><td><span class="t" data-k="engine">Storage Engine</span></td><td>负责数据物理存储、索引和相关操作的引擎</td><td>InnoDB、RocksDB</td></tr>
+     <tr><td>Database Cluster</td><td>多个数据库节点组成的集群</td><td>TiDB Cluster</td></tr>
+     <tr><td>Data Warehouse</td><td>面向分析和报表的数据管理系统</td><td>Snowflake、BigQuery</td></tr>
+     <tr><td>Data Lake</td><td>用对象存储等保存大规模原始数据的数据架构</td><td>S3 + Parquet</td></tr>
+     <tr><td><span class="t" data-k="lakehouse">Lakehouse</span></td><td>在数据湖存储上提供表管理、事务和分析能力的架构</td><td>Iceberg + Spark/Trino</td></tr>
+     <tr><td>Database Service</td><td>把数据库作为托管服务提供的平台</td><td>Amazon RDS、Cloud SQL</td></tr>
+    </tbody></table></div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 2 演进 ============ -->
+<section class="band" id="history">
+ <div class="wrap">
+  <div class="sh"><h2>数据库为什么不断演进</h2><p class="q">本质上，是计算机系统面对不断变化的数据规模、数据结构、访问方式和可靠性要求，一次又一次做技术权衡。新技术并没有完全取代旧技术：关系型数据库仍承担大量核心交易，Redis 没有取代 MySQL，向量数据库也没有取代搜索引擎。</p></div>
+
+  <article class="demo" id="d-evo" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>七个阶段，但它们一直共存到今天</h3><div class="tags"><span class="tag">2.1 演进路线</span><span class="tag">2.2 六个驱动力</span></div></div>
+   <p class="how">点时间轴上的任一阶段，看它的特征、突破和代表产品。再点下面的「驱动力」，看是哪种压力推出了哪些阶段。横条一直延伸到右端，表示那条技术路线今天仍在使用。年份是大致起点，仅供定位。</p>
+   <div class="stage pad"><div class="fig"><svg id="evo-svg" role="img" aria-label="数据库技术演进时间轴"></svg></div></div>
+   <div class="row" style="margin:12px 0 4px"><span class="small">驱动力：</span><div class="seg" id="evo-drv" role="group" aria-label="驱动力"></div></div>
+   <div class="dg" style="margin-top:12px">
+    <div class="stp" id="evo-info" aria-live="polite"></div>
+    <div class="side"><p class="note" id="evo-drv-say" aria-live="polite"></p></div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 3 地图 ============ -->
+<section class="band pale" id="map">
+ <div class="wrap">
+  <div class="sh"><h2>知识地图：八个模块，六条主线</h2><p class="q">模块按「研究对象和技术问题」划分，不按产品品牌划分。纵向看是从理论到实现再到应用；横向看，不同产品共享底层技术，只是侧重不同。所以学某个产品之前，先掌握它背后的通用理论。</p></div>
+  <article class="demo" id="d-map" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>选一条主线，看它怎样穿过各个模块</h3><div class="tags"><span class="tag">3.1 八大模块</span><span class="tag">6.1–6.6 六条逻辑主线</span></div></div>
+   <p class="how">先选一条主线，链条上的每一环都可以点：对应模块会高亮，右侧给出解释和可以动手的实验链接。点模块卡片的标题可以直接跳到该模块。</p>
+   <div class="thr" id="map-thr" role="group" aria-label="六条主线"></div>
+   <div class="chain" id="map-chain" aria-label="主线链条"></div>
+   <div class="kmap" id="map-k">
+    <svg id="map-svg" aria-hidden="true"></svg>
+    <div class="kgrid" id="map-grid"></div>
+   </div>
+   <div class="mpanel">
+    <div class="stp" id="map-info" aria-live="polite"></div>
+    <p class="note" id="map-why" aria-live="polite"></p>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ M01 基础理论 ============ -->
+<section class="band" id="m01">
+ <div class="wrap">
+  <div class="mh"><span class="ml">01</span><div><h2>数据库基础理论</h2><p class="q">数据库为什么产生？需要满足什么基本要求？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">在数据库出现之前，程序直接读写文件：数据冗余、多个程序共享困难，并发和故障恢复全靠应用自己写。DBMS 把这些共性难题收拢到一个系统里，再用<span class="t" data-k="independence">数据独立性</span>把「应用怎么看数据」和「数据在磁盘上怎么放」分开。这个模块还建立评价数据库的共同语言：负载类型、延迟、吞吐、可用性、持久性和成本。</p>
+    <dl class="io"><dt>研究对象</dt><dd>数据管理发展史、DBMS、数据独立性、ACID、分类、负载、评价指标</dd><dt>主要输出</dt><dd>数据库基本理论体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>文件系统像自己家里的储物间，东西放哪只有你知道；数据库像一座有管理员的仓库：你只说「要 3 号货」，管理员决定货放在哪个架子、怎样防止两个人同时拿走最后一件、停电后怎样对账。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-indep">
+   <div class="dh"><h3>直接读文件 vs 交给 DBMS：一次变化，两种后果</h3><div class="tags"><span class="tag">1.1 文件系统时代</span><span class="tag">1.3 数据独立性</span><span class="tag">5.1 关系模型</span></div></div>
+   <p class="how">两个程序都要读「用户 2 的城市」。左边直接解析文件，右边写 SQL。点一种变化，看两边各自会发生什么。</p>
+   <div class="row" style="margin-bottom:12px"><div class="seg" id="ind-chg" role="group" aria-label="发生的变化"></div></div>
+   <div class="cols2">
+    <div class="stage pad ind-side">
+     <h4>方式 A：应用直接读文件</h4>
+     <pre class="codebox" id="ind-file"></pre>
+     <pre class="codebox ind-code" id="ind-fcode"></pre>
+     <p class="ind-res" id="ind-fres" aria-live="polite"></p>
+    </div>
+    <div class="stage pad ind-side">
+     <h4>方式 B：通过 DBMS 访问</h4>
+     <pre class="sql" id="ind-sql"></pre>
+     <div class="ind-dbms" id="ind-dbms"></div>
+     <p class="ind-res" id="ind-dres" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>Codd 关系模型的核心思想是：应用程序不应该依赖数据实际存储在磁盘上的方式，而应该通过抽象的数据模型来管理数据。<b style="display:inline;color:var(--ink)">物理独立性</b>让 DBMS 可以换布局、加索引而不影响应用；<b style="display:inline;color:var(--ink)">逻辑独立性</b>让表结构演进时旧查询照常工作。并发控制、故障恢复、权限这些「每个应用都要重写一遍」的东西，也一并交给了 DBMS。这就是数据库和普通文件存储的本质区别。</p>
+  </article>
+
+  <article class="demo" id="d-load">
+   <div class="dh"><h3>负载指纹：OLTP、OLAP 和 HTAP 长得不一样</h3><div class="tags"><span class="tag">1.6 负载特征</span><span class="tag">1.7 评价体系</span><span class="tag">5.5 工作负载理论</span><span class="tag">12.4 问题十</span></div></div>
+   <p class="how">选一个业务场景，或者直接拖动六个负载特征。左边雷达图是这份负载的「指纹」，右边是几种存储架构与它的匹配程度。打分是帮助理解的启发式示意，不是选型公式。</p>
+   <div class="row" style="margin-bottom:10px"><div class="seg" id="ld-pre" role="group" aria-label="业务场景"></div></div>
+   <div class="dg even">
+    <div class="stage pad">
+     <div class="fig radar"><svg id="ld-svg" role="img" aria-label="负载特征雷达图"></svg></div>
+     <div id="ld-ctl"></div>
+    </div>
+    <div class="side">
+     <div class="fit" id="ld-bars"></div>
+     <p class="note" id="ld-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b><span class="t" data-k="oltp">OLTP</span> 是大量短小的读写，每次只碰几行，要低延迟和强一致；<span class="t" data-k="olap">OLAP</span> 是少量重查询，扫描海量行、只看几列、做聚合，要高吞吐扫描。两者争抢同一套资源，才发展出行存 + B+Tree 和列存 + 向量化两套架构，以及试图兼顾的 <span class="t" data-k="htap">HTAP</span>。评价一个数据库时，延迟、吞吐、可用性、持久性和成本必须放在具体负载下比较。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 02 数据模型与查询语言 ============ -->
+<section class="band" id="m02">
+ <div class="wrap">
+  <div class="mh"><span class="ml">02</span><div><h2>数据模型与查询语言</h2><p class="q">数据如何抽象、组织和查询？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">数据库必须先规定「数据长什么样」，才能设计「怎么问」。<span class="t" data-k="relation">关系模型</span>用表、行、列表达一切实体和联系；<span class="t" data-k="sql">SQL</span> 只描述要什么，背后的数学基础是<span class="t" data-k="algebra">关系代数</span>；文档、键值、宽列、图模型则按访问方式组织数据。这个模块研究这一层抽象，以及不同抽象之间的取舍。</p>
+    <dl class="io"><dt>研究对象</dt><dd>关系模型、ER 建模、范式、SQL、关系代数、NoSQL 数据模型</dd><dt>主要输出</dt><dd>数据模型与 SQL 原理</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>图书馆的编目规则：先规定每本书登记哪些字段（模型），读者才能用目录查书（查询语言）。书放在库房哪个架子上（物理存储），读者不需要知道；馆员换了摆放方式，目录照样能用。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-ra">
+   <div class="dh"><h3>关系代数实验台：SQL 背后的三种基本运算</h3><div class="tags"><span class="tag">2.1 关系模型</span><span class="tag">2.5 关系代数</span><span class="tag">6.1 主线一</span></div></div>
+   <p class="how">勾选<span class="t" data-k="sel">选择 σ</span>（挑行）、<span class="t" data-k="proj">投影 π</span>（挑列）和<span class="t" data-k="join">连接 ⋈</span>，右边同步给出关系代数式、等价 SQL 和结果，源表里留下的行标绿。下面再点「谓词下推」，看优化器怎样把同一个查询改写成一棵更便宜的树。</p>
+   <div class="dg even">
+    <div class="stage pad">
+     <div class="ra-ctl">
+      <div class="ra-f"><span class="ra-l"><b>⋈</b>连接 · JOIN</span><label class="chk"><input type="checkbox" id="ra-join" checked><code>users ⋈ orders（ON users.id = orders.user_id）</code></label></div>
+      <div class="ra-f" id="ra-sel"><span class="ra-l"><b>σ</b>选择 · WHERE（多选取 AND）</span></div>
+      <div class="ra-f" id="ra-proj"><span class="ra-l"><b>π</b>投影 · SELECT 列（不选 = *）</span></div>
+     </div>
+     <div class="ra-src">
+      <div class="scrollx"><table class="dtable" id="ra-u"></table></div>
+      <div class="scrollx" id="ra-ow"><table class="dtable" id="ra-o"></table></div>
+     </div>
+    </div>
+    <div class="side">
+     <div><p class="small" style="margin:0 0 4px">关系代数式</p><div class="ra-expr" id="ra-expr" aria-live="polite"></div></div>
+     <div><p class="small" style="margin:0 0 4px">等价的 SQL</p><pre class="sql" id="ra-sql"></pre></div>
+     <div class="scrollx"><table class="dtable" id="ra-res"></table></div>
+     <p class="ra-dup" id="ra-dup"></p>
+    </div>
+   </div>
+   <div class="dg" style="margin-top:18px">
+    <div class="stage pad">
+     <div class="row" style="margin-bottom:8px"><button class="b sm" id="ra-push" aria-pressed="false" type="button">谓词下推（优化器改写）</button><span class="small" id="ra-pushsay" aria-live="polite"></span></div>
+     <div class="fig"><svg id="ra-tree" role="img" aria-label="当前查询对应的关系代数树，每个节点标出输出行数"></svg></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="ra-k1">—</b><span>嵌套循环连接要比较的行对</span></div>
+      <div class="k ok"><b id="ra-k2">—</b><span>最终结果行数</span></div>
+     </div>
+     <p class="note"><b>这说明</b>SQL 是声明式的：你只写「要什么」。数据库先把它翻译成一棵关系代数树，再在不改变结果的前提下重排这棵树，比如把过滤条件推到连接之前，让连接的输入变小。这正是 E. F. Codd 1970 年提出关系模型时的核心主张：应用只面对抽象的关系，怎么算由系统决定。有了这层数学基础，才有了查询优化器（见 03）。另外注意：关系代数按集合处理，投影会去重；SQL 默认按多重集处理，保留重复行。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-nf">
+   <div class="dh"><h3>范式与更新异常：同一个事实存多份，迟早自相矛盾</h3><div class="tags"><span class="tag">2.3 范式理论</span><span class="tag">5.1 数据库范式</span><span class="tag">8.1 数据库设计</span></div></div>
+   <p class="how">先在「宽表」下依次点三种操作，看冗余带来的三种异常；再切到「3NF 拆分」，做同样的操作。每个操作都从初始数据开始，随时可以重置。</p>
+   <div class="row" style="margin-bottom:10px">
+    <div class="seg" id="nf-mode" role="group" aria-label="表结构"><button class="b sm" data-m="wide" aria-pressed="true" type="button">宽表（未规范化）</button><button class="b sm" data-m="nf3" aria-pressed="false" type="button">3NF 拆分</button></div>
+   </div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row" id="nf-acts" style="margin-bottom:10px" role="group" aria-label="操作"><button class="b sm" data-a="upd" aria-pressed="false" type="button">① 张三搬家到上海</button><button class="b sm" data-a="del" aria-pressed="false" type="button">② 删除订单 O5</button><button class="b sm" data-a="ins" aria-pressed="false" type="button">③ 新客户赵六注册</button><button class="b sm" data-a="none" type="button">重置</button></div>
+     <pre class="sql" id="nf-sql"></pre>
+     <div class="nf-tables" id="nf-tables"></div>
+    </div>
+    <div class="side">
+     <div class="stp" id="nf-say" aria-live="polite"></div>
+     <div class="ro">
+      <div class="k hot"><b id="nf-k1">—</b><span>「张三住哪」存了几份</span></div>
+      <div class="k"><b id="nf-k2">—</b><span>拼出完整订单要读几张表</span></div>
+     </div>
+     <div><h4 style="margin-bottom:6px">函数依赖</h4><ul class="nf-fd" id="nf-fd"></ul>
+      <p class="small" style="margin:6px 0 0">3NF 的要求：每个非主属性都直接依赖主键，不能经过另一个非主属性「转手」依赖。</p></div>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>宽表里「张三住北京」被存了三遍，三份拷贝就可能不一致。范式理论用<span class="t" data-k="fd">函数依赖</span>找出这种冗余：客户城市由客户决定，而不是由订单号决定，属于<span class="t" data-k="transitive">传递依赖</span>；3NF 要求把它拆出去，让每个事实只存一次。但范式不是越高越好：拆得越细，查询时要 JOIN 的表越多。工程上有时会有意<span class="t" data-k="denorm">反规范化</span>，用冗余换读性能（8.1），代价是写入时自己维护一致性。还要分清事实：订单上的收货城市如果表示「下单时寄到哪」，它就是另一个事实，不算冗余。</p>
+  </article>
+
+  <article class="demo" id="d-models">
+   <div class="dh"><h3>同一份数据，四种模型：没有最好，只有最合适</h3><div class="tags"><span class="tag">2.6 NoSQL 数据模型</span><span class="tag">2.8 查询表达与接口</span><span class="tag">12.4 问题九</span></div></div>
+   <p class="how">一个迷你社交应用：4 个用户、3 篇帖子、几段好友关系、一个登录会话。先选一个查询，再切换四种<span class="t" data-k="modelk">数据模型</span>，看数据怎么摆、查询怎么写、哪部分数据被碰到（标红）。下面的矩阵也可以直接点。</p>
+   <div class="row" style="margin-bottom:8px"><span class="small">查询：</span><div class="seg" id="mo-q" role="group" aria-label="查询"><button class="b sm" data-q="0" aria-pressed="true" type="button">读一个用户的主页</button><button class="b sm" data-q="1" aria-pressed="false" type="button">找朋友的朋友</button><button class="b sm" data-q="2" aria-pressed="false" type="button">按 session 取登录态</button><button class="b sm" data-q="3" aria-pressed="false" type="button">统计各城市用户数</button></div></div>
+   <div class="row" style="margin-bottom:12px"><span class="small">模型：</span><div class="seg" id="mo-m" role="group" aria-label="数据模型"><button class="b sm" data-m="0" aria-pressed="true" type="button">关系型</button><button class="b sm" data-m="1" aria-pressed="false" type="button">文档型</button><button class="b sm" data-m="2" aria-pressed="false" type="button">键值型</button><button class="b sm" data-m="3" aria-pressed="false" type="button">图</button></div></div>
+   <div class="dg">
+    <div class="stage pad mo-rep" id="mo-rep"></div>
+    <div class="side">
+     <div class="stp" id="mo-say" aria-live="polite"></div>
+     <pre class="sql" id="mo-code"></pre>
+     <p class="small" id="mo-ans" style="margin:0"></p>
+    </div>
+   </div>
+   <div class="dg" style="margin-top:18px">
+    <div class="scrollx"><table class="mo-mx" id="mo-mx"></table></div>
+    <p class="note"><b>这说明</b>同样四个查询，在四种模型里的难易完全不同：文档模型擅长「整体读取一个对象」，键值擅长「按 key 极速存取」，图擅长「沿关系多跳遍历」，关系模型擅长「任意组合查询与聚合」，并用约束和事务维护一致性。笔记的结论是：关系模型与 NoSQL 不是先进与落后，而是不同数据组织方式之间的取舍。选模型，先看最常做的查询是什么。宽列模型（Cassandra、Bigtable）这里没画，它按「行键 → 列族」组织，适合访问模式已知的海量写入，见 07。</p>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 03 数据库内部架构 ============ -->
+<section class="band pale" id="m03">
+ <div class="wrap">
+  <div class="mh"><span class="ml">03</span><div><h2>数据库内部架构</h2><p class="q">SQL 如何转化为实际操作？DBMS 如何组织内部组件？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">一条 SQL 从应用程序发出到结果返回，要依次经过连接管理、解析、语义检查、优化、执行，最后由缓冲池和存储引擎把数据页读出来。理解这条链路，才能回答「同一条 SQL 为什么有时快有时慢」「明明建了索引为什么没用上」这类问题。</p>
+    <dl class="io"><dt>研究对象</dt><dd>连接管理、解析器、优化器、执行器、系统目录、内存管理</dd><dt>主要输出</dt><dd>DBMS 内部架构图</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>餐厅后厨：前台接单（连接），确认菜名写对了、菜单上真有这道菜（解析与语义检查），主厨决定工序和用哪口锅（优化器），厨师按工序出菜（执行器）。食材先从手边冰箱拿，没有再去仓库搬（Buffer Pool 与磁盘）。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-journey">
+   <div class="dh"><h3>一条 SQL 的旅程：从字符串到结果集</h3><div class="tags"><span class="tag">4.3 模块三</span><span class="tag">3.3–3.8</span><span class="tag">6.1 主线一</span></div></div>
+   <p class="how">用「下一步」或「自动播放」走完九个阶段，左边是 DBMS 内部组件，右边是这一步具体做了什么；也可以直接点左边的阶段。再注入一个错误，看它在哪一层被拦下。表的规模、代价、耗时都是示意。</p>
+   <div class="row" style="margin-bottom:8px"><span class="small">注入错误：</span><div class="seg" id="jy-err" role="group" aria-label="注入错误"><button class="b sm" data-e="none" aria-pressed="true" type="button">不注入</button><button class="b sm" data-e="kw" aria-pressed="false" type="button">关键字拼错</button><button class="b sm" data-e="col" aria-pressed="false" type="button">列名写错</button><button class="b sm" data-e="priv" aria-pressed="false" type="button">没有权限</button></div></div>
+   <pre class="sql" id="jy-sql"></pre>
+   <p class="small" id="jy-hint" style="margin:6px 0 14px" aria-live="polite"></p>
+   <div class="jy-grid">
+    <div>
+     <ol class="jy-pipe" id="jy-pipe" aria-label="DBMS 内部的九个阶段"></ol>
+     <div class="row" style="margin-top:10px"><button class="b" id="jy-prev" type="button">上一步</button><button class="b p" id="jy-next" type="button">下一步</button><button class="b" id="jy-play" aria-pressed="false" type="button">自动播放</button></div>
+    </div>
+    <div class="stage pad jy-detail" id="jy-detail" aria-live="polite"></div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>SQL 只是一个字符串。数据库要先把它变成结构（AST），确认它合法（查系统目录），再决定怎么执行（优化器），最后才真正去读数据。不同的错误在不同的层被发现：关键字拼错在语法分析就失败；列名写错时语法完全正确，要到语义检查查了系统目录才知道；权限也在读取任何数据之前检查。而性能问题大多出在后半程：优化器选了哪个计划，以及要用的数据页在不在缓冲池里。</p>
+  </article>
+
+  <article class="demo" id="d-cost">
+   <div class="dh"><h3>优化器的选择：走索引，还是扫全表？</h3><div class="tags"><span class="tag">3.5 查询优化</span><span class="tag">5.2 Cost-Based Optimization</span><span class="tag">12.2 问题三</span></div></div>
+   <p class="how">拖动表的大小和<span class="t" data-k="selectivity">选择率</span>（满足条件的行占全表多少），看两种计划的估算代价。代价模型参照 PostgreSQL 的默认参数：顺序读一页记 1，随机读一页记 4，另有少量 CPU 代价（示意）。再切换「统计信息过时」，看优化器怎样被错误的估计带偏。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="fig"><svg id="cs-svg" role="img" aria-label="全表扫描与索引扫描的估算代价随选择率变化的曲线"></svg></div>
+     <div class="legend"><span><i style="color:var(--slate)"></i>全表扫描</span><span><i style="color:var(--red)"></i>索引扫描</span><span><i class="dash" style="color:var(--ochre)"></i>交叉点</span><span><i style="color:var(--ink)"></i>实际选择率</span><span><i class="dash" style="color:var(--plum)"></i>优化器的估计</span></div>
+    </div>
+    <div class="side">
+     <div>
+      <div class="ctl"><label for="cs-n">表的行数</label><input type="range" id="cs-n" min="4" max="8" step="0.1" value="6"><output for="cs-n"></output></div>
+      <div class="ctl"><label for="cs-s">选择率</label><input type="range" id="cs-s" min="-4" max="0" step="0.05" value="-2.5"><output for="cs-s"></output></div>
+      <div class="ctl"><label for="cs-r">每页行数</label><input type="range" id="cs-r" min="20" max="400" step="10" value="100"><output for="cs-r"></output></div>
+      <label class="chk"><input type="checkbox" id="cs-cl">数据按索引列物理有序（如聚簇索引），命中的行挨在一起</label>
+     </div>
+     <div><p class="small" style="margin:0 0 4px">统计信息：</p><div class="seg" id="cs-st" role="group" aria-label="统计信息是否准确"><button class="b sm" data-v="1" aria-pressed="true" type="button">准确</button><button class="b sm" data-v="0.01" aria-pressed="false" type="button">过时：低估 100×</button><button class="b sm" data-v="100" aria-pressed="false" type="button">过时：高估 100×</button></div></div>
+     <div class="ro">
+      <div class="k"><b id="cs-seq">—</b><span>全表扫描代价</span></div>
+      <div class="k"><b id="cs-idx">—</b><span>索引扫描代价</span></div>
+      <div class="k hot"><b id="cs-pick">—</b><span>优化器会选</span></div>
+      <div class="k" id="cs-penk"><b id="cs-pen">—</b><span>实际代价 ÷ 最优代价</span></div>
+     </div>
+     <p class="note" id="cs-say" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>索引不是总比全表扫描快。索引扫描每命中一行，可能就要一次随机读去取整行（<span class="t" data-k="heapfetch">回表</span>）；命中的行一多，随机读的总代价就超过把整张表顺序读一遍。交叉点在哪，取决于表多大、每页放几行、数据是否按索引列有序。优化器靠<span class="t" data-k="stats">统计信息</span>估算命中行数，估错了就会选错计划，这是线上慢查询的常见根源之一，也是 EXPLAIN、ANALYZE 应该成为日常工具的原因。真实优化器还要考虑缓存命中、并行、覆盖索引、多表 JOIN 顺序等，比这个模型复杂得多。</p>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="m04">
+ <div class="wrap">
+  <div class="mh"><span class="ml">04</span><div><h2>存储引擎与索引</h2><p class="q">数据如何落盘、缓存、定位和读取？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">数据最终要落在磁盘或 SSD 上，而它们比内存慢好几个数量级。<span class="t" data-k="engine">存储引擎</span>研究的是：数据在<span class="t" data-k="page">页</span>里怎么摆，用什么结构建索引，写入怎么落盘，哪些页留在内存里，目的是让「找到一行」只花几次 I/O。B+Tree、LSM-Tree、列式存储、倒排索引，都是针对不同读写模式做的取舍。</p>
+    <dl class="io"><dt>研究对象</dt><dd>页、行与列的布局、索引结构、缓存、压缩、后台整理</dd><dt>主要输出</dt><dd>存储引擎原理体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>像一座图书馆。书（数据）放在书架的格子（页）里，目录卡片（索引）告诉你去哪一排哪一格；常借的书放在前台（Buffer Pool）。B+Tree 像一本按编号排好的总目录；LSM 像先把还回来的书堆在推车上，攒满一车再按顺序上架；列式存储则像把所有书的价格单独抄成一本账，统计总价时只翻这一本。</p>
+  </div>
+  <div class="subs"></div>
+
+  <div class="cols3 m04-dims">
+   <div class="box"><h4><span class="m04-dn">维度一</span>数据布局：行式 vs 列式</h4><p>同一行的字段放在一起，还是同一列的值放在一起。描述的是<b>物理组织方式</b>。</p></div>
+   <div class="box"><h4><span class="m04-dn">维度二</span>索引组织：B+Tree vs LSM-Tree</h4><p>原地维护一棵有序树，还是先攒写入、再批量刷盘和合并。描述的是<b>存储与索引的组织思路</b>。</p></div>
+   <div class="box"><h4><span class="m04-dn">维度三</span>工作负载：OLTP vs OLAP</h4><p>大量短小的点查和点写，还是少量的大扫描与聚合。描述的是<b>业务怎么用数据</b>。</p></div>
+  </div>
+  <p class="small" style="margin-top:8px">笔记 4.4 节特别提醒：这三组概念相关，但不属于同一个分类维度。InnoDB 是「行式 + B+Tree + OLTP」，ClickHouse 是「列式 + 类 LSM 的 MergeTree + OLAP」，Cassandra 则是「按行键组织的宽列 + LSM」，几种组合都存在。</p>
+
+  <!-- ============ d-io ============ -->
+  <article class="demo" id="d-io">
+   <div class="dh"><h3>为什么要有「页」和索引：存储层级差了几个数量级</h3><div class="tags"><span class="tag">4.1 计算机存储基础</span><span class="tag">4.2 数据页组织</span><span class="tag">6.2 主线二</span></div></div>
+   <p class="how">左边是对数刻度的延迟阶梯，数字只表示数量级。勾上「如果 1 纳秒 = 1 秒」，换成日常时间感受一下差距。右边拖动行数、切换 HDD / SSD，比较两种情况：行分散在不同的页里（<span class="t" data-k="seqio">随机 I/O</span>），或者行挨着放在连续的页里（顺序 I/O）。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row" style="justify-content:space-between;margin-bottom:8px"><label class="chk" style="padding:0"><input type="checkbox" id="io-human"> 如果 1 纳秒 = 1 秒</label><span class="small">对数刻度 · 数量级示意</span></div>
+     <div class="io-lad" id="io-lad"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--green)"></i>CPU 缓存 / 内存</span><span><i class="sq sw" style="background:var(--slate)"></i>SSD</span><span><i class="sq sw" style="background:var(--red)"></i>机械硬盘 HDD</span><span><i class="sq sw" style="background:var(--ochre)"></i>网络</span></div>
+    </div>
+    <div class="side">
+     <div>
+      <div class="seg" id="io-dev" role="group" aria-label="存储设备"><button class="b sm" data-d="hdd" aria-pressed="true">机械硬盘 HDD</button><button class="b sm" data-d="ssd" aria-pressed="false">固态硬盘 SSD</button></div>
+      <div class="ctl" style="margin-top:8px"><label for="io-n">要读的行数</label><input type="range" id="io-n" min="0" max="5" step="0.1" value="2"><output for="io-n">100</output></div>
+      <p class="small" style="margin:0">示意：每行 200 字节，一页 16KB 放 80 行。</p>
+     </div>
+     <div class="ro">
+      <div class="k hot"><b id="io-rand">—</b><span>行分散：一行一页，随机读</span></div>
+      <div class="k ok"><b id="io-seq">—</b><span>行连续：定位一次，顺序读</span></div>
+      <div class="k"><b id="io-ratio">—</b><span>相差倍数</span></div>
+     </div>
+     <p class="note" id="io-say" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>磁盘一次读一整页（InnoDB 默认 16KB，PostgreSQL 默认 8KB），真正贵的是「定位」：HDD 每次随机读都要寻道，再等盘片转到位，读 1MB 连续数据花的时间和一次随机读差不多。所以存储引擎有两个目标：一是让一次查找碰尽量少的页，B+Tree 因此把树压得很矮；二是让经常一起读的数据挨在一起，<span class="t" data-k="clustered">聚簇索引</span>和列式存储都是为此。SSD 把随机读的代价降了大约两个数量级，但随机和顺序之间仍有差距，内存和磁盘之间的差距更是一直存在，这也是需要 <span class="t" data-k="bufferpool">Buffer Pool</span> 的原因（主线二：磁盘与内存的物理限制 → 页组织 → 索引结构）。</p>
+  </article>
+
+  <!-- ============ d-bt ============ -->
+  <article class="demo" id="d-bt">
+   <div class="dh"><h3>B+Tree 实验台：插入、分裂、查找、范围扫描</h3><div class="tags"><span class="tag">4.5 B-Tree 家族</span><span class="tag">5.2 B+Tree 与 LSM-Tree</span><span class="tag">十大知识点 · 2</span></div></div>
+   <p class="how">每个方框是一个节点，在真实数据库里就是一个页。插入一些键，看叶子被填满后怎样<span class="t" data-k="split">分裂</span>，又怎样把分隔键推给父节点；根节点分裂时，树长高一层。点「查找」看从根到叶子读了几页；点「范围查询」看它找到起点后，怎样沿着叶子之间的链表横着往后走。</p>
+   <div class="row" style="margin-bottom:8px">
+    <span class="small">每个节点最多放</span>
+    <div class="seg" id="bt-ord" role="group" aria-label="节点容量"><button class="b sm" data-m="3" aria-pressed="true">3 个键</button><button class="b sm" data-m="4" aria-pressed="false">4 个键</button><button class="b sm" data-m="5" aria-pressed="false">5 个键</button></div>
+   </div>
+   <div class="row" style="margin-bottom:8px">
+    <input type="number" id="bt-key" min="1" max="999" value="24" aria-label="键">
+    <button class="b p sm" id="bt-ins">插入</button>
+    <button class="b sm" id="bt-find">查找</button>
+    <button class="b sm" id="bt-rand">随机插 5 个</button>
+    <button class="b sm" id="bt-seq">顺序插 1–20</button>
+    <button class="b sm" id="bt-reset">清空</button>
+   </div>
+   <div class="row" style="margin-bottom:10px">
+    <span class="small">范围</span><input type="number" id="bt-a" value="10" aria-label="范围起点"><span class="small">到</span><input type="number" id="bt-b" value="30" aria-label="范围终点">
+    <button class="b sm" id="bt-range">范围查询</button>
+   </div>
+   <div class="stage pad">
+    <div class="scrollx bt-wrap"><svg id="bt-svg" role="img" aria-label="B+Tree 结构图：上层是内部节点，最下层是叶子，叶子之间有链表"></svg></div>
+    <div class="legend"><span><i class="sq sw" style="background:var(--ss);outline:2px solid var(--slate)"></i>查找经过的页</span><span><i class="sq sw" style="background:var(--rs);outline:2px solid var(--red)"></i>刚分裂的节点</span><span><i class="sq sw" style="background:var(--gs);outline:2px solid var(--green)"></i>范围扫描走过的叶子</span><span><i class="dash"></i>叶子链表</span></div>
+   </div>
+   <div class="dg even" style="margin-top:14px">
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="bt-h">—</b><span>树高（层）</span></div>
+      <div class="k"><b id="bt-n">—</b><span>节点数（页）</span></div>
+      <div class="k"><b id="bt-k">—</b><span>键数</span></div>
+      <div class="k hot"><b id="bt-io">—</b><span>上次操作读的页数</span></div>
+     </div>
+     <div class="stp" id="bt-say" aria-live="polite"></div>
+     <ul class="log" id="bt-log" aria-label="操作记录"></ul>
+    </div>
+    <div class="side box bt-calc">
+     <h4>扇出与树高：为什么三四层就够</h4>
+     <p class="small" style="margin:0">一个内部节点能放多少个「键 + 子页指针」，就叫<span class="t" data-k="fanout">扇出</span>。上面的实验台为了好看只放 3–5 个，真实的页能放上千个。</p>
+     <div class="seg" id="bt-pg" role="group" aria-label="页大小"><button class="b sm" data-p="4096" aria-pressed="false">4KB 页</button><button class="b sm" data-p="8192" aria-pressed="false">8KB 页</button><button class="b sm" data-p="16384" aria-pressed="true">16KB 页</button></div>
+     <div class="ctl"><label for="bt-kp">键 + 指针</label><input type="range" id="bt-kp" min="8" max="64" step="1" value="14"><output for="bt-kp">14 B</output></div>
+     <div class="ctl"><label for="bt-row">叶子里每条记录</label><input type="range" id="bt-row" min="0" max="7" step="1" value="6"><output for="bt-row">1KB</output></div>
+     <div class="ctl"><label for="bt-hh">树高</label><input type="range" id="bt-hh" min="1" max="5" step="1" value="3"><output for="bt-hh">3 层</output></div>
+     <div class="ro">
+      <div class="k"><b id="bt-fo">—</b><span>扇出</span></div>
+      <div class="k"><b id="bt-lr">—</b><span>每个叶子页的记录数</span></div>
+      <div class="k hot"><b id="bt-cap">—</b><span>这棵树能容纳</span></div>
+     </div>
+     <p class="small" id="bt-fsay" style="margin:0"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>B+Tree 的关键在「多叉」而不在「二叉」：一个节点就是一页，一页能放上千个键，所以树非常矮，查一行只需读树高那么多页，而根和上面几层几乎总在 Buffer Pool 里。数据全都放在叶子里，叶子之间用链表串起来，范围查询找到起点后顺着链表走就行。这就是它既擅长点查、又擅长范围查询的原因（笔记 4.4、5.2）。代价在写入：插入要先找到正确的叶子、原地修改，页满了要分裂，改的是磁盘上分散的页（随机写）；删除太多时还要合并相邻节点（这里没演示）。MySQL InnoDB 的表本身就是一棵按主键组织的 B+Tree（<span class="t" data-k="clustered">聚簇索引</span>），PostgreSQL 的默认索引也是 B-tree。</p>
+  </article>
+
+  <!-- ============ d-lsm ============ -->
+  <article class="demo" id="d-lsm">
+   <div class="dh"><h3>LSM-Tree 实验台：先攒在内存，再批量刷盘、后台合并</h3><div class="tags"><span class="tag">4.7 LSM-Tree</span><span class="tag">5.2 B+Tree 与 LSM-Tree</span><span class="tag">12.1 问题二</span></div></div>
+   <p class="how">每次写入先追加到 <span class="t" data-k="wal">WAL</span>，再放进内存里的有序 <span class="t" data-k="memtable">MemTable</span>（容量 4）。MemTable 满了，就整体刷成磁盘上一个<b>写完不再修改</b>的有序文件 <span class="t" data-k="sstable">SSTable</span>，放进 L0。L0 攒够 3 个文件，后台就把它们和 L1 合并（<span class="t" data-k="compaction">Compaction</span>）。读一个键时，从新到旧一层层找，<span class="t" data-k="bloom">布隆过滤器</span>帮你跳过肯定没有这个键的文件。划线的条目已经过期，红色的是<span class="t" data-k="tombstone">删除标记</span>。</p>
+   <div class="row" style="margin-bottom:10px">
+    <button class="b p sm" id="lsm-put">写入新键</button><button class="b sm" id="lsm-upd">覆盖已有键</button><button class="b sm" id="lsm-del">删除一个键</button><button class="b sm" id="lsm-bulk">批量写 20 次</button><button class="b sm" id="lsm-reset">重来</button>
+   </div>
+   <div class="dg">
+    <div class="stage pad lsm-stage" id="lsm-stage"></div>
+    <div class="side">
+     <div class="row"><input type="number" id="lsm-key" min="1" max="60" value="7" aria-label="要读的键"><button class="b sm" id="lsm-get">读取这个键</button></div>
+     <div class="ro">
+      <div class="k"><b id="lsm-uw">0</b><span>用户写入（条）</span></div>
+      <div class="k"><b id="lsm-dw">0</b><span>实际落盘（条）</span></div>
+      <div class="k hot"><b id="lsm-wa">—</b><span>写放大</span></div>
+      <div class="k"><b id="lsm-ra">—</b><span>上次读探查的文件数（读放大）</span></div>
+      <div class="k"><b id="lsm-sa">0</b><span>磁盘上的过期条目（空间放大）</span></div>
+     </div>
+     <div class="stp" id="lsm-say" aria-live="polite"></div>
+     <ul class="log" id="lsm-log" aria-label="操作记录"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>LSM 把随机写变成了顺序写：一次写入只需追加 WAL、改内存，刷盘和合并都是大块的顺序 I/O，所以适合写入量大的场景（RocksDB、Cassandra）。代价有三种<span class="t" data-k="amp">放大</span>：读一个键可能要查 MemTable 和好几个文件（读放大），布隆过滤器和 L1 文件之间互不重叠的键范围就是用来减少这种探查的；同一条数据会在一次次合并中被反复重写（写放大）；旧版本和删除标记要等到合并时才会清掉（空间放大）。B+Tree 正好相反：原地改页，读的路径固定是树高那么长，但每次更新都可能随机写一整页。笔记的提醒是：<b>不能简单地认为 LSM 一定比 B+Tree 快</b>，真实性能取决于读写比例、数据规模、缓存命中、后台合并和硬件条件。</p>
+  </article>
+
+  <!-- ============ d-rowcol ============ -->
+  <article class="demo" id="d-rowcol">
+   <div class="dh"><h3>行式 vs 列式：同一张表，两种摆法</h3><div class="tags"><span class="tag">4.3 行式存储</span><span class="tag">4.4 列式存储</span><span class="tag">4.11 压缩机制</span><span class="tag">12.4 问题十</span></div></div>
+   <p class="how">一张 12 行 × 6 列的订单表，在磁盘上分别按<span class="t" data-k="rowstore">行</span>、按<span class="t" data-k="colstore">列</span>装进 6 个块，每块 12 个值，颜色代表列。选一条查询，看两种布局各要读哪些块：<b>粗框</b>是必须读的块，块里<b>带框</b>的是真正用到的值，<b>变淡</b>的是读进来却用不上的值。</p>
+   <div class="seg" id="rc-q" role="group" aria-label="查询"><button class="b sm" data-q="point" aria-pressed="true">OLTP 点查</button><button class="b sm" data-q="agg" aria-pressed="false">OLAP 聚合</button><button class="b sm" data-q="all" aria-pressed="false">全表读取</button></div>
+   <pre class="sql" id="rc-sql" style="margin-top:10px"></pre>
+   <div class="cols2 rc-pair">
+    <div class="stage pad rc-side">
+     <h4>行式存储 · 同一行的字段挨着放</h4>
+     <div class="rc-blocks" id="rc-row"></div>
+     <div class="ro" style="margin-top:8px">
+      <div class="k"><b id="rc-row-b">—</b><span>读取的块</span></div>
+      <div class="k"><b id="rc-row-y">—</b><span>读取字节（示意）</span></div>
+      <div class="k"><b id="rc-row-u">—</b><span>有用的值 / 读进来的值</span></div>
+     </div>
+    </div>
+    <div class="stage pad rc-side">
+     <h4>列式存储 · 同一列的值挨着放</h4>
+     <div class="rc-blocks" id="rc-col"></div>
+     <div class="ro" style="margin-top:8px">
+      <div class="k"><b id="rc-col-b">—</b><span>读取的块</span></div>
+      <div class="k"><b id="rc-col-y">—</b><span>读取字节（示意）</span></div>
+      <div class="k"><b id="rc-col-u">—</b><span>有用的值 / 读进来的值</span></div>
+     </div>
+     <label class="chk"><input type="checkbox" id="rc-cmp"> 先按 status 排序，再压缩（<span class="t" data-k="rle">RLE</span> + <span class="t" data-k="dict">字典编码</span>）</label>
+    </div>
+   </div>
+   <div class="legend" id="rc-leg"></div>
+   <div class="dg even" style="margin-top:16px">
+    <div class="side">
+     <div class="ctl"><label for="rc-n">放大到</label><input type="range" id="rc-n" min="4" max="8" step="1" value="6"><output for="rc-n">100 万行</output></div>
+     <div class="ro">
+      <div class="k"><b id="rc-rb">—</b><span>行存要读</span></div>
+      <div class="k"><b id="rc-cb">—</b><span>列存要读</span></div>
+      <div class="k hot"><b id="rc-x">—</b><span>差距</span></div>
+     </div>
+     <p class="small" id="rc-ns" style="margin:0"></p>
+    </div>
+    <div class="side"><p class="note" id="rc-say" aria-live="polite"></p></div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>OLTP 的典型请求是「取一整行、改一整行」。行式布局一次 I/O 就能拿到整行，列式反而要跑 6 个地方去拼。OLAP 的典型请求是「扫很多行，只看其中几列」。列式只读用到的列，而且同一列的数据类型相同，排序后重复值多，压缩率高，还能配合<span class="t" data-k="vectorized">向量化执行</span>批量计算。所以交易型数据库（MySQL InnoDB）多用行存，分析型数据库（ClickHouse）多用列存。有两点别混：① 行式 / 列式说的是物理布局，和 B+Tree / LSM、OLTP / OLAP 不是同一个维度；② <span class="t" data-k="widecolumn">宽列数据库</span>（Cassandra、HBase）不是列式数据库，它按行键组织数据，和 ClickHouse 的列式布局完全不同。实际产品还可能混用几种布局，比如 <span class="t" data-k="htap">HTAP</span> 系统同时维护行存副本和列存副本，所以不能只凭产品名判断。</p>
+  </article>
+
+  <!-- ============ d-inv ============ -->
+  <article class="demo" id="d-inv">
+   <div class="dh"><h3>倒排索引：从「词」反查「文档」</h3><div class="tags"><span class="tag">4.8 倒排索引</span><span class="tag">7.7 Elasticsearch</span><span class="tag">6.2 主线二</span></div></div>
+   <p class="how">左边是几条已经分好词的聊天消息，词之间用空格隔开，划掉的是不进索引的停用词。右边的<span class="t" data-k="inverted">倒排索引</span>把每个词映射到包含它的消息编号，这张列表叫<span class="t" data-k="postings">倒排列表</span>。输入几个词，选「同时包含」或「任一包含」，看引擎怎样只读几条倒排列表就找到结果；再和 <code>LIKE '%词%'</code> 比一比，后者要把每条消息从头扫到尾。也可以自己加一条消息进索引。</p>
+   <div class="row" style="margin-bottom:8px">
+    <input type="text" id="inv-q" value="周末 爬山" aria-label="搜索词，用空格隔开" style="width:min(240px,100%)">
+    <div class="seg" id="inv-mode" role="group" aria-label="匹配方式"><button class="b sm" data-m="and" aria-pressed="true">同时包含（AND）</button><button class="b sm" data-m="or" aria-pressed="false">任一包含（OR）</button></div>
+   </div>
+   <div class="row" id="inv-ex" style="margin-bottom:12px"><span class="small">试试：</span><button class="b sm" data-q="周末 爬山">周末 爬山</button><button class="b sm" data-q="一起 电影">一起 电影</button><button class="b sm" data-q="推荐">推荐</button><button class="b sm" data-q="山">山</button></div>
+   <div class="dg even">
+    <div class="stage pad">
+     <h4 style="margin-bottom:6px">消息（文档）</h4>
+     <ol class="inv-docs" id="inv-docs"></ol>
+     <div class="row" style="margin-top:10px"><input type="text" id="inv-new" placeholder="加一条消息，词之间用空格" aria-label="新消息" style="flex:1;min-width:10em"><button class="b sm" id="inv-add">加入索引</button></div>
+    </div>
+    <div class="stage pad">
+     <h4 style="margin-bottom:6px">倒排索引：词 → 消息编号</h4>
+     <div class="inv-tw"><table class="dtable" id="inv-tbl"></table></div>
+    </div>
+   </div>
+   <div class="ro" style="margin-top:14px">
+    <div class="k ok"><b id="inv-hits">—</b><span>命中消息数</span></div>
+    <div class="k"><b id="inv-ix">—</b><span>倒排：读取的倒排条目</span></div>
+    <div class="k hot"><b id="inv-like">—</b><span>LIKE：逐字比较的字数（约）</span></div>
+   </div>
+   <p class="note" id="inv-say" aria-live="polite" style="margin-top:10px"></p>
+   <p class="note" style="margin-top:14px"><b>这说明</b>业务数据库擅长「按明确字段找数据」，而搜索要的是「哪些文档包含这些词，谁最相关」。倒排索引把方向反过来，先按词建好文档列表，查询时只读几条列表求交集或并集，代价只和这几个词有多常见有关，和总文档数基本无关；<code>LIKE '%词%'</code> 用不上普通的 B+Tree 索引，只能全表扫描。能搜到什么，由<span class="t" data-k="analyzer">分析器（分词器）</span>决定：搜「山」在这里找不到，因为词典里只有「爬山」。命中后还要按相关性排序，Elasticsearch / Lucene 默认用 <span class="t" data-k="bm25">BM25</span>。工程上通常让业务数据库保存权威数据，搜索引擎保存为搜索优化过的索引，两者之间会有同步延迟（笔记 7.7）。</p>
+  </article>
+
+  <!-- ============ d-bp ============ -->
+  <article class="demo" id="d-bp">
+   <div class="dh"><h3>Buffer Pool：一次全表扫描为什么会冲掉热点数据</h3><div class="tags"><span class="tag">4.10 缓存机制</span><span class="tag">3.8 内存管理</span><span class="tag">7.1 MySQL InnoDB</span></div></div>
+   <p class="how"><span class="t" data-k="bufferpool">缓冲池</span>里每格放一个数据页：左上角是刚用过的，右下角是最久没用的，满了就从末尾淘汰（<span class="t" data-k="lru">LRU</span>）。先点两三次「热点访问」让命中率升上来，再点「全表扫描」，一次读入 40 个只用一次的页，然后再做热点访问，看命中率掉了多少。最后切换到「冷热分区」，把同样的步骤再做一遍。</p>
+   <div class="row" style="margin-bottom:8px">
+    <div class="seg" id="bp-pol" role="group" aria-label="淘汰策略"><button class="b sm" data-p="lru" aria-pressed="true">朴素 LRU</button><button class="b sm" data-p="mid" aria-pressed="false">冷热分区（InnoDB 式）</button></div>
+   </div>
+   <div class="ctl" style="max-width:420px"><label for="bp-sz">缓冲池大小</label><input type="range" id="bp-sz" min="6" max="16" step="1" value="10"><output for="bp-sz">10 页</output></div>
+   <div class="row" style="margin:8px 0 12px">
+    <button class="b p sm" id="bp-hot">热点访问 × 50</button><button class="b sm" id="bp-scan">全表扫描 40 页</button><button class="b sm" id="bp-reset">清空重来</button>
+   </div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="bp-head"><span>← 最近使用</span><span>最久未用，先被淘汰 →</span></div>
+     <div class="bp-slots" id="bp-slots"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--rs)"></i>热点页 P1–P6</span><span><i class="sq sw" style="background:var(--ss)"></i>普通页</span><span><i class="sq sw" style="background:var(--pale);outline:1px solid var(--rule)"></i>扫描页 S1–S40</span><span><i class="dash"></i>虚线格 = 冷区（old）</span></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="bp-hr">—</b><span>累计命中率</span></div>
+      <div class="k ok"><b id="bp-last">—</b><span>最近一轮热点访问命中率</span></div>
+      <div class="k hot"><b id="bp-ev">—</b><span>上次扫描挤掉的热点页</span></div>
+     </div>
+     <div class="stp" id="bp-say" aria-live="polite"></div>
+     <ul class="log" id="bp-log" aria-label="操作记录"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>数据库自己管理页缓存（InnoDB 的 Buffer Pool、PostgreSQL 的 shared_buffers），因为它比操作系统更清楚哪些页重要。朴素 LRU 有个弱点：一次大扫描（报表、备份、全表导出）会读进大量只用一次的页，把真正的热点页挤出去，扫描结束后热点查询全部打到磁盘上。InnoDB 的办法是把 LRU 链表分成 young / old 两段，old 段默认约占 3/8。新读入的页先放到 old 段头部，只有在 old 段里停留超过 <code>innodb_old_blocks_time</code> 之后再被访问，才会晋升到 young 段。PostgreSQL 则给大表的顺序扫描分配一个小的环形缓冲区（ring buffer）。这也解释了为什么在 OLTP 库上跑大型分析查询会拖慢线上请求：资源争用正是 OLTP 和 OLAP 分家的原因之一（笔记 2.2）。</p>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 05 事务与并发控制 ============ -->
+<section class="band pale" id="m05">
+ <div class="wrap">
+  <div class="mh"><span class="ml">05</span><div><h2>事务与并发控制</h2><p class="q">并发请求如何保证数据正确？故障后如何恢复？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">成百上千个请求同时读写同一批数据，机器还随时可能断电。<span class="t" data-k="txn">事务</span>把一组操作包成「要么全做、要么全不做」的单元；并发控制（锁、<span class="t" data-k="mvcc">MVCC</span>）决定同时运行的事务彼此能看见什么；日志与恢复（<span class="t" data-k="wal">WAL</span>、<span class="t" data-k="redo">Redo</span>、<span class="t" data-k="undo">Undo</span>）保证提交过的结果不会丢。笔记的提醒是：事务不是单纯的 SQL 语法问题，而是并发控制与恢复机制的综合体现。</p>
+    <dl class="io"><dt>研究对象</dt><dd>ACID、隔离级别、并发异常、锁、MVCC、OCC、日志、故障恢复</dd><dt>主要输出</dt><dd>事务与恢复机制体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>老式银行柜台：动保险柜之前，先在流水账上记一笔（WAL）；对账员拿的是某一刻的账本复印件，不耽误柜员继续办业务（MVCC）；一笔转账要么两边都记、要么都不记（原子性）。夜里停电，第二天照着流水账把没誊进总账的补上、把没办完的划掉（崩溃恢复）。</p>
+  </div>
+  <div class="subs"></div>
+
+  <!-- ===== ACID ===== -->
+  <article class="demo" id="d-acid">
+   <div class="dh"><h3>一笔转账里的 ACID：每个字母背后是一套机制</h3><div class="tags"><span class="tag">5.1 事务基础</span><span class="tag">4.5 事务机制关系图</span><span class="tag">6.3 主线三</span></div></div>
+   <p class="how">账户 A（500 元）向 B（300 元）转账。选一种「意外」，再在「有事务保护」和「裸写」之间切换，看两个账户最后剩多少、是哪个字母救了场。也可以直接点下面的四个字母。</p>
+   <div class="acid-letters" id="acid-letters" role="group" aria-label="ACID 四个性质"></div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row acid-ctl"><span class="small">注入意外</span><div class="seg" id="acid-sc" role="group" aria-label="注入的意外"><button class="b sm" data-s="crash" aria-pressed="true">扣款后宕机</button><button class="b sm" data-s="check" aria-pressed="false">余额不足（转 600）</button><button class="b sm" data-s="read" aria-pressed="false">对账任务同时读</button><button class="b sm" data-s="power" aria-pressed="false">提交后立刻断电</button></div></div>
+     <div class="row acid-ctl"><span class="small">执行方式</span><div class="seg" id="acid-mode" role="group" aria-label="执行方式"><button class="b sm" data-m="txn" aria-pressed="true">有事务保护</button><button class="b sm" data-m="raw" aria-pressed="false">裸写（无事务）</button></div></div>
+     <pre class="sql" id="acid-sql"></pre>
+     <ol class="acid-trace" id="acid-trace" aria-live="polite"></ol>
+    </div>
+    <div class="side">
+     <div class="ro" id="acid-acc"></div>
+     <p class="note" id="acid-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>ACID 不是一个开关，而是四套机制的合称：原子性靠 Undo（或等价机制）撤销半截事务；隔离性靠锁和 MVCC 让并发事务互不干扰；持久性靠 WAL 在提交前把日志落盘。一致性最特殊——它由<span class="t" data-k="constraint">约束</span>和业务规则定义，数据库只负责在规则被违反时拒绝，规则本身要由人来写。笔记还留了一个问题：ACID 是否意味着任何情况下都不丢数据？不是——磁盘损坏、关掉 <span class="t" data-k="fsync">fsync</span>、异步复制下主库宕机，都可能让「已提交」的数据丢失。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- ===== 隔离级别 ===== -->
+  <article class="demo" id="d-iso">
+   <div class="dh"><h3>并发异常 × 隔离级别：同一段交错执行，换个级别结果就不同</h3><div class="tags"><span class="tag">5.2 隔离级别</span><span class="tag">5.3 并发异常</span><span class="tag">第 5.3 节 数据库隔离问题</span></div></div>
+   <p class="how">选一种异常和一个<span class="t" data-k="isolation">隔离级别</span>，用「下一步」逐条执行两个事务；右边矩阵的格子也能直接点。模拟采用 PostgreSQL 风格的实现：MVCC 快照 + 行锁 + <span class="t" data-k="ssi">SSI</span>；读未提交按 SQL 标准语义模拟（MySQL 就是这样，PostgreSQL 会把它当作读已提交）。</p>
+   <div class="row acid-ctl"><span class="small">异常</span><div class="seg" id="iso-sc" role="group" aria-label="并发异常"><button class="b sm" data-s="dirty" aria-pressed="true">脏读</button><button class="b sm" data-s="nonrep" aria-pressed="false">不可重复读</button><button class="b sm" data-s="phantom" aria-pressed="false">幻读</button><button class="b sm" data-s="lost" aria-pressed="false">丢失更新</button><button class="b sm" data-s="skew" aria-pressed="false">写偏斜</button></div></div>
+   <div class="row acid-ctl"><span class="small">隔离级别</span><div class="seg" id="iso-lv" role="group" aria-label="隔离级别"><button class="b sm" data-l="ru" aria-pressed="false">读未提交</button><button class="b sm" data-l="rc" aria-pressed="true">读已提交</button><button class="b sm" data-l="rr" aria-pressed="false">可重复读（快照）</button><button class="b sm" data-l="sr" aria-pressed="false">可串行化</button></div></div>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="small iso-setup" id="iso-setup"></p>
+     <div class="lanes iso-l" id="iso-lanes"></div>
+     <div class="row" style="margin-top:12px"><button class="b" id="iso-prev">上一步</button><button class="b p" id="iso-next">下一步</button><button class="b" id="iso-play" aria-pressed="false">自动播放</button><button class="b" id="iso-reset">从头开始</button></div>
+    </div>
+    <div class="side">
+     <div class="stp" id="iso-step" aria-live="polite"></div>
+     <div id="iso-verdict" class="iso-verdict" aria-live="polite"></div>
+     <div class="scrollx"><table class="tbl iso-mx" id="iso-mx"></table></div>
+     <p class="small" style="margin:0">「会」= 本模拟中异常发生。* SQL 标准允许可重复读出现幻读，PostgreSQL 的快照实现和 MySQL 的快照读都挡住了。† PostgreSQL 报序列化错误；MySQL InnoDB 的可重复读下会丢失更新。‡ PostgreSQL 实际把读未提交当作读已提交。丢失更新和写偏斜不在标准的三种经典异常之内。</p>
+    </div>
+   </div>
+   <div class="cols2" style="margin-top:18px">
+    <p class="note"><b>这说明</b>隔离级别是「正确性」和「并发度」之间的一把刻度尺：级别越低，允许的异常越多；级别越高，数据库越要靠等待、报错或中止来维持正确。实践中最容易踩坑的是<span class="t" data-k="lostupdate">丢失更新</span>和<span class="t" data-k="writeskew">写偏斜</span>——它们不在标准的经典三异常里，却正是「先查、再判断、后修改」这种业务代码最常见的 bug。遇到<span class="t" data-k="serfail">序列化失败</span>，应用要做的是捕获错误并重试整个事务。</p>
+    <p class="note"><b>MySQL InnoDB 不一样的地方</b>默认级别是可重复读：普通 SELECT 读一致性快照，不会脏读、不可重复读，也看不到别人新插入的行；而 SELECT … FOR UPDATE / FOR SHARE、UPDATE 这类加锁读会读最新已提交的数据，并用 next-key（记录 + 间隙）锁阻止别人往范围里插入。它不会像 PostgreSQL 那样对并发更新报错，所以「普通 SELECT 再 UPDATE」在可重复读下仍会丢失更新，需要 SELECT … FOR UPDATE 或 <code>SET bal = bal + 50</code> 这种原子写法。InnoDB 的可串行化把普通 SELECT 变成加共享锁的读，写偏斜会以锁等待或<span class="t" data-k="deadlock">死锁</span>的形式被挡住。</p>
+   </div>
+  </article>
+
+  <!-- ===== MVCC ===== -->
+  <article class="demo" id="d-mvcc">
+   <div class="dh"><h3>MVCC：一行数据有好几个版本，每个事务看见哪一个</h3><div class="tags"><span class="tag">5.5 MVCC</span><span class="tag">12.2 问题四</span><span class="tag">7.1 InnoDB · 7.2 PostgreSQL</span></div></div>
+   <p class="how">按 PostgreSQL 的做法，每个行版本记着两个事务号 <span class="t" data-k="xminmax">xmin / xmax</span>。点「开始事务」得到一个事务和它的<span class="t" data-k="snapshot">快照</span>（可重复读，事务级快照）；选中事务后可以读、改、提交、回滚，读取时右边会逐个版本列出可见性判断。想直接看结论，就运行「长事务挡住清理」脚本。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row"><button class="b p" id="mv-begin">开始事务</button><button class="b" id="mv-vac">VACUUM</button><button class="b" id="mv-long">脚本：长事务挡住清理</button><button class="b" id="mv-reset">重置</button></div>
+     <div class="mv-txs" id="mv-txs" role="group" aria-label="事务列表"></div>
+     <div class="row mv-ops"><span class="small" id="mv-who">选中事务：—</span><div class="seg" id="mv-row" role="group" aria-label="操作哪一行"><button class="b sm" data-r="A" aria-pressed="true">账户 A</button><button class="b sm" data-r="B" aria-pressed="false">账户 B</button></div><button class="b sm" id="mv-read">读取</button><button class="b sm" id="mv-upd">更新：余额 +100</button><button class="b sm" id="mv-commit">提交</button><button class="b sm" id="mv-abort">回滚</button></div>
+     <div id="mv-chain"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--gs)"></i>有效（已提交）</span><span><i class="sq sw" style="background:var(--os)"></i>未提交</span><span><i class="sq sw" style="background:var(--pale)"></i>死版本 / 作废</span><span><i class="sq sw" style="background:var(--red)"></i>红框：刚才读取时看到的版本</span></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="mv-nv">—</b><span>版本总数</span></div>
+      <div class="k hot"><b id="mv-dead">—</b><span>死版本</span></div>
+      <div class="k"><b id="mv-hz">—</b><span>清理水位线</span></div>
+     </div>
+     <div class="stp mv-say" id="mv-say" aria-live="polite"></div>
+     <ul class="log" id="mv-log" aria-label="操作记录"></ul>
+     <p class="note"><b>这说明</b>MVCC 的代价是「旧版本得有人收拾」。读不阻塞写、写不阻塞读，靠的是每次修改都生成新版本、每个事务按自己的快照挑版本；可只要还有一个活跃事务可能需要旧版本，它就不能被清掉。长事务会让死版本越积越多：PostgreSQL 表膨胀，InnoDB 的 Undo 历史链变长——这正是笔记在 InnoDB 和 PostgreSQL 两个案例里都提到的风险。实现也不同：PostgreSQL 把新旧版本都放在表里，靠 <span class="t" data-k="vacuum">VACUUM</span> 清理；InnoDB 在聚簇索引里原地保存最新版本，旧版本通过 Undo Log 的回滚指针临时「倒推」出来，由 purge 线程清理。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- ===== WAL ===== -->
+  <article class="demo" id="d-wal">
+   <div class="dh"><h3>WAL 与崩溃恢复：先写日志，再改数据页</h3><div class="tags"><span class="tag">5.8 日志系统</span><span class="tag">5.9 故障恢复</span><span class="tag">12.2 问题五</span></div></div>
+   <p class="how">右边是一段固定程序：三个事务修改三个数据页（每页只当一行看）。逐步执行，随时可以刷脏页、做 <span class="t" data-k="checkpoint">Checkpoint</span>，或者直接 ⚡ 断电，再点「恢复」看数据库怎样靠日志回到正确状态。然后切到「关闭 WAL」，用同样的操作再来一遍。</p>
+   <div class="row acid-ctl"><span class="small">模式</span><div class="seg" id="wal-mode" role="group" aria-label="日志模式"><button class="b sm" data-m="on" aria-pressed="true">遵守 WAL 原则</button><button class="b sm" data-m="off" aria-pressed="false">关闭 WAL（只改页，提交不写日志）</button></div></div>
+   <div class="dg">
+    <div class="stage pad" id="wal-stage">
+     <div class="wal-zone mem">
+      <h5>内存 · 断电即失</h5>
+      <div class="wal-two"><div><h6><span class="t" data-k="bufferpool">Buffer Pool</span></h6><div class="wal-pages" id="wal-bp"></div></div><div><h6>WAL 缓冲</h6><ol class="wal-recs" id="wal-wb"></ol></div></div>
+     </div>
+     <div class="wal-fsync" aria-hidden="true">↓ 写回 / fsync ↓</div>
+     <div class="wal-zone disk">
+      <h5>磁盘 · 持久</h5>
+      <div class="wal-two"><div><h6>数据页</h6><div class="wal-pages" id="wal-dp"></div></div><div><h6>WAL 文件（<span class="t" data-k="lsn">LSN</span> 递增）</h6><ol class="wal-recs" id="wal-wf"></ol></div></div>
+     </div>
+    </div>
+    <div class="side">
+     <ol class="wal-prog" id="wal-prog" aria-label="程序"></ol>
+     <div class="row"><button class="b p" id="wal-next">执行下一步</button><button class="b" id="wal-flush">刷全部脏页</button><button class="b" id="wal-ckpt">Checkpoint</button></div>
+     <div class="row"><button class="b" id="wal-crash">⚡ 断电</button><button class="b" id="wal-rec">恢复</button><button class="b" id="wal-reset">重置</button></div>
+     <div id="wal-res" class="wal-res" aria-live="polite"></div>
+     <ul class="log" id="wal-log" aria-label="日志与恢复过程"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>WAL 只有两条规则：改动的数据页写回磁盘之前，对应的日志必须先落盘；事务提交之前，它的全部日志（含提交记录）必须先落盘。守住这两条，数据页什么时候写回都无所谓——未提交的修改可以先写回（<span class="t" data-k="steal">Steal</span>），提交时也不必写数据页（No-Force），因为崩溃后可以用 Redo 补上已提交的、用 Undo 撤掉未提交的。日志是顺序追加，比随机写好几个数据页快得多。Checkpoint 定期把脏页写回并做标记，恢复时只需从最近的检查点往后重放。这里的恢复是简化版 <span class="t" data-k="aries">ARIES</span>（分析 → 重做 → 撤销）；真实系统用不阻塞业务的模糊检查点，细节各不相同——比如 PostgreSQL 恢复时不需要 Undo，未提交事务写下的版本因为没有提交记录而自动不可见。</p>
+  </article>
+
+  <!-- ===== 2PL / MVCC / OCC ===== -->
+  <article class="demo" id="d-cc">
+   <div class="dh"><h3>三种并发控制：同一段交错执行，谁等谁、谁被中止</h3><div class="tags"><span class="tag">5.4 锁机制</span><span class="tag">5.5 MVCC</span><span class="tag">5.6 乐观 · 5.7 悲观</span></div></div>
+   <p class="how">选一段交错执行，横向对比<span class="t" data-k="twopl">两阶段锁</span>、MVCC（快照隔离）和<span class="t" data-k="occ">乐观并发控制</span>分别怎么处理。黄色是等待，红色是中止。</p>
+   <div class="row acid-ctl"><span class="small">交错执行</span><div class="seg" id="cc-sc" role="group" aria-label="交错执行场景"><button class="b sm" data-s="rw" aria-pressed="true">报表读 + 转账写</button><button class="b sm" data-s="ww">两个事务改同一行</button></div></div>
+   <div class="stage pad"><div class="scrollx"><table class="tbl cc-t" id="cc-t"></table></div></div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>三种方法都能守住正确性，差别在于「冲突在什么时候、以什么代价被发现」。2PL 提前加锁，冲突就等，最坏情况死锁；MVCC 让读者完全不等，写写冲突仍要等待或中止；OCC 全程不等，提交时才验证，冲突少时最快，冲突多时大量白做。没有绝对的优劣，取决于工作负载里冲突有多频繁——这也是笔记把 5.6 乐观与 5.7 悲观并列研究的原因。</p>
+  </article>
+ </div>
+</section>
+
+
+<!-- ============ M07 类型与产品 ============ -->
+<section class="band pale" id="m07">
+ <div class="wrap">
+  <div class="mh"><span class="ml">07</span><div><h2>主流数据库类型与产品</h2><p class="q">不同数据库解决什么问题？技术取舍是什么？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">把产品放回前面六个模块的理论里，每个产品都能拆成几个选择：用什么数据模型、为哪种负载优化、存储引擎是 B+Tree 还是 LSM 还是列式、事务和一致性做到什么程度、怎样扩展。研究产品时始终用同一套维度去比，差异就自然浮现出来。</p>
+    <dl class="io"><dt>研究对象</dt><dd>关系型、分布式 SQL、键值、文档、宽列、分析型、搜索、图、时序、向量、嵌入式分析</dd><dt>主要输出</dt><dd>产品对比矩阵</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>同样是「车」，轿车、卡车、跑车、救护车的底盘和发动机原理相通，但每辆车都为一种用途做了取舍。认出取舍，比背下每款车的参数更有用。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-prod">
+   <div class="dh"><h3>产品矩阵：按维度筛，点产品看它的机制</h3><div class="tags"><span class="tag">4.7 模块七</span><span class="tag">6.6 产品 → 技术实现</span><span class="tag">9.3 研究顺序</span><span class="tag">9.4 横向研究矩阵</span></div></div>
+   <p class="how">上面三排按钮是三个独立维度：数据模型、典型负载、存储与索引结构。可以组合筛选。点任意一行，右侧显示它值得重点研究的内部机制、对应模块和局限。</p>
+   <div class="pf" id="pd-filt"></div>
+   <div class="dg" style="margin-top:12px">
+    <div class="scrollx"><table class="tbl pd-tbl" id="pd-tbl"></table></div>
+    <div class="side">
+     <div class="stp" id="pd-info" aria-live="polite"></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-wide">
+   <div class="dh"><h3>宽列 ≠ 列式：Cassandra 和 ClickHouse 的数据长得完全不同</h3><div class="tags"><span class="tag">4.7 特别强调 1</span><span class="tag">7.4 Bigtable</span><span class="tag">7.6 ClickHouse</span></div></div>
+   <p class="how">同一批「用户事件」数据，分别按宽列模型和列式模型组织。选一个查询，看哪种组织方式天然适合它，要读哪些数据。</p>
+   <div class="row" style="margin-bottom:10px"><div class="seg" id="wd-q" role="group" aria-label="查询"></div></div>
+   <div class="cols2">
+    <div class="stage pad"><h4 style="margin-bottom:4px"><span class="t" data-k="widecolumn">宽列</span>（Cassandra / Bigtable 风格）</h4><p class="small" style="margin:0 0 8px">按分区键聚在一起，分区内按聚簇列排序；每行可以有不同的列</p><div id="wd-wide"></div></div>
+    <div class="stage pad"><h4 style="margin-bottom:4px">列式（ClickHouse 风格）</h4><p class="small" style="margin:0 0 8px">每一列单独存成一个文件，按排序键排列，便于压缩和批量扫描</p><div id="wd-col"></div></div>
+   </div>
+   <p class="note" id="wd-say" style="margin-top:12px" aria-live="polite"></p>
+   <p class="note" style="margin-top:8px"><b>这说明</b>「宽列」描述的是逻辑模型：一个行键下面挂着可变的、稀疏的多列，分布式地按键分区，擅长「按键取一段有序数据」，比如取某个用户最近的消息。「列式」描述的是物理布局：同一列的值存在一起，擅长「扫很多行、只看几列」的聚合。名字只差一个字，数据组织目标、查询模型和底层机制完全不同。同样，DuckDB 和 SQLite 都能嵌入应用，但一个为分析优化，一个为通用事务优化。</p>
+  </article>
+ </div>
+</section>
+
+<!-- ============ M08 工程与应用 ============ -->
+<section class="band" id="m08">
+ <div class="wrap">
+  <div class="mh"><span class="ml">08</span><div><h2>数据库工程与应用</h2><p class="q">如何选择、设计、部署和治理数据库？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">把原理转成工程判断：根据真实的数据模型、读写模式、一致性要求、延迟、容量、成本和团队运维能力来选型；再决定是用一种主存储，还是组合多种数据库。多数据库架构有收益，也有同步、一致性和运维的代价，必须有明确的业务理由。</p>
+    <dl class="io"><dt>研究对象</dt><dd>设计、性能、容量、高可用、备份恢复、安全、迁移、监控、数据架构、云数据库</dd><dt>主要输出</dt><dd>选型及架构实践体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>工具箱里的工具越多，能做的活越多，但每多一件工具，就多一件要保养、要学、要防止放错地方的东西。先确认这活真的需要它。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-pick">
+   <div class="dh"><h3>选型推理：从技术需求出发，而不是从业务名称出发</h3><div class="tags"><span class="tag">6.5 业务负载 → 数据库类型</span><span class="tag">1.2 选型能力</span><span class="tag">8.3 容量规划</span></div></div>
+   <p class="how">勾选这块业务真实的技术需求（也可以先点一个场景预设），右侧按启发式规则给出候选数据库类型和理由。得分只用来展示「需求 → 选择」的推理过程，不是选型公式。</p>
+   <div class="row" style="margin-bottom:10px"><div class="seg" id="pk-pre" role="group" aria-label="场景预设"></div></div>
+   <div class="dg even">
+    <div class="stage pad" id="pk-req"></div>
+    <div class="side">
+     <div class="fit" id="pk-bars"></div>
+     <p class="note" id="pk-say" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>不能只凭业务名称决定数据库。笔记举的例子：聊天产品的消息记录既可以放在关系型数据库，也可以用宽列数据库，最终取决于数据量、查询模式、保留策略、事务要求、扩展方式和团队的运维能力。同一个「订单」，交易本身要 ACID，按订单做报表却是 OLAP 需求。</p>
+  </article>
+
+  <article class="demo" id="d-poly">
+   <div class="dh"><h3>多数据库架构：每加一个系统，收益和代价各是什么</h3><div class="tags"><span class="tag">6.7 互补与冲突</span><span class="tag">9.5 社交应用数据架构</span><span class="tag">12.5 问题十二</span></div></div>
+   <p class="how">以笔记里的社交应用练习为例。MySQL 是权威数据源，其余系统可以逐个加上。看每加一个系统，多了哪条数据同步链路、要解决什么新问题。</p>
+   <div class="dg">
+    <div class="stage pad"><div class="fig"><svg id="pl-svg" role="img" aria-label="社交应用的多数据库架构图"></svg></div></div>
+    <div class="side">
+     <div id="pl-tg"></div>
+     <div class="ro">
+      <div class="k"><b id="pl-n">—</b><span>数据系统</span></div>
+      <div class="k hot"><b id="pl-sync">—</b><span>同步链路</span></div>
+      <div class="k hot"><b id="pl-ops">—</b><span>运维复杂度（示意）</span></div>
+     </div>
+     <div class="stp" id="pl-info" aria-live="polite"></div>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>这就是 <span class="t" data-k="polyglot">Polyglot Persistence</span>：不同数据用最适合的数据库管理。代价是数据同步更复杂、要面对跨系统一致性、运维和监控体系更复杂、工程师要掌握多种数据库、资源成本上升。笔记特别提醒：这是用于研究技术分工的架构练习，不是建议把这些系统同时部署到一个实际项目里。一个中大型应用需要几种数据库，要逐个问：单数据库是否已经足够？</p>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 7 案例 ============ -->
+<section class="band pale" id="cases">
+ <div class="wrap">
+  <div class="sh"><h2>八个经典案例：看设计思想和取舍</h2><p class="q">重点不是产品功能，而是每个系统在什么压力下、做了什么取舍、付出了什么代价。每个案例都连着本页可以动手验证的实验。</p></div>
+  <article class="demo" id="d-cases" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="ctabs" id="cs-tabs" role="group" aria-label="案例"></div>
+   <div class="cbody" id="cs-body" aria-live="polite"></div>
+  </article>
+
+  <article class="demo" id="d-vec">
+   <div class="dh"><h3>向量检索：精确搜索 vs HNSW 近似搜索</h3><div class="tags"><span class="tag">7.8 Milvus / pgvector</span><span class="tag">4.9 特殊索引</span><span class="tag">12.4 问题十一</span></div></div>
+   <p class="how">每个点代表一段文本的 <span class="t" data-k="embedding">Embedding</span>（这里压缩到二维方便看，真实向量有几百上千维）。在图上点任意位置放一个查询点，比较「挨个算距离」的精确搜索和 <span class="t" data-k="hnsw">HNSW</span> 图搜索：算了多少次距离、找回了多少真正的最近邻。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="fig"><svg id="vc-svg" role="img" aria-label="二维向量点云与搜索过程"></svg></div>
+     <div class="row" style="margin-top:6px"><div class="seg" id="vc-mode" role="group" aria-label="搜索方式"><button class="b sm" data-m="hnsw" aria-pressed="true">HNSW 近似</button><button class="b sm" data-m="flat" aria-pressed="false">精确（暴力）</button></div><div class="seg" id="vc-layer" role="group" aria-label="显示哪一层"></div></div>
+    </div>
+    <div class="side">
+     <div class="ctl"><label for="vc-ef">ef 搜索宽度</label><input type="range" id="vc-ef" min="1" max="64" value="8"><output for="vc-ef">8</output></div>
+     <div class="ctl"><label for="vc-k">返回 k 个</label><input type="range" id="vc-k" min="1" max="20" value="10"><output for="vc-k">10</output></div>
+     <div class="ro">
+      <div class="k"><b id="vc-dist">—</b><span>距离计算次数</span></div>
+      <div class="k ok"><b id="vc-rec">—</b><span>召回率 recall@k</span></div>
+      <div class="k"><b id="vc-n">—</b><span>库中向量数</span></div>
+     </div>
+     <p class="note" id="vc-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>HNSW 用多层图结构：上层稀疏，用来大步靠近目标；下层稠密，用来精细搜索。<span class="t" data-k="ann">近似搜索</span>要在速度、内存和召回率之间权衡：ef 越大越准也越慢。还要记住笔记里的局限：向量质量依赖 Embedding 模型，向量相似不等于语义正确，数据更新删除时索引要同步。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 9 路线 ============ -->
+<section class="band" id="road">
+ <div class="wrap">
+  <div class="sh"><h2>分阶段研究路线</h2><p class="q">顺序是「理论基础 → 内部机制 → 分布式架构 → 数据库产品 → 综合应用」。不要一开始同时装十几种数据库，先理解共同原理，再研究产品差异。</p></div>
+  <article class="demo" id="d-road" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>四个阶段</h3><div class="tags"><span class="tag">9.1 四个研究阶段</span></div></div>
+   <div class="phases" id="rd-ph" role="group" aria-label="研究阶段"></div>
+   <div class="pbody" id="rd-body" aria-live="polite"></div>
+  </article>
+
+  <article class="demo" id="d-dep">
+   <div class="dh"><h3>学习依赖图：学它之前要先懂什么</h3><div class="tags"><span class="tag">9.2 学习依赖关系</span></div></div>
+   <p class="how">点任一主题：<span class="cS">蓝色</span>是它的前置知识（一路向上追溯），<span class="cR">红色</span>是以它为前置的后续主题。</p>
+   <div class="stage pad dep"><div class="fig"><svg id="dp-svg" role="img" aria-label="数据库学习主题依赖图"></svg></div></div>
+   <p class="note" id="dp-say" style="margin-top:10px" aria-live="polite"></p>
+  </article>
+
+  <article class="demo" id="d-lib">
+   <div class="dh"><h3>产品研究顺序与核心资料</h3><div class="tags"><span class="tag">9.3 产品研究顺序</span><span class="tag">8.1 教材</span><span class="tag">8.2 论文</span><span class="tag">8.4 课程</span></div></div>
+   <div class="tiers" id="rd-tiers"></div>
+   <p class="small" style="margin-top:6px">P0、P1、P2 是研究优先级，不代表产品的市场排名。</p>
+   <h4 style="margin:18px 0 8px">三本书，三个任务</h4>
+   <div class="books" id="rd-books"></div>
+   <h4 style="margin:18px 0 8px">经典论文时间线 <span class="small">按它解决的技术问题归档：点模块筛选</span></h4>
+   <div class="filt" id="rd-pf"></div>
+   <div class="stage pad"><div class="fig"><svg id="rd-psvg" role="img" aria-label="经典论文时间线"></svg></div></div>
+   <div class="stp" id="rd-pinfo" aria-live="polite" style="margin-top:10px"></div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 12 问题库 ============ -->
+<section class="band pale" id="qs">
+ <div class="wrap">
+  <div class="sh"><h2>最值得优先掌握的十个知识点，和十二个值得深挖的问题</h2><p class="q">真正值得长期积累的，是产品背后的共同理论、不同技术路线的设计取舍，以及它们解决现实业务问题的方式。</p></div>
+  <article class="demo" id="d-top" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>十个知识点自检</h3><div class="tags"><span class="tag">最终研究总结</span></div></div>
+   <p class="how">学完一个就勾上。进度只保存在这台设备的浏览器里。每一项都连着本页对应的实验。</p>
+   <div class="tp-bar"><i id="tp-fill"></i><span id="tp-txt"></span></div>
+   <ol class="tp" id="tp-list"></ol>
+  </article>
+
+  <article class="demo" id="d-q12">
+   <div class="dh"><h3>十二个关键问题</h3><div class="tags"><span class="tag">12.1–12.5</span></div></div>
+   <p class="how">按主题筛选。每个问题下面是研究方向，以及本页能帮你回答它的实验。</p>
+   <div class="seg" id="q-f" role="group" aria-label="问题主题" style="margin-bottom:12px"></div>
+   <div class="qboard" id="q-board"></div>
+  </article>
+
+  <p class="bigq" style="margin-top:40px">先理解问题，再学习机制；先掌握通用原理，再研究产品实现；先用实验验证，再形成自己的工程判断。</p>
+ </div>
+</section>
+
+<!-- ============ 术语 ============ -->
+<section class="band" id="gloss">
+ <div class="wrap">
+  <div class="sh"><h2>术语表</h2><p class="q">页面里所有带虚线的术语都在这里，可以搜索。</p></div>
+  <input type="text" class="gsearch" id="gl-q" placeholder="搜索术语，例如 MVCC、分片、Raft" aria-label="搜索术语">
+  <div class="gloss" id="gl-list"></div>
+ </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">内容依据知识库笔记《市场主流数据库：完整研究专题知识架构》（computer/database/database.md）。页面中的数值除注明外均为示意，用于理解原理，不代表任何产品的实测性能。</div></footer>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/overview.js"></script>
+<script src="js/m02-03.js"></script>
+<script src="js/m04.js"></script>
+<script src="js/m05.js"></script>
+<script src="js/m06.js"></script>
+<script src="js/m07-08.js"></script>
+<script src="js/library.js"></script>
+</body>
+</html>

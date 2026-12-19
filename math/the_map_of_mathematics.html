@@ -310,8 +310,8 @@
   </div>
 
   <!-- ==================== KNOWLEDGE DETAIL MODAL ==================== -->
-  <div id="knowledge-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm">
-    <div class="relative w-full max-w-4xl max-h-[92vh] bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+  <div id="knowledge-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-0 sm:p-5 bg-black/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-6xl h-full sm:h-auto sm:max-h-[95vh] bg-slate-900 sm:border border-slate-700/80 sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <!-- Modal Header -->
       <div class="px-5 py-4 border-b border-slate-800 flex items-start justify-between gap-3 bg-slate-900/95">
         <div>
@@ -334,39 +334,57 @@
       </div>
 
       <!-- Modal Scrollable Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-5">
-        <!-- Top Grid: Summary + Interactive Lab -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Left Column: Core Summary & Examples -->
-          <div class="lg:col-span-6 space-y-4">
-            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-4">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-2 flex items-center gap-1.5">
-                <span>💡 核心概要 (Core Idea)</span>
-              </h3>
-              <p id="modal-summary" class="text-sm text-slate-200 leading-relaxed"></p>
+      <div id="modal-body" class="flex-1 overflow-y-auto p-2.5 sm:p-5 space-y-4">
+        <!-- Top Grid: Interactive Lab (hero) + Lab Guide -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Interactive Lab -->
+          <section class="lg:col-span-8 flex flex-col bg-slate-950/90 border border-slate-700/70 rounded-2xl overflow-hidden">
+            <div class="px-3 py-2 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center gap-2">
+              <span class="text-sm">🔬</span>
+              <span id="lab-title" class="text-[13px] font-bold text-slate-100 mr-auto">交互实验室</span>
+              <div id="lab-tabs" class="flex flex-wrap gap-1"></div>
+              <button id="lab-reset" class="px-2 py-1 rounded-lg text-[11.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="把这个实验恢复到初始状态">↺ 重置</button>
             </div>
+            <div id="lab-stage" class="relative w-full h-[330px] sm:h-[390px] bg-[#070b14]">
+              <canvas id="lab-canvas" class="w-full h-full block" style="touch-action:none"></canvas>
+              <div id="lab-toast" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 -translate-y-2 opacity-0 transition-all duration-300 px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-900/40 whitespace-nowrap max-w-[92%] overflow-hidden text-ellipsis"></div>
+            </div>
+            <div id="lab-readout" class="hidden px-3 pt-2.5 flex flex-wrap gap-1.5"></div>
+            <div id="lab-insight" class="hidden"></div>
+            <div id="lab-controls" class="p-3 mt-1 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs"></div>
+          </section>
 
-            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-4">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2 flex items-center gap-1.5">
-                <span>🎯 直观示例与记忆锚点</span>
-              </h3>
-              <p id="modal-example" class="text-sm text-slate-200 leading-relaxed"></p>
-              <div id="modal-formula-box" class="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/70 font-mono-code text-xs sm:text-sm text-emerald-300 overflow-x-auto"></div>
+          <!-- Lab Guide -->
+          <aside class="lg:col-span-4 space-y-3 text-[13px]">
+            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-3.5">
+              <h3 class="text-xs font-bold tracking-wider text-sky-400 mb-1.5">🧭 一句话看懂</h3>
+              <p id="lab-intro" class="text-slate-200 leading-relaxed"></p>
             </div>
+            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-3.5">
+              <h3 class="text-xs font-bold tracking-wider text-amber-400 mb-2">👉 动手试试</h3>
+              <ol id="lab-steps" class="space-y-1.5 text-slate-200 leading-relaxed"></ol>
+            </div>
+            <div class="bg-slate-800/55 border border-slate-700/50 rounded-2xl p-3.5">
+              <h3 class="text-xs font-bold tracking-wider text-emerald-400 mb-2 flex items-center justify-between">
+                <span>🎯 闯关任务</span>
+                <span id="lab-mission-progress" class="font-mono-code text-emerald-300"></span>
+              </h3>
+              <ul id="lab-missions" class="space-y-2 leading-relaxed"></ul>
+              <div id="lab-all-done" class="hidden mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/40 text-xs"></div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Knowledge cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-800/45 border border-slate-700/50 rounded-2xl p-4">
+            <h3 class="text-xs font-bold tracking-wider text-sky-400 mb-2">💡 核心概要</h3>
+            <p id="modal-summary" class="text-sm text-slate-200 leading-relaxed"></p>
           </div>
-
-          <!-- Right Column: Interactive Canvas Visualization -->
-          <div class="lg:col-span-6 flex flex-col bg-slate-950/90 border border-slate-700/70 rounded-2xl overflow-hidden">
-            <div class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
-              <span id="viz-title" class="text-xs font-bold text-slate-200">🔬 交互可视化实验</span>
-              <span class="text-[11px] font-mono-code text-slate-400">Interactive Lab</span>
-            </div>
-            <div class="relative w-full h-64 sm:h-72 bg-[#070b14]">
-              <canvas id="topic-viz-canvas" class="w-full h-full block"></canvas>
-            </div>
-            <div id="viz-controls" class="p-3 bg-slate-900/75 border-t border-slate-800 flex flex-wrap items-center gap-3 text-xs">
-              <!-- Dynamic sliders & buttons injected here -->
-            </div>
+          <div class="bg-slate-800/45 border border-slate-700/50 rounded-2xl p-4">
+            <h3 class="text-xs font-bold tracking-wider text-amber-400 mb-2">📌 直观示例与记忆锚点</h3>
+            <p id="modal-example" class="text-sm text-slate-200 leading-relaxed"></p>
+            <div id="modal-formula-box" class="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/70 font-mono-code text-xs sm:text-sm text-emerald-300 overflow-x-auto"></div>
           </div>
         </div>
 
@@ -445,6 +463,16 @@
     </div>
   </div>
 
+  <!-- ==================== INTERACTIVE LABS (one per topic) ==================== -->
+  <script src="map_labs/core.js?v=20261219b"></script>
+  <script src="map_labs/labs-origins-foundations.js?v=20261219b"></script>
+  <script src="map_labs/labs-numbers-algebra.js?v=20261219b"></script>
+  <script src="map_labs/labs-structures.js?v=20261219b"></script>
+  <script src="map_labs/labs-geometry.js?v=20261219b"></script>
+  <script src="map_labs/labs-spaces-changes.js?v=20261219b"></script>
+  <script src="map_labs/labs-applied-1.js?v=20261219b"></script>
+  <script src="map_labs/labs-applied-2.js?v=20261219b"></script>
+
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     /**
@@ -509,8 +537,8 @@
         x: 275, y: 310,
         title: '史前计数与算术起源',
         en: 'Counting & Prehistoric Origins',
-        summary: '数学的起源可以追溯到数万年前人类对数量、食物储备与月相周期的记录。非洲出土的伊尚戈骨（Ishango Bone）刻有分组刻痕，展示了人类最早的计数与加减雏形。',
-        example: '记忆锚点：先有“具体的3只羊”，后来才抽象出脱离实物的数字“3”。一进制刻痕逐渐演化为十进制（源于十根手指）和六十进制（源于手指骨节计数）。',
+        summary: '数学的起源可以追溯到数万年前人类对数量、食物储备与月相周期的记录。非洲出土、约两万年前的伊尚戈骨（Ishango Bone）刻有成组的刻痕，常被认为是早期计数的证据（其确切用途仍有争议）。',
+        example: '记忆锚点：先有“具体的3只羊”，后来才抽象出脱离实物的数字“3”。一一对应的刻痕逐渐演化为“分组计数”：十进制很可能源于十根手指；巴比伦的六十进制来源有多种说法（例如用拇指数其余四指的 12 个指节）。',
         formula: '| | | | |  →  5 (五进制/十进制抽象)',
         connections: ['ancient_math', 'natural_numbers', 'combinatorics'],
         vizType: 'tally'
@@ -543,7 +571,7 @@
         x: 265, y: 900,
         title: '数理逻辑与哥德尔不完备定理',
         en: 'Mathematical Logic & Gödel',
-        summary: '数理逻辑用形式符号严格定义什么是“有效推理”与“数学证明”。20世纪哥德尔证明了惊人的不完备定理：任何包含基本算术的一致公理系统，都存在既不能被证明也不能被证伪的真命题。',
+        summary: '数理逻辑用形式符号严格定义什么是“有效推理”与“数学证明”。1931 年哥德尔证明了惊人的不完备定理：任何一致的、能表达基本算术、且公理可以被机械地逐条列出的形式系统，都存在一个在系统内既不能被证明、也不能被证伪的命题（从系统外看它是真的）。',
         example: '记忆锚点：类似于“这句话是假的”说谎者悖论——数学大厦无法仅靠内部公理自证其绝对无矛盾性。',
         formula: '∀x (P(x) → Q(x)),  ¬(Provable(G) ∨ Provable(¬G))',
         connections: ['set_theory', 'computation', 'category_theory'],
@@ -709,7 +737,7 @@
         en: 'Number Theory',
         summary: '专门研究整数与素数深层性质的古老而纯粹的分支，涵盖同余算术（时钟算术）、费马大定理与黎曼猜想。曾被认为“最纯粹无用”，如今却守护着全球互联网加密。',
         example: '记忆锚点：时钟算术（模运算）：下午 10 点再过 5 小时是 3 点，即 10 + 5 ≡ 3 (mod 12)。',
-        formula: 'a ≡ b (mod n),   a^(p-1) ≡ 1 (mod p)',
+        formula: 'a ≡ b (mod n),   a^(p−1) ≡ 1 (mod p)（p 为素数且 p 不整除 a）',
         connections: ['natural_numbers', 'primes_constants', 'cryptography'],
         vizType: 'modular_clock'
       },
@@ -839,7 +867,7 @@
         en: 'Differential Geometry',
         summary: '用微积分工具研究弯曲空间（流形）的局部曲率与几何性质。在球面等正曲率空间中，平行线会相交，三角形内角和大于 180°。爱因斯坦用它描述了广义相对论中的弯曲时空。',
         example: '记忆锚点：从北极点出发沿两条经线走到赤道再沿赤道相连，构成一个三个角都是 90° 的球面三角形（内角和 270°）！',
-        formula: '∠A + ∠B + ∠C = 180° + Area / R²,   R_{μν} - ½Rg_{μν} = 8πT_{μν}',
+        formula: '∠A + ∠B + ∠C = π + 面积 / R²（弧度制）,   R_{μν} − ½R g_{μν} = 8πG T_{μν} / c⁴',
         connections: ['geometry', 'topology', 'calculus', 'physics'],
         vizType: 'curved_triangle'
       },
@@ -1199,7 +1227,6 @@
       masteredIds: new Set(JSON.parse(localStorage.getItem('math_map_mastered') || '[]')),
       tourActive: false,
       tourIndex: 0,
-      vizAnimId: null,
       flashcardIndex: 0,
       quizIndex: 0,
       quizScore: 0,
@@ -1224,6 +1251,7 @@
       renderSidebar();
       if (state.selectedTopicId) {
         updateModalMasteryButton(state.selectedTopicId);
+        MathLabs.refreshMissions();
       }
     }
 
@@ -1681,7 +1709,10 @@
               <span class="w-2 h-2 rounded-full shrink-0" style="background:${item.color}"></span>
               <span class="truncate font-medium">${item.tourOrder}. ${item.title}</span>
             </span>
-            ${isMastered ? '<span class="text-emerald-400 font-bold text-xs">✓</span>' : `<span class="text-[10px] font-mono-code text-slate-500">${item.timestamp}</span>`}
+            ${isMastered ? '<span class="text-emerald-400 font-bold text-xs">✓</span>' : (() => {
+              const p = MathLabs.progress(item.id);
+              return p.done ? `<span class="text-[10px] font-mono-code text-emerald-400/80" title="闯关任务进度">🎯${p.done}/${p.total}</span>` : `<span class="text-[10px] font-mono-code text-slate-500">${item.timestamp}</span>`;
+            })()}
           `;
           btn.addEventListener('click', () => {
             focusOnPoint(item.x, item.y, 1.0);
@@ -1781,8 +1812,6 @@
      * 7. KNOWLEDGE POPUP MODAL & BESPOKE INTERACTIVE VISUALIZATION LAB (ALL 37 TOPICS)
      */
     const modalEl = document.getElementById('knowledge-modal');
-    const vizCanvas = document.getElementById('topic-viz-canvas');
-    const vizControls = document.getElementById('viz-controls');
 
     function updateModalMasteryButton(topicId) {
       const btn = document.getElementById('btn-toggle-mastered');
@@ -1811,13 +1840,19 @@
       modalEl.classList.add('hidden');
       modalEl.classList.remove('flex');
       state.selectedTopicId = null;
-      if (state.vizAnimId) {
-        cancelAnimationFrame(state.vizAnimId);
-        state.vizAnimId = null;
-      }
+      MathLabs.unmount();
     }
 
     document.getElementById('btn-close-modal').addEventListener('click', closeTopicModal);
+    document.getElementById('lab-reset').addEventListener('click', () => MathLabs.reset());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.selectedTopicId) closeTopicModal();
+    });
+
+    // Lab framework hooks: missions progress ↔ mastery
+    MathLabs.hooks.isMastered = (id) => state.masteredIds.has(id);
+    MathLabs.hooks.onMarkMastered = (id) => { state.masteredIds.add(id); saveMastered(); };
+    MathLabs.hooks.onProgress = () => renderSidebar();
     modalEl.addEventListener('click', (e) => {
       if (e.target === modalEl) closeTopicModal();
     });
@@ -1860,683 +1895,9 @@
       modalEl.classList.remove('hidden');
       modalEl.classList.add('flex');
 
-      // Launch Interactive Canvas Visualization for this topic
-      requestAnimationFrame(() => startTopicVisualization(topic));
-    }
-
-    /**
-     * BESPOKE INTERACTIVE CANVAS SIMULATIONS FOR ALL 37 TOPICS
-     */
-    function startTopicVisualization(topic) {
-      if (state.vizAnimId) {
-        cancelAnimationFrame(state.vizAnimId);
-        state.vizAnimId = null;
-      }
-
-      const dpr = window.devicePixelRatio || 1;
-      const rect = vizCanvas.parentElement.getBoundingClientRect();
-      vizCanvas.width = rect.width * dpr;
-      vizCanvas.height = rect.height * dpr;
-      const ctx = vizCanvas.getContext('2d');
-      ctx.scale(dpr, dpr);
-      const W = rect.width;
-      const H = rect.height;
-
-      vizControls.innerHTML = '';
-      document.getElementById('viz-title').textContent = `🔬 交互实验室 · ${topic.title}`;
-
-      let t = 0;
-
-      // Helper for adding slider control
-      function addSlider(label, min, max, step, val, onChange) {
-        const wrap = document.createElement('label');
-        wrap.className = 'flex items-center gap-2 text-slate-300 flex-1 min-w-[160px]';
-        const valSpan = document.createElement('span');
-        valSpan.className = 'font-mono-code text-sky-300 font-bold';
-        valSpan.textContent = val;
-        const input = document.createElement('input');
-        input.type = 'range';
-        input.min = min;
-        input.max = max;
-        input.step = step;
-        input.value = val;
-        input.className = 'flex-1 accent-sky-400 cursor-pointer';
-        input.addEventListener('input', () => {
-          valSpan.textContent = input.value;
-          onChange(parseFloat(input.value));
-        });
-        wrap.innerHTML = `<span class="shrink-0">${label}:</span>`;
-        wrap.appendChild(input);
-        wrap.appendChild(valSpan);
-        vizControls.appendChild(wrap);
-        return input;
-      }
-
-      function addButton(text, onClick) {
-        const btn = document.createElement('button');
-        btn.className = 'px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 font-semibold transition';
-        btn.textContent = text;
-        btn.addEventListener('click', onClick);
-        vizControls.appendChild(btn);
-        return btn;
-      }
-
-      // Dispatch per topic vizType
-      switch (topic.vizType) {
-        case 'monte_carlo_pi': {
-          let inside = 0, total = 0;
-          const pts = [];
-          const size = Math.min(W, H) - 36;
-          const ox = (W - size) / 2, oy = (H - size) / 2;
-
-          function spawnBatch(n = 25) {
-            for (let i = 0; i < n; i++) {
-              const rx = Math.random() * 2 - 1;
-              const ry = Math.random() * 2 - 1;
-              const isIn = rx * rx + ry * ry <= 1;
-              if (isIn) inside++;
-              total++;
-              if (pts.length < 1800) pts.push({ rx, ry, isIn });
-            }
-          }
-          addButton('撒 +200 随机点', () => spawnBatch(200));
-          addButton('清空重测', () => { inside = 0; total = 0; pts.length = 0; });
-
-          function loop() {
-            spawnBatch(4);
-            ctx.clearRect(0, 0, W, H);
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(ox, oy, size, size);
-            ctx.beginPath();
-            ctx.arc(ox + size / 2, oy + size / 2, size / 2, 0, Math.PI * 2);
-            ctx.strokeStyle = '#38bdf8';
-            ctx.stroke();
-
-            pts.forEach(p => {
-              ctx.fillStyle = p.isIn ? '#34d399' : '#f43f5e';
-              ctx.fillRect(ox + (p.rx + 1) * 0.5 * size, oy + (p.ry + 1) * 0.5 * size, 2.2, 2.2);
-            });
-
-            const est = total > 0 ? (4 * inside / total).toFixed(5) : '0.00000';
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = 'bold 12px JetBrains Mono, monospace';
-            ctx.fillText(`N=${total}  π ≈ ${est}`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'calculus_lab': {
-          let xVal = 1.0;
-          addSlider('采样点 x', -2.2, 2.2, 0.05, xVal, v => { xVal = v; });
-          const f = x => 0.35 * x * x * x - 0.9 * x + 1.4;
-          const df = x => 1.05 * x * x - 0.9;
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H * 0.62, scale = 42;
-
-            // Axes
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(W - 20, cy); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(cx, 15); ctx.lineTo(cx, H - 15); ctx.stroke();
-
-            // Shaded Integral from -1.5 to xVal
-            const startX = -1.5;
-            ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
-            ctx.beginPath();
-            ctx.moveTo(cx + startX * scale, cy);
-            const steps = 60;
-            for (let i = 0; i <= steps; i++) {
-              const xx = startX + (xVal - startX) * (i / steps);
-              ctx.lineTo(cx + xx * scale, cy - f(xx) * scale);
-            }
-            ctx.lineTo(cx + xVal * scale, cy);
-            ctx.closePath();
-            ctx.fill();
-
-            // Function Curve
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            for (let px = 20; px < W - 20; px += 2) {
-              const xx = (px - cx) / scale;
-              const yy = cy - f(xx) * scale;
-              if (px === 20) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
-            }
-            ctx.stroke();
-
-            // Tangent Line at xVal
-            const y0 = f(xVal), slope = df(xVal);
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(cx + (xVal - 1.2) * scale, cy - (y0 - 1.2 * slope) * scale);
-            ctx.lineTo(cx + (xVal + 1.2) * scale, cy - (y0 + 1.2 * slope) * scale);
-            ctx.stroke();
-
-            // Point
-            ctx.fillStyle = '#fbbf24';
-            ctx.beginPath();
-            ctx.arc(cx + xVal * scale, cy - y0 * scale, 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`导数斜率 f'(${xVal.toFixed(2)}) = ${slope.toFixed(2)}`, 14, 22);
-            ctx.fillStyle = '#22d3ee';
-            ctx.fillText(`阴影面积 = ∫ f(x)dx`, 14, 40);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'lorenz_chaos': {
-          let pts1 = [], pts2 = [];
-          function resetLorenz(delta = 0.001) {
-            pts1 = [{ x: 0.1, y: 0, z: 0 }];
-            pts2 = [{ x: 0.1 + delta, y: 0, z: 0 }];
-          }
-          resetLorenz(0.001);
-          addButton('微调初始值 Δx = 0.001', () => resetLorenz(0.001));
-          addButton('极微扰动 Δx = 0.00001', () => resetLorenz(0.00001));
-
-          function stepLorenz(arr) {
-            const p = arr[arr.length - 1];
-            const dt = 0.006, sigma = 10, rho = 28, beta = 8 / 3;
-            const nx = p.x + sigma * (p.y - p.x) * dt;
-            const ny = p.y + (p.x * (rho - p.z) - p.y) * dt;
-            const nz = p.z + (p.x * p.y - beta * p.z) * dt;
-            arr.push({ x: nx, y: ny, z: nz });
-            if (arr.length > 750) arr.shift();
-          }
-
-          function drawTrail(arr, color) {
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            arr.forEach((p, idx) => {
-              const sx = W / 2 + p.x * 6.5;
-              const sy = H - 22 - p.z * 4.2;
-              if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
-            });
-            ctx.stroke();
-          }
-
-          function loop() {
-            for (let i = 0; i < 3; i++) { stepLorenz(pts1); stepLorenz(pts2); }
-            ctx.clearRect(0, 0, W, H);
-            drawTrail(pts1, '#38bdf8');
-            drawTrail(pts2, '#f43f5e');
-            const p1 = pts1[pts1.length - 1], p2 = pts2[pts2.length - 1];
-            const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y, p1.z - p2.z);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`轨迹间距 Δ = ${dist.toFixed(2)} (蓝色 vs 红色)`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'koch_fractal': {
-          let depth = 3;
-          addSlider('分形迭代层级', 0, 5, 1, depth, v => { depth = v; });
-
-          function koch(p1, p2, d) {
-            if (d === 0) {
-              ctx.lineTo(p2.x, p2.y);
-              return;
-            }
-            const dx = (p2.x - p1.x) / 3;
-            const dy = (p2.y - p1.y) / 3;
-            const a = { x: p1.x + dx, y: p1.y + dy };
-            const b = { x: p1.x + 2 * dx, y: p1.y + 2 * dy };
-            const angle = -Math.PI / 3;
-            const peak = {
-              x: a.x + dx * Math.cos(angle) - dy * Math.sin(angle),
-              y: a.y + dx * Math.sin(angle) + dy * Math.cos(angle)
-            };
-            koch(p1, a, d - 1);
-            koch(a, peak, d - 1);
-            koch(peak, b, d - 1);
-            koch(b, p2, d - 1);
-          }
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const r = Math.min(W, H) * 0.36;
-            const cx = W / 2, cy = H / 2 + 12;
-            const p1 = { x: cx + r * Math.cos(-Math.PI / 2), y: cy + r * Math.sin(-Math.PI / 2) };
-            const p2 = { x: cx + r * Math.cos(Math.PI / 6), y: cy + r * Math.sin(Math.PI / 6) };
-            const p3 = { x: cx + r * Math.cos(5 * Math.PI / 6), y: cy + r * Math.sin(5 * Math.PI / 6) };
-
-            ctx.strokeStyle = '#34d399';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.moveTo(p1.x, p1.y);
-            koch(p1, p2, depth);
-            koch(p2, p3, depth);
-            koch(p3, p1, depth);
-            ctx.stroke();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`边数 = ${3 * Math.pow(4, depth)}  (自相似维度 ≈ 1.2619)`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'topology_morph': {
-          let morph = 0.5;
-          addSlider('连续形变 (0=咖啡杯 → 1=甜甜圈)', 0, 1, 0.01, morph, v => { morph = v; });
-
-          function loop() {
-            t += 0.02;
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H / 2 + 8;
-
-            // Morph body width & cup height into a symmetric torus
-            const cupBodyW = 46 * (1 - morph);
-            const cupBodyH = 68 * (1 - morph);
-            const handleRx = 32 + morph * 26;
-            const handleRy = 34 + morph * 24;
-            const handleOx = (34 * (1 - morph));
-
-            // Draw Torus / Handle Ring (Always 1 topological hole!)
-            ctx.save();
-            ctx.translate(cx + handleOx, cy);
-            ctx.strokeStyle = '#10b981';
-            ctx.lineWidth = 16 + morph * 8;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, handleRx, handleRy, 0, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#6ee7b7';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, handleRx, handleRy, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-
-            // Cup cylinder shrinking smoothly into the torus wall
-            if (morph < 0.98) {
-              ctx.fillStyle = '#065f46';
-              ctx.strokeStyle = '#34d399';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.roundRect(cx - 46, cy - cupBodyH / 2, cupBodyW * 1.45, cupBodyH, 12);
-              ctx.fill();
-              ctx.stroke();
-            }
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`拓扑不变量：洞的数量 (亏格 g) = 1`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'unit_circle_trig': {
-          let deg = 38;
-          addSlider('角度 θ (°)', 0, 360, 1, deg, v => { deg = v; });
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const cx = W * 0.38, cy = H * 0.54, R = Math.min(W, H) * 0.34;
-            const rad = (deg * Math.PI) / 180;
-            const px = cx + R * Math.cos(rad);
-            const py = cy - R * Math.sin(rad);
-
-            // Axes & Circle
-            ctx.strokeStyle = '#334155';
-            ctx.beginPath(); ctx.moveTo(cx - R - 20, cy); ctx.lineTo(cx + R + 20, cy); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(cx, cy - R - 20); ctx.lineTo(cx, cy + R + 20); ctx.stroke();
-            ctx.strokeStyle = '#475569';
-            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-
-            // Adjacent (cos)
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, cy); ctx.stroke();
-
-            // Opposite (sin)
-            ctx.strokeStyle = '#f43f5e';
-            ctx.beginPath(); ctx.moveTo(px, cy); ctx.lineTo(px, py); ctx.stroke();
-
-            // Hypotenuse (1)
-            ctx.strokeStyle = '#fbbf24';
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`cos(${deg}°) = 邻边/斜边 = ${Math.cos(rad).toFixed(3)}`, W * 0.62, H * 0.36);
-            ctx.fillStyle = '#fb7185';
-            ctx.fillText(`sin(${deg}°) = 对边/斜边 = ${Math.sin(rad).toFixed(3)}`, W * 0.62, H * 0.52);
-            ctx.fillStyle = '#fbbf24';
-            ctx.fillText(`斜边 (半径) = 1.000`, W * 0.62, H * 0.68);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'complex_plane': {
-          let rotDeg = 90;
-          addSlider('旋转角 (× e^iθ)', 0, 360, 5, rotDeg, v => { rotDeg = v; });
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H / 2 + 6, scale = 55;
-            ctx.strokeStyle = '#334155';
-            ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(W - 30, cy); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(cx, 25); ctx.lineTo(cx, H - 25); ctx.stroke();
-
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '11px JetBrains Mono, monospace';
-            ctx.fillText('实轴 Real (Re)', W - 115, cy - 8);
-            ctx.fillText('虚轴 Imaginary (Im)', cx + 8, 36);
-
-            // Base complex number z = 1.5 + 0.8i
-            const a = 1.5, b = 0.8;
-            const rad = (rotDeg * Math.PI) / 180;
-            const ra = a * Math.cos(rad) - b * Math.sin(rad);
-            const rb = a * Math.sin(rad) + b * Math.cos(rad);
-
-            // Original vector
-            ctx.strokeStyle = '#64748b';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + a * scale, cy - b * scale); ctx.stroke();
-
-            // Rotated vector
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + ra * scale, cy - rb * scale); ctx.stroke();
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath(); ctx.arc(cx + ra * scale, cy - rb * scale, 5, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillText(`z' = ${ra.toFixed(2)} + ${rb.toFixed(2)}i`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'matrix_transform': {
-          let shear = 0.6;
-          addSlider('矩阵剪切变换参数', -1.2, 1.2, 0.05, shear, v => { shear = v; });
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H / 2 + 8, s = 34;
-
-            // Transformed grid
-            ctx.strokeStyle = 'rgba(20, 184, 166, 0.28)';
-            ctx.lineWidth = 1;
-            for (let i = -4; i <= 4; i++) {
-              ctx.beginPath();
-              ctx.moveTo(cx + (-4 + shear * i) * s, cy - i * s);
-              ctx.lineTo(cx + (4 + shear * i) * s, cy - i * s);
-              ctx.stroke();
-
-              ctx.beginPath();
-              ctx.moveTo(cx + (i + shear * -4) * s, cy - (-4) * s);
-              ctx.lineTo(cx + (i + shear * 4) * s, cy - 4 * s);
-              ctx.stroke();
-            }
-
-            // Basis vectors i-hat & j-hat
-            ctx.strokeStyle = '#f43f5e';
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + s, cy); ctx.stroke();
-
-            ctx.strokeStyle = '#34d399';
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + shear * s, cy - s); ctx.stroke();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`矩阵 [[1, ${shear.toFixed(2)}], [0, 1]] 变换空间网格`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'gradient_descent': {
-          let bx = -2.1;
-          let lr = 0.08;
-          addSlider('学习率 η', 0.02, 0.25, 0.01, lr, v => { lr = v; });
-          addButton('重置小球到山坡顶部', () => { bx = -2.1; });
-
-          const loss = x => 0.35 * x * x + 0.4 * Math.sin(2.5 * x) + 0.6;
-          const dLoss = x => 0.7 * x + 1.0 * Math.cos(2.5 * x);
-
-          function loop() {
-            bx = bx - lr * dLoss(bx) * 0.25;
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H * 0.82, sx = 55, sy = 55;
-
-            ctx.strokeStyle = '#fb923c';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            for (let px = 20; px < W - 20; px += 2) {
-              const xx = (px - cx) / sx;
-              const yy = cy - loss(xx) * sy;
-              if (px === 20) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
-            }
-            ctx.stroke();
-
-            const by = cy - loss(bx) * sy;
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath(); ctx.arc(cx + bx * sx, by - 6, 7, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`当前位置 x = ${bx.toFixed(3)}, 损失值 L(x) = ${loss(bx).toFixed(3)}`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'galton_board': {
-          const bins = 13;
-          const counts = new Array(bins).fill(0);
-          addButton('清空直方图', () => counts.fill(0));
-
-          function dropBall() {
-            let pos = 0;
-            for (let i = 0; i < bins - 1; i++) {
-              if (Math.random() > 0.5) pos++;
-            }
-            counts[pos]++;
-          }
-
-          function loop() {
-            for (let i = 0; i < 4; i++) dropBall();
-            ctx.clearRect(0, 0, W, H);
-            const maxC = Math.max(10, ...counts);
-            const barW = (W - 80) / bins;
-
-            counts.forEach((c, i) => {
-              const bh = (c / maxC) * (H - 65);
-              ctx.fillStyle = '#f43f5e';
-              ctx.fillRect(40 + i * barW + 2, H - 25 - bh, barW - 4, bh);
-            });
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`中心极限定理：随机二项分布收敛为正态钟形曲线`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        case 'curved_triangle': {
-          let curvature = 0.85;
-          addSlider('空间正曲率 (0=平面 → 1=球面)', 0, 1, 0.05, curvature, v => { curvature = v; });
-
-          function loop() {
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H / 2 + 12, r = 82;
-
-            // Sphere circle
-            ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-
-            // Curved Triangle
-            const top = { x: cx, y: cy - r * 0.72 };
-            const left = { x: cx - r * 0.68, y: cy + r * 0.48 };
-            const right = { x: cx + r * 0.68, y: cy + r * 0.48 };
-            const bulge = curvature * 28;
-
-            ctx.strokeStyle = '#34d399';
-            ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(top.x, top.y);
-            ctx.quadraticCurveTo(cx - r * 0.45 - bulge, cy - 8, left.x, left.y);
-            ctx.quadraticCurveTo(cx, cy + r * 0.55 + bulge, right.x, right.y);
-            ctx.quadraticCurveTo(cx + r * 0.45 + bulge, cy - 8, top.x, top.y);
-            ctx.fill();
-            ctx.stroke();
-
-            const angleSum = Math.round(180 + curvature * 90);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = '12px JetBrains Mono, monospace';
-            ctx.fillText(`三角形内角和 = ${angleSum}° ${angleSum > 180 ? '(> 180° 非欧几何)' : '(= 180° 欧氏平面)'}`, 14, 22);
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-
-        // Rich animated visualizations for all remaining 26 topics
-        default: {
-          let param = 50;
-          addSlider('动态参数调节', 10, 100, 5, param, v => { param = v; });
-
-          function loop() {
-            t += 0.03 * (param / 50);
-            ctx.clearRect(0, 0, W, H);
-            const cx = W / 2, cy = H / 2 + 6;
-
-            if (topic.vizType === 'tally' || topic.vizType === 'number_line_hops' || topic.vizType === 'real_zoom') {
-              ctx.strokeStyle = '#475569';
-              ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(W - 30, cy); ctx.stroke();
-              const count = Math.floor(param / 10) + 3;
-              for (let i = 0; i < count; i++) {
-                const x = 50 + (i / (count - 1)) * (W - 100);
-                ctx.fillStyle = topic.color;
-                ctx.beginPath(); ctx.arc(x, cy, 5, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#cbd5e1';
-                ctx.font = '11px JetBrains Mono, monospace';
-                ctx.fillText(topic.vizType === 'real_zoom' ? (i * 0.314).toFixed(2) : `${i + 1}`, x - 10, cy + 20);
-              }
-              const hopX = 50 + ((Math.sin(t) + 1) / 2) * (W - 100);
-              ctx.fillStyle = '#fbbf24';
-              ctx.beginPath(); ctx.arc(hopX, cy - 18, 6, 0, Math.PI * 2); ctx.fill();
-            } else if (topic.vizType === 'prime_sieve') {
-              const primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
-              for (let n = 1; n <= 30; n++) {
-                const col = (n - 1) % 10;
-                const row = Math.floor((n - 1) / 10);
-                const bx = 48 + col * ((W - 96) / 9);
-                const by = 58 + row * 56;
-                const isP = primes.includes(n);
-                ctx.fillStyle = isP ? '#0ea5e9' : '#1e293b';
-                ctx.beginPath(); ctx.arc(bx, by, 16, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = isP ? '#ffffff' : '#64748b';
-                ctx.font = 'bold 11px JetBrains Mono, monospace';
-                ctx.fillText(n, bx - (n > 9 ? 7 : 4), by + 4);
-              }
-              ctx.fillStyle = '#38bdf8';
-              ctx.font = '12px JetBrains Mono, monospace';
-              ctx.fillText('蓝色高亮为素数（注意 1 不是素数）', 14, 22);
-            } else if (topic.vizType === 'modular_clock' || topic.vizType === 'rsa_crypto') {
-              const mod = 12;
-              const r = 74;
-              ctx.strokeStyle = '#334155';
-              ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-              const activeIdx = Math.floor(t * 2) % mod;
-              for (let i = 0; i < mod; i++) {
-                const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
-                const px = cx + r * Math.cos(ang), py = cy + r * Math.sin(ang);
-                ctx.fillStyle = i === activeIdx ? '#fb923c' : '#334155';
-                ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#f8fafc';
-                ctx.font = '10px JetBrains Mono, monospace';
-                ctx.fillText(i, px - 4, py + 3);
-              }
-              ctx.fillStyle = '#fb923c';
-              ctx.font = '12px JetBrains Mono, monospace';
-              ctx.fillText(`模 12 同余时钟算术: 当前余数 ≡ ${activeIdx} (mod 12)`, 14, 22);
-            } else if (topic.vizType === 'neural_net' || topic.vizType === 'graph_network' || topic.vizType === 'category_arrows' || topic.vizType === 'hasse_diagram') {
-              const layers = [[{ x: cx - 120, y: cy - 45 }, { x: cx - 120, y: cy + 45 }], [{ x: cx, y: cy - 60 }, { x: cx, y: cy }, { x: cx, y: cy + 60 }], [{ x: cx + 120, y: cy - 30 }, { x: cx + 120, y: cy + 30 }]];
-              layers[0].forEach(a => layers[1].forEach(b => {
-                ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-              }));
-              layers[1].forEach(a => layers[2].forEach(b => {
-                ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
-                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-              }));
-              layers.flat().forEach((n, idx) => {
-                const pulse = 8 + Math.sin(t * 2 + idx) * 2.5;
-                ctx.fillStyle = topic.color;
-                ctx.beginPath(); ctx.arc(n.x, n.y, pulse, 0, Math.PI * 2); ctx.fill();
-              });
-            } else if (topic.vizType === 'vector_field' || topic.vizType === 'phase_portrait' || topic.vizType === 'conformal_grid') {
-              for (let x = 45; x < W - 30; x += 34) {
-                for (let y = 40; y < H - 20; y += 30) {
-                  const dx = x - cx, dy = y - cy;
-                  const ang = Math.atan2(dy, dx) + Math.PI / 2 + Math.sin(t) * 0.4;
-                  ctx.strokeStyle = '#06b6d4';
-                  ctx.beginPath();
-                  ctx.moveTo(x, y);
-                  ctx.lineTo(x + Math.cos(ang) * 14, y + Math.sin(ang) * 14);
-                  ctx.stroke();
-                }
-              }
-            } else {
-              // Harmonic wave / symmetry / Turing tape / SIR curve animation
-              ctx.strokeStyle = topic.color;
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              for (let x = 25; x < W - 25; x += 3) {
-                const norm = (x - cx) / 90;
-                const y = cy + Math.sin(norm * 3 + t) * Math.cos(norm * 1.2 - t * 0.5) * (45 * (param / 65));
-                if (x === 25) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-              }
-              ctx.stroke();
-
-              ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-              ctx.beginPath();
-              for (let x = 25; x < W - 25; x += 3) {
-                const norm = (x - cx) / 90;
-                const y = cy - Math.cos(norm * 2.5 - t) * 35;
-                if (x === 25) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-              }
-              ctx.stroke();
-            }
-
-            state.vizAnimId = requestAnimationFrame(loop);
-          }
-          loop();
-          break;
-        }
-      }
+      // Launch this topic's interactive lab
+      document.getElementById('modal-body').scrollTop = 0;
+      requestAnimationFrame(() => MathLabs.mount(topic.id));
     }
 
     /**
@@ -2667,11 +2028,17 @@
       fitMapToScreen(false);
     });
 
+    let resizeTimer = 0;
+    let lastLabWidth = 0;
     window.addEventListener('resize', () => {
-      if (state.selectedTopicId) {
-        const topic = topicMap.get(state.selectedTopicId);
-        if (topic) startTopicVisualization(topic);
-      }
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const w = document.getElementById('lab-stage').getBoundingClientRect().width;
+        if (state.selectedTopicId && Math.abs(w - lastLabWidth) > 4) {
+          lastLabWidth = w;
+          MathLabs.remount();
+        }
+      }, 160);
     });
   </script>
 </body>

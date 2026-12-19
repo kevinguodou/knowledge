@@ -1,0 +1,150 @@
+<!-- ============ 02 数据模型与查询语言 ============ -->
+<section class="band" id="m02">
+ <div class="wrap">
+  <div class="mh"><span class="ml">02</span><div><h2>数据模型与查询语言</h2><p class="q">数据如何抽象、组织和查询？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">数据库必须先规定「数据长什么样」，才能设计「怎么问」。<span class="t" data-k="relation">关系模型</span>用表、行、列表达一切实体和联系；<span class="t" data-k="sql">SQL</span> 只描述要什么，背后的数学基础是<span class="t" data-k="algebra">关系代数</span>；文档、键值、宽列、图模型则按访问方式组织数据。这个模块研究这一层抽象，以及不同抽象之间的取舍。</p>
+    <dl class="io"><dt>研究对象</dt><dd>关系模型、ER 建模、范式、SQL、关系代数、NoSQL 数据模型</dd><dt>主要输出</dt><dd>数据模型与 SQL 原理</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>图书馆的编目规则：先规定每本书登记哪些字段（模型），读者才能用目录查书（查询语言）。书放在库房哪个架子上（物理存储），读者不需要知道；馆员换了摆放方式，目录照样能用。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-ra">
+   <div class="dh"><h3>关系代数实验台：SQL 背后的三种基本运算</h3><div class="tags"><span class="tag">2.1 关系模型</span><span class="tag">2.5 关系代数</span><span class="tag">6.1 主线一</span></div></div>
+   <p class="how">勾选<span class="t" data-k="sel">选择 σ</span>（挑行）、<span class="t" data-k="proj">投影 π</span>（挑列）和<span class="t" data-k="join">连接 ⋈</span>，右边同步给出关系代数式、等价 SQL 和结果，源表里留下的行标绿。下面再点「谓词下推」，看优化器怎样把同一个查询改写成一棵更便宜的树。</p>
+   <div class="dg even">
+    <div class="stage pad">
+     <div class="ra-ctl">
+      <div class="ra-f"><span class="ra-l"><b>⋈</b>连接 · JOIN</span><label class="chk"><input type="checkbox" id="ra-join" checked><code>users ⋈ orders（ON users.id = orders.user_id）</code></label></div>
+      <div class="ra-f" id="ra-sel"><span class="ra-l"><b>σ</b>选择 · WHERE（多选取 AND）</span></div>
+      <div class="ra-f" id="ra-proj"><span class="ra-l"><b>π</b>投影 · SELECT 列（不选 = *）</span></div>
+     </div>
+     <div class="ra-src">
+      <div class="scrollx"><table class="dtable" id="ra-u"></table></div>
+      <div class="scrollx" id="ra-ow"><table class="dtable" id="ra-o"></table></div>
+     </div>
+    </div>
+    <div class="side">
+     <div><p class="small" style="margin:0 0 4px">关系代数式</p><div class="ra-expr" id="ra-expr" aria-live="polite"></div></div>
+     <div><p class="small" style="margin:0 0 4px">等价的 SQL</p><pre class="sql" id="ra-sql"></pre></div>
+     <div class="scrollx"><table class="dtable" id="ra-res"></table></div>
+     <p class="ra-dup" id="ra-dup"></p>
+    </div>
+   </div>
+   <div class="dg" style="margin-top:18px">
+    <div class="stage pad">
+     <div class="row" style="margin-bottom:8px"><button class="b sm" id="ra-push" aria-pressed="false" type="button">谓词下推（优化器改写）</button><span class="small" id="ra-pushsay" aria-live="polite"></span></div>
+     <div class="fig"><svg id="ra-tree" role="img" aria-label="当前查询对应的关系代数树，每个节点标出输出行数"></svg></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="ra-k1">—</b><span>嵌套循环连接要比较的行对</span></div>
+      <div class="k ok"><b id="ra-k2">—</b><span>最终结果行数</span></div>
+     </div>
+     <p class="note"><b>这说明</b>SQL 是声明式的：你只写「要什么」。数据库先把它翻译成一棵关系代数树，再在不改变结果的前提下重排这棵树，比如把过滤条件推到连接之前，让连接的输入变小。这正是 E. F. Codd 1970 年提出关系模型时的核心主张：应用只面对抽象的关系，怎么算由系统决定。有了这层数学基础，才有了查询优化器（见 03）。另外注意：关系代数按集合处理，投影会去重；SQL 默认按多重集处理，保留重复行。</p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-nf">
+   <div class="dh"><h3>范式与更新异常：同一个事实存多份，迟早自相矛盾</h3><div class="tags"><span class="tag">2.3 范式理论</span><span class="tag">5.1 数据库范式</span><span class="tag">8.1 数据库设计</span></div></div>
+   <p class="how">先在「宽表」下依次点三种操作，看冗余带来的三种异常；再切到「3NF 拆分」，做同样的操作。每个操作都从初始数据开始，随时可以重置。</p>
+   <div class="row" style="margin-bottom:10px">
+    <div class="seg" id="nf-mode" role="group" aria-label="表结构"><button class="b sm" data-m="wide" aria-pressed="true" type="button">宽表（未规范化）</button><button class="b sm" data-m="nf3" aria-pressed="false" type="button">3NF 拆分</button></div>
+   </div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row" id="nf-acts" style="margin-bottom:10px" role="group" aria-label="操作"><button class="b sm" data-a="upd" aria-pressed="false" type="button">① 张三搬家到上海</button><button class="b sm" data-a="del" aria-pressed="false" type="button">② 删除订单 O5</button><button class="b sm" data-a="ins" aria-pressed="false" type="button">③ 新客户赵六注册</button><button class="b sm" data-a="none" type="button">重置</button></div>
+     <pre class="sql" id="nf-sql"></pre>
+     <div class="nf-tables" id="nf-tables"></div>
+    </div>
+    <div class="side">
+     <div class="stp" id="nf-say" aria-live="polite"></div>
+     <div class="ro">
+      <div class="k hot"><b id="nf-k1">—</b><span>「张三住哪」存了几份</span></div>
+      <div class="k"><b id="nf-k2">—</b><span>拼出完整订单要读几张表</span></div>
+     </div>
+     <div><h4 style="margin-bottom:6px">函数依赖</h4><ul class="nf-fd" id="nf-fd"></ul>
+      <p class="small" style="margin:6px 0 0">3NF 的要求：每个非主属性都直接依赖主键，不能经过另一个非主属性「转手」依赖。</p></div>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>宽表里「张三住北京」被存了三遍，三份拷贝就可能不一致。范式理论用<span class="t" data-k="fd">函数依赖</span>找出这种冗余：客户城市由客户决定，而不是由订单号决定，属于<span class="t" data-k="transitive">传递依赖</span>；3NF 要求把它拆出去，让每个事实只存一次。但范式不是越高越好：拆得越细，查询时要 JOIN 的表越多。工程上有时会有意<span class="t" data-k="denorm">反规范化</span>，用冗余换读性能（8.1），代价是写入时自己维护一致性。还要分清事实：订单上的收货城市如果表示「下单时寄到哪」，它就是另一个事实，不算冗余。</p>
+  </article>
+
+  <article class="demo" id="d-models">
+   <div class="dh"><h3>同一份数据，四种模型：没有最好，只有最合适</h3><div class="tags"><span class="tag">2.6 NoSQL 数据模型</span><span class="tag">2.8 查询表达与接口</span><span class="tag">12.4 问题九</span></div></div>
+   <p class="how">一个迷你社交应用：4 个用户、3 篇帖子、几段好友关系、一个登录会话。先选一个查询，再切换四种<span class="t" data-k="modelk">数据模型</span>，看数据怎么摆、查询怎么写、哪部分数据被碰到（标红）。下面的矩阵也可以直接点。</p>
+   <div class="row" style="margin-bottom:8px"><span class="small">查询：</span><div class="seg" id="mo-q" role="group" aria-label="查询"><button class="b sm" data-q="0" aria-pressed="true" type="button">读一个用户的主页</button><button class="b sm" data-q="1" aria-pressed="false" type="button">找朋友的朋友</button><button class="b sm" data-q="2" aria-pressed="false" type="button">按 session 取登录态</button><button class="b sm" data-q="3" aria-pressed="false" type="button">统计各城市用户数</button></div></div>
+   <div class="row" style="margin-bottom:12px"><span class="small">模型：</span><div class="seg" id="mo-m" role="group" aria-label="数据模型"><button class="b sm" data-m="0" aria-pressed="true" type="button">关系型</button><button class="b sm" data-m="1" aria-pressed="false" type="button">文档型</button><button class="b sm" data-m="2" aria-pressed="false" type="button">键值型</button><button class="b sm" data-m="3" aria-pressed="false" type="button">图</button></div></div>
+   <div class="dg">
+    <div class="stage pad mo-rep" id="mo-rep"></div>
+    <div class="side">
+     <div class="stp" id="mo-say" aria-live="polite"></div>
+     <pre class="sql" id="mo-code"></pre>
+     <p class="small" id="mo-ans" style="margin:0"></p>
+    </div>
+   </div>
+   <div class="dg" style="margin-top:18px">
+    <div class="scrollx"><table class="mo-mx" id="mo-mx"></table></div>
+    <p class="note"><b>这说明</b>同样四个查询，在四种模型里的难易完全不同：文档模型擅长「整体读取一个对象」，键值擅长「按 key 极速存取」，图擅长「沿关系多跳遍历」，关系模型擅长「任意组合查询与聚合」，并用约束和事务维护一致性。笔记的结论是：关系模型与 NoSQL 不是先进与落后，而是不同数据组织方式之间的取舍。选模型，先看最常做的查询是什么。宽列模型（Cassandra、Bigtable）这里没画，它按「行键 → 列族」组织，适合访问模式已知的海量写入，见 07。</p>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 03 数据库内部架构 ============ -->
+<section class="band pale" id="m03">
+ <div class="wrap">
+  <div class="mh"><span class="ml">03</span><div><h2>数据库内部架构</h2><p class="q">SQL 如何转化为实际操作？DBMS 如何组织内部组件？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">一条 SQL 从应用程序发出到结果返回，要依次经过连接管理、解析、语义检查、优化、执行，最后由缓冲池和存储引擎把数据页读出来。理解这条链路，才能回答「同一条 SQL 为什么有时快有时慢」「明明建了索引为什么没用上」这类问题。</p>
+    <dl class="io"><dt>研究对象</dt><dd>连接管理、解析器、优化器、执行器、系统目录、内存管理</dd><dt>主要输出</dt><dd>DBMS 内部架构图</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>餐厅后厨：前台接单（连接），确认菜名写对了、菜单上真有这道菜（解析与语义检查），主厨决定工序和用哪口锅（优化器），厨师按工序出菜（执行器）。食材先从手边冰箱拿，没有再去仓库搬（Buffer Pool 与磁盘）。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-journey">
+   <div class="dh"><h3>一条 SQL 的旅程：从字符串到结果集</h3><div class="tags"><span class="tag">4.3 模块三</span><span class="tag">3.3–3.8</span><span class="tag">6.1 主线一</span></div></div>
+   <p class="how">用「下一步」或「自动播放」走完九个阶段，左边是 DBMS 内部组件，右边是这一步具体做了什么；也可以直接点左边的阶段。再注入一个错误，看它在哪一层被拦下。表的规模、代价、耗时都是示意。</p>
+   <div class="row" style="margin-bottom:8px"><span class="small">注入错误：</span><div class="seg" id="jy-err" role="group" aria-label="注入错误"><button class="b sm" data-e="none" aria-pressed="true" type="button">不注入</button><button class="b sm" data-e="kw" aria-pressed="false" type="button">关键字拼错</button><button class="b sm" data-e="col" aria-pressed="false" type="button">列名写错</button><button class="b sm" data-e="priv" aria-pressed="false" type="button">没有权限</button></div></div>
+   <pre class="sql" id="jy-sql"></pre>
+   <p class="small" id="jy-hint" style="margin:6px 0 14px" aria-live="polite"></p>
+   <div class="jy-grid">
+    <div>
+     <ol class="jy-pipe" id="jy-pipe" aria-label="DBMS 内部的九个阶段"></ol>
+     <div class="row" style="margin-top:10px"><button class="b" id="jy-prev" type="button">上一步</button><button class="b p" id="jy-next" type="button">下一步</button><button class="b" id="jy-play" aria-pressed="false" type="button">自动播放</button></div>
+    </div>
+    <div class="stage pad jy-detail" id="jy-detail" aria-live="polite"></div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>SQL 只是一个字符串。数据库要先把它变成结构（AST），确认它合法（查系统目录），再决定怎么执行（优化器），最后才真正去读数据。不同的错误在不同的层被发现：关键字拼错在语法分析就失败；列名写错时语法完全正确，要到语义检查查了系统目录才知道；权限也在读取任何数据之前检查。而性能问题大多出在后半程：优化器选了哪个计划，以及要用的数据页在不在缓冲池里。</p>
+  </article>
+
+  <article class="demo" id="d-cost">
+   <div class="dh"><h3>优化器的选择：走索引，还是扫全表？</h3><div class="tags"><span class="tag">3.5 查询优化</span><span class="tag">5.2 Cost-Based Optimization</span><span class="tag">12.2 问题三</span></div></div>
+   <p class="how">拖动表的大小和<span class="t" data-k="selectivity">选择率</span>（满足条件的行占全表多少），看两种计划的估算代价。代价模型参照 PostgreSQL 的默认参数：顺序读一页记 1，随机读一页记 4，另有少量 CPU 代价（示意）。再切换「统计信息过时」，看优化器怎样被错误的估计带偏。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="fig"><svg id="cs-svg" role="img" aria-label="全表扫描与索引扫描的估算代价随选择率变化的曲线"></svg></div>
+     <div class="legend"><span><i style="color:var(--slate)"></i>全表扫描</span><span><i style="color:var(--red)"></i>索引扫描</span><span><i class="dash" style="color:var(--ochre)"></i>交叉点</span><span><i style="color:var(--ink)"></i>实际选择率</span><span><i class="dash" style="color:var(--plum)"></i>优化器的估计</span></div>
+    </div>
+    <div class="side">
+     <div>
+      <div class="ctl"><label for="cs-n">表的行数</label><input type="range" id="cs-n" min="4" max="8" step="0.1" value="6"><output for="cs-n"></output></div>
+      <div class="ctl"><label for="cs-s">选择率</label><input type="range" id="cs-s" min="-4" max="0" step="0.05" value="-2.5"><output for="cs-s"></output></div>
+      <div class="ctl"><label for="cs-r">每页行数</label><input type="range" id="cs-r" min="20" max="400" step="10" value="100"><output for="cs-r"></output></div>
+      <label class="chk"><input type="checkbox" id="cs-cl">数据按索引列物理有序（如聚簇索引），命中的行挨在一起</label>
+     </div>
+     <div><p class="small" style="margin:0 0 4px">统计信息：</p><div class="seg" id="cs-st" role="group" aria-label="统计信息是否准确"><button class="b sm" data-v="1" aria-pressed="true" type="button">准确</button><button class="b sm" data-v="0.01" aria-pressed="false" type="button">过时：低估 100×</button><button class="b sm" data-v="100" aria-pressed="false" type="button">过时：高估 100×</button></div></div>
+     <div class="ro">
+      <div class="k"><b id="cs-seq">—</b><span>全表扫描代价</span></div>
+      <div class="k"><b id="cs-idx">—</b><span>索引扫描代价</span></div>
+      <div class="k hot"><b id="cs-pick">—</b><span>优化器会选</span></div>
+      <div class="k" id="cs-penk"><b id="cs-pen">—</b><span>实际代价 ÷ 最优代价</span></div>
+     </div>
+     <p class="note" id="cs-say" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>索引不是总比全表扫描快。索引扫描每命中一行，可能就要一次随机读去取整行（<span class="t" data-k="heapfetch">回表</span>）；命中的行一多，随机读的总代价就超过把整张表顺序读一遍。交叉点在哪，取决于表多大、每页放几行、数据是否按索引列有序。优化器靠<span class="t" data-k="stats">统计信息</span>估算命中行数，估错了就会选错计划，这是线上慢查询的常见根源之一，也是 EXPLAIN、ANALYZE 应该成为日常工具的原因。真实优化器还要考虑缓存命中、并行、覆盖索引、多表 JOIN 顺序等，比这个模型复杂得多。</p>
+  </article>
+ </div>
+</section>

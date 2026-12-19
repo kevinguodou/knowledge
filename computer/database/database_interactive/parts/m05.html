@@ -1,0 +1,119 @@
+<!-- ============ 05 事务与并发控制 ============ -->
+<section class="band pale" id="m05">
+ <div class="wrap">
+  <div class="mh"><span class="ml">05</span><div><h2>事务与并发控制</h2><p class="q">并发请求如何保证数据正确？故障后如何恢复？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">成百上千个请求同时读写同一批数据，机器还随时可能断电。<span class="t" data-k="txn">事务</span>把一组操作包成「要么全做、要么全不做」的单元；并发控制（锁、<span class="t" data-k="mvcc">MVCC</span>）决定同时运行的事务彼此能看见什么；日志与恢复（<span class="t" data-k="wal">WAL</span>、<span class="t" data-k="redo">Redo</span>、<span class="t" data-k="undo">Undo</span>）保证提交过的结果不会丢。笔记的提醒是：事务不是单纯的 SQL 语法问题，而是并发控制与恢复机制的综合体现。</p>
+    <dl class="io"><dt>研究对象</dt><dd>ACID、隔离级别、并发异常、锁、MVCC、OCC、日志、故障恢复</dd><dt>主要输出</dt><dd>事务与恢复机制体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>老式银行柜台：动保险柜之前，先在流水账上记一笔（WAL）；对账员拿的是某一刻的账本复印件，不耽误柜员继续办业务（MVCC）；一笔转账要么两边都记、要么都不记（原子性）。夜里停电，第二天照着流水账把没誊进总账的补上、把没办完的划掉（崩溃恢复）。</p>
+  </div>
+  <div class="subs"></div>
+
+  <!-- ===== ACID ===== -->
+  <article class="demo" id="d-acid">
+   <div class="dh"><h3>一笔转账里的 ACID：每个字母背后是一套机制</h3><div class="tags"><span class="tag">5.1 事务基础</span><span class="tag">4.5 事务机制关系图</span><span class="tag">6.3 主线三</span></div></div>
+   <p class="how">账户 A（500 元）向 B（300 元）转账。选一种「意外」，再在「有事务保护」和「裸写」之间切换，看两个账户最后剩多少、是哪个字母救了场。也可以直接点下面的四个字母。</p>
+   <div class="acid-letters" id="acid-letters" role="group" aria-label="ACID 四个性质"></div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row acid-ctl"><span class="small">注入意外</span><div class="seg" id="acid-sc" role="group" aria-label="注入的意外"><button class="b sm" data-s="crash" aria-pressed="true">扣款后宕机</button><button class="b sm" data-s="check" aria-pressed="false">余额不足（转 600）</button><button class="b sm" data-s="read" aria-pressed="false">对账任务同时读</button><button class="b sm" data-s="power" aria-pressed="false">提交后立刻断电</button></div></div>
+     <div class="row acid-ctl"><span class="small">执行方式</span><div class="seg" id="acid-mode" role="group" aria-label="执行方式"><button class="b sm" data-m="txn" aria-pressed="true">有事务保护</button><button class="b sm" data-m="raw" aria-pressed="false">裸写（无事务）</button></div></div>
+     <pre class="sql" id="acid-sql"></pre>
+     <ol class="acid-trace" id="acid-trace" aria-live="polite"></ol>
+    </div>
+    <div class="side">
+     <div class="ro" id="acid-acc"></div>
+     <p class="note" id="acid-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b>ACID 不是一个开关，而是四套机制的合称：原子性靠 Undo（或等价机制）撤销半截事务；隔离性靠锁和 MVCC 让并发事务互不干扰；持久性靠 WAL 在提交前把日志落盘。一致性最特殊——它由<span class="t" data-k="constraint">约束</span>和业务规则定义，数据库只负责在规则被违反时拒绝，规则本身要由人来写。笔记还留了一个问题：ACID 是否意味着任何情况下都不丢数据？不是——磁盘损坏、关掉 <span class="t" data-k="fsync">fsync</span>、异步复制下主库宕机，都可能让「已提交」的数据丢失。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- ===== 隔离级别 ===== -->
+  <article class="demo" id="d-iso">
+   <div class="dh"><h3>并发异常 × 隔离级别：同一段交错执行，换个级别结果就不同</h3><div class="tags"><span class="tag">5.2 隔离级别</span><span class="tag">5.3 并发异常</span><span class="tag">第 5.3 节 数据库隔离问题</span></div></div>
+   <p class="how">选一种异常和一个<span class="t" data-k="isolation">隔离级别</span>，用「下一步」逐条执行两个事务；右边矩阵的格子也能直接点。模拟采用 PostgreSQL 风格的实现：MVCC 快照 + 行锁 + <span class="t" data-k="ssi">SSI</span>；读未提交按 SQL 标准语义模拟（MySQL 就是这样，PostgreSQL 会把它当作读已提交）。</p>
+   <div class="row acid-ctl"><span class="small">异常</span><div class="seg" id="iso-sc" role="group" aria-label="并发异常"><button class="b sm" data-s="dirty" aria-pressed="true">脏读</button><button class="b sm" data-s="nonrep" aria-pressed="false">不可重复读</button><button class="b sm" data-s="phantom" aria-pressed="false">幻读</button><button class="b sm" data-s="lost" aria-pressed="false">丢失更新</button><button class="b sm" data-s="skew" aria-pressed="false">写偏斜</button></div></div>
+   <div class="row acid-ctl"><span class="small">隔离级别</span><div class="seg" id="iso-lv" role="group" aria-label="隔离级别"><button class="b sm" data-l="ru" aria-pressed="false">读未提交</button><button class="b sm" data-l="rc" aria-pressed="true">读已提交</button><button class="b sm" data-l="rr" aria-pressed="false">可重复读（快照）</button><button class="b sm" data-l="sr" aria-pressed="false">可串行化</button></div></div>
+   <div class="dg">
+    <div class="stage pad">
+     <p class="small iso-setup" id="iso-setup"></p>
+     <div class="lanes iso-l" id="iso-lanes"></div>
+     <div class="row" style="margin-top:12px"><button class="b" id="iso-prev">上一步</button><button class="b p" id="iso-next">下一步</button><button class="b" id="iso-play" aria-pressed="false">自动播放</button><button class="b" id="iso-reset">从头开始</button></div>
+    </div>
+    <div class="side">
+     <div class="stp" id="iso-step" aria-live="polite"></div>
+     <div id="iso-verdict" class="iso-verdict" aria-live="polite"></div>
+     <div class="scrollx"><table class="tbl iso-mx" id="iso-mx"></table></div>
+     <p class="small" style="margin:0">「会」= 本模拟中异常发生。* SQL 标准允许可重复读出现幻读，PostgreSQL 的快照实现和 MySQL 的快照读都挡住了。† PostgreSQL 报序列化错误；MySQL InnoDB 的可重复读下会丢失更新。‡ PostgreSQL 实际把读未提交当作读已提交。丢失更新和写偏斜不在标准的三种经典异常之内。</p>
+    </div>
+   </div>
+   <div class="cols2" style="margin-top:18px">
+    <p class="note"><b>这说明</b>隔离级别是「正确性」和「并发度」之间的一把刻度尺：级别越低，允许的异常越多；级别越高，数据库越要靠等待、报错或中止来维持正确。实践中最容易踩坑的是<span class="t" data-k="lostupdate">丢失更新</span>和<span class="t" data-k="writeskew">写偏斜</span>——它们不在标准的经典三异常里，却正是「先查、再判断、后修改」这种业务代码最常见的 bug。遇到<span class="t" data-k="serfail">序列化失败</span>，应用要做的是捕获错误并重试整个事务。</p>
+    <p class="note"><b>MySQL InnoDB 不一样的地方</b>默认级别是可重复读：普通 SELECT 读一致性快照，不会脏读、不可重复读，也看不到别人新插入的行；而 SELECT … FOR UPDATE / FOR SHARE、UPDATE 这类加锁读会读最新已提交的数据，并用 next-key（记录 + 间隙）锁阻止别人往范围里插入。它不会像 PostgreSQL 那样对并发更新报错，所以「普通 SELECT 再 UPDATE」在可重复读下仍会丢失更新，需要 SELECT … FOR UPDATE 或 <code>SET bal = bal + 50</code> 这种原子写法。InnoDB 的可串行化把普通 SELECT 变成加共享锁的读，写偏斜会以锁等待或<span class="t" data-k="deadlock">死锁</span>的形式被挡住。</p>
+   </div>
+  </article>
+
+  <!-- ===== MVCC ===== -->
+  <article class="demo" id="d-mvcc">
+   <div class="dh"><h3>MVCC：一行数据有好几个版本，每个事务看见哪一个</h3><div class="tags"><span class="tag">5.5 MVCC</span><span class="tag">12.2 问题四</span><span class="tag">7.1 InnoDB · 7.2 PostgreSQL</span></div></div>
+   <p class="how">按 PostgreSQL 的做法，每个行版本记着两个事务号 <span class="t" data-k="xminmax">xmin / xmax</span>。点「开始事务」得到一个事务和它的<span class="t" data-k="snapshot">快照</span>（可重复读，事务级快照）；选中事务后可以读、改、提交、回滚，读取时右边会逐个版本列出可见性判断。想直接看结论，就运行「长事务挡住清理」脚本。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row"><button class="b p" id="mv-begin">开始事务</button><button class="b" id="mv-vac">VACUUM</button><button class="b" id="mv-long">脚本：长事务挡住清理</button><button class="b" id="mv-reset">重置</button></div>
+     <div class="mv-txs" id="mv-txs" role="group" aria-label="事务列表"></div>
+     <div class="row mv-ops"><span class="small" id="mv-who">选中事务：—</span><div class="seg" id="mv-row" role="group" aria-label="操作哪一行"><button class="b sm" data-r="A" aria-pressed="true">账户 A</button><button class="b sm" data-r="B" aria-pressed="false">账户 B</button></div><button class="b sm" id="mv-read">读取</button><button class="b sm" id="mv-upd">更新：余额 +100</button><button class="b sm" id="mv-commit">提交</button><button class="b sm" id="mv-abort">回滚</button></div>
+     <div id="mv-chain"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--gs)"></i>有效（已提交）</span><span><i class="sq sw" style="background:var(--os)"></i>未提交</span><span><i class="sq sw" style="background:var(--pale)"></i>死版本 / 作废</span><span><i class="sq sw" style="background:var(--red)"></i>红框：刚才读取时看到的版本</span></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="mv-nv">—</b><span>版本总数</span></div>
+      <div class="k hot"><b id="mv-dead">—</b><span>死版本</span></div>
+      <div class="k"><b id="mv-hz">—</b><span>清理水位线</span></div>
+     </div>
+     <div class="stp mv-say" id="mv-say" aria-live="polite"></div>
+     <ul class="log" id="mv-log" aria-label="操作记录"></ul>
+     <p class="note"><b>这说明</b>MVCC 的代价是「旧版本得有人收拾」。读不阻塞写、写不阻塞读，靠的是每次修改都生成新版本、每个事务按自己的快照挑版本；可只要还有一个活跃事务可能需要旧版本，它就不能被清掉。长事务会让死版本越积越多：PostgreSQL 表膨胀，InnoDB 的 Undo 历史链变长——这正是笔记在 InnoDB 和 PostgreSQL 两个案例里都提到的风险。实现也不同：PostgreSQL 把新旧版本都放在表里，靠 <span class="t" data-k="vacuum">VACUUM</span> 清理；InnoDB 在聚簇索引里原地保存最新版本，旧版本通过 Undo Log 的回滚指针临时「倒推」出来，由 purge 线程清理。</p>
+    </div>
+   </div>
+  </article>
+
+  <!-- ===== WAL ===== -->
+  <article class="demo" id="d-wal">
+   <div class="dh"><h3>WAL 与崩溃恢复：先写日志，再改数据页</h3><div class="tags"><span class="tag">5.8 日志系统</span><span class="tag">5.9 故障恢复</span><span class="tag">12.2 问题五</span></div></div>
+   <p class="how">右边是一段固定程序：三个事务修改三个数据页（每页只当一行看）。逐步执行，随时可以刷脏页、做 <span class="t" data-k="checkpoint">Checkpoint</span>，或者直接 ⚡ 断电，再点「恢复」看数据库怎样靠日志回到正确状态。然后切到「关闭 WAL」，用同样的操作再来一遍。</p>
+   <div class="row acid-ctl"><span class="small">模式</span><div class="seg" id="wal-mode" role="group" aria-label="日志模式"><button class="b sm" data-m="on" aria-pressed="true">遵守 WAL 原则</button><button class="b sm" data-m="off" aria-pressed="false">关闭 WAL（只改页，提交不写日志）</button></div></div>
+   <div class="dg">
+    <div class="stage pad" id="wal-stage">
+     <div class="wal-zone mem">
+      <h5>内存 · 断电即失</h5>
+      <div class="wal-two"><div><h6><span class="t" data-k="bufferpool">Buffer Pool</span></h6><div class="wal-pages" id="wal-bp"></div></div><div><h6>WAL 缓冲</h6><ol class="wal-recs" id="wal-wb"></ol></div></div>
+     </div>
+     <div class="wal-fsync" aria-hidden="true">↓ 写回 / fsync ↓</div>
+     <div class="wal-zone disk">
+      <h5>磁盘 · 持久</h5>
+      <div class="wal-two"><div><h6>数据页</h6><div class="wal-pages" id="wal-dp"></div></div><div><h6>WAL 文件（<span class="t" data-k="lsn">LSN</span> 递增）</h6><ol class="wal-recs" id="wal-wf"></ol></div></div>
+     </div>
+    </div>
+    <div class="side">
+     <ol class="wal-prog" id="wal-prog" aria-label="程序"></ol>
+     <div class="row"><button class="b p" id="wal-next">执行下一步</button><button class="b" id="wal-flush">刷全部脏页</button><button class="b" id="wal-ckpt">Checkpoint</button></div>
+     <div class="row"><button class="b" id="wal-crash">⚡ 断电</button><button class="b" id="wal-rec">恢复</button><button class="b" id="wal-reset">重置</button></div>
+     <div id="wal-res" class="wal-res" aria-live="polite"></div>
+     <ul class="log" id="wal-log" aria-label="日志与恢复过程"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:16px"><b>这说明</b>WAL 只有两条规则：改动的数据页写回磁盘之前，对应的日志必须先落盘；事务提交之前，它的全部日志（含提交记录）必须先落盘。守住这两条，数据页什么时候写回都无所谓——未提交的修改可以先写回（<span class="t" data-k="steal">Steal</span>），提交时也不必写数据页（No-Force），因为崩溃后可以用 Redo 补上已提交的、用 Undo 撤掉未提交的。日志是顺序追加，比随机写好几个数据页快得多。Checkpoint 定期把脏页写回并做标记，恢复时只需从最近的检查点往后重放。这里的恢复是简化版 <span class="t" data-k="aries">ARIES</span>（分析 → 重做 → 撤销）；真实系统用不阻塞业务的模糊检查点，细节各不相同——比如 PostgreSQL 恢复时不需要 Undo，未提交事务写下的版本因为没有提交记录而自动不可见。</p>
+  </article>
+
+  <!-- ===== 2PL / MVCC / OCC ===== -->
+  <article class="demo" id="d-cc">
+   <div class="dh"><h3>三种并发控制：同一段交错执行，谁等谁、谁被中止</h3><div class="tags"><span class="tag">5.4 锁机制</span><span class="tag">5.5 MVCC</span><span class="tag">5.6 乐观 · 5.7 悲观</span></div></div>
+   <p class="how">选一段交错执行，横向对比<span class="t" data-k="twopl">两阶段锁</span>、MVCC（快照隔离）和<span class="t" data-k="occ">乐观并发控制</span>分别怎么处理。黄色是等待，红色是中止。</p>
+   <div class="row acid-ctl"><span class="small">交错执行</span><div class="seg" id="cc-sc" role="group" aria-label="交错执行场景"><button class="b sm" data-s="rw" aria-pressed="true">报表读 + 转账写</button><button class="b sm" data-s="ww">两个事务改同一行</button></div></div>
+   <div class="stage pad"><div class="scrollx"><table class="tbl cc-t" id="cc-t"></table></div></div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>三种方法都能守住正确性，差别在于「冲突在什么时候、以什么代价被发现」。2PL 提前加锁，冲突就等，最坏情况死锁；MVCC 让读者完全不等，写写冲突仍要等待或中止；OCC 全程不等，提交时才验证，冲突少时最快，冲突多时大量白做。没有绝对的优劣，取决于工作负载里冲突有多频繁——这也是笔记把 5.6 乐观与 5.7 悲观并列研究的原因。</p>
+  </article>
+ </div>
+</section>

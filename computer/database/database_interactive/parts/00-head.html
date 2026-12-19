@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市场主流数据库 · 互动讲解</title>
+<meta name="description" content="把《市场主流数据库：完整研究专题知识架构》讲成可动手的互动页：DBMS 内部分层、演进与驱动力、八大模块与六条主线，以及关系代数、范式、SQL 执行旅程、优化器、B+Tree、LSM-Tree、行存列存、倒排索引、隔离级别、MVCC、WAL 恢复、一致性哈希、Raft、Quorum 与 CAP、两阶段提交、选型与多数据库架构、向量检索等实验。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/m02-03.css">
+<link rel="stylesheet" href="css/m04.css">
+<link rel="stylesheet" href="css/m05.css">
+<link rel="stylesheet" href="css/m06.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>一条 SQL 发出去之后，数据库替你做了什么？</h1>
+   <p class="lead">笔记《市场主流数据库》不按产品名称学，而是按数据模型、工作负载、存储结构、查询执行、事务机制和分布式架构这几条主线学，再把 MySQL、Redis、ClickHouse 这些产品放回这套理论里。这一页把它做成能动手的地图和实验：先点一点、拖一拖，再读「这说明」。</p>
+   <p class="bigq">数据库的本质，是一套帮助计算机系统可靠地组织、存储、查询、修改和管理数据的机制。</p>
+   <p class="small" style="margin:0">从第一性原理看，它要回答六个根本问题，每一问由不同模块负责：</p>
+   <ol class="six">
+    <li><b>1</b><span>数据如何组织</span><small>数据模型：表、文档、键值、图 <a class="mc" href="#m02">02 模型</a></small></li>
+    <li><b>2</b><span>数据如何存储</span><small>页、文件组织、存储引擎 <a class="mc" href="#m04">04 存储</a></small></li>
+    <li><b>3</b><span>数据如何查找</span><small>SQL、索引、查询优化器 <a class="mc" href="#m03">03 内核</a><a class="mc" href="#m04">04 存储</a></small></li>
+    <li><b>4</b><span>数据如何正确修改</span><small>事务、锁、MVCC、日志、恢复 <a class="mc" href="#m05">05 事务</a></small></li>
+    <li><b>5</b><span>数据如何扩展</span><small>复制、分片、分布式事务、共识 <a class="mc" href="#m06">06 分布式</a></small></li>
+    <li><b>6</b><span>数据如何管理</span><small>权限、备份恢复、审计、监控 <a class="mc" href="#m08">08 工程</a></small></li>
+   </ol>
+  </div>
+  <figure class="loopbox" id="d-stack">
+   <svg id="stk-svg" viewBox="0 0 520 430" role="img" aria-label="数据库系统的概念模型：应用程序发出请求，DBMS 内的六个组件协作，最终落到内存、磁盘和网络上"></svg>
+   <div class="cap" aria-live="polite"><p class="small" id="stk-n" style="margin:0"></p><h4 id="stk-h"></h4><p id="stk-d" style="margin:0 0 4px"></p><div id="stk-m"></div></div>
+   <div class="row"><button class="b" id="stk-prev">上一步</button><button class="b p" id="stk-next">下一步</button><button class="b" id="stk-play" aria-pressed="false">自动播放</button></div>
+  </figure>
+ </div>
+ <div class="wrap"><p class="small" style="margin-top:18px">带虚线下划线的词是术语，比如 <span class="t" data-k="mvcc">MVCC</span>：鼠标停在上面（手机上轻点）会弹出一句大白话解释。页面里的延迟、成本、数据量等数字除非注明，都是帮助理解的示意值，不是某个产品的实测结果。</p></div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a class="home" href="../../../index.html">← 知识库</a>
+ <a href="#why">定位</a>
+ <a href="#history">演进</a>
+ <a href="#map">地图</a>
+ <a href="#m01"><b>01</b>基础</a>
+ <a href="#m02"><b>02</b>模型</a>
+ <a href="#m03"><b>03</b>内核</a>
+ <a href="#m04"><b>04</b>存储</a>
+ <a href="#m05"><b>05</b>事务</a>
+ <a href="#m06"><b>06</b>分布式</a>
+ <a href="#m07"><b>07</b>产品</a>
+ <a href="#m08"><b>08</b>工程</a>
+ <a href="#cases">案例</a>
+ <a href="#road">路线</a>
+ <a href="#qs">问题库</a>
+ <a href="#gloss">术语</a>
+</div></nav>
+
+<main>

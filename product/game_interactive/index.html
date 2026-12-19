@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开发一款受市场欢迎的小游戏 · 互动讲解</title>
+<meta name="description" content="把《开发一款受市场欢迎的小游戏》知识架构做成可动手的互动页：游戏设计核心循环、八个模块的知识地图、MDA、心流、自我决定理论、Game Feel 手感实验、Faucet/Sink 经济模拟、留存与 A/B 实验、主循环与时间步长、LTV 与广告频率、四个经典案例、研究路线与问题库。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/m01-04.css">
+<link rel="stylesheet" href="css/m05-08.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <span class="tab">互动讲解</span>
+   <h1>开发一款受市场欢迎的小游戏</h1>
+   <p class="lead">笔记《开发一款受市场欢迎的小游戏》把这个专题拆成八个模块、四条逻辑主线和四个阶段。这一页把它做成能动手的地图和实验：先玩一玩、拖一拖，再读「这说明」。</p>
+   <p class="bigq">如何设计一种能持续给特定人群带来乐趣、成就感或情绪价值的互动体验，并通过合适的渠道触达用户，让他们愿意开始、继续、回来，甚至主动分享？</p>
+   <p class="small" style="margin:0">这个问题可以拆成六问，环环相扣：</p>
+   <ol class="six">
+    <li><b>1</b><span>为什么愿意玩？</span><small>娱乐需求、情绪价值、成就感、好奇心、社交动机 <a class="mc" href="#m01">01 玩家</a><a class="mc" href="#m03">03 心理</a></small></li>
+    <li><b>2</b><span>为什么愿意开始？</span><small>题材吸引力、理解成本、入口摩擦、第一分钟体验 <a class="mc" href="#m01">01 玩家</a><a class="mc" href="#m05">05 交互</a></small></li>
+    <li><b>3</b><span>为什么觉得好玩？</span><small>核心机制、操作反馈、挑战、探索、变化、不确定性 <a class="mc" href="#m02">02 玩法</a><a class="mc" href="#m03">03 心理</a></small></li>
+    <li><b>4</b><span>为什么反复玩？</span><small>核心循环、成长、精通、内容更新、社交关系 <a class="mc" href="#m02">02 玩法</a><a class="mc" href="#m04">04 进度</a></small></li>
+    <li><b>5</b><span>为什么愿意传播？</span><small>竞争、展示、共同话题、可分享的游戏结果 <a class="mc" href="#m08">08 增长</a></small></li>
+    <li><b>6</b><span>如何持续运营？</span><small>用户获取、留存、商业化、内容生产、数据分析 <a class="mc" href="#m06">06 验证</a><a class="mc" href="#m08">08 增长</a></small></li>
+   </ol>
+  </div>
+  <figure class="loopbox" id="d-core">
+   <svg id="core-svg" viewBox="0 0 520 460" role="img" aria-label="游戏设计核心架构：目标玩家、主题与幻想、核心目标、规则、操作、状态变化、实时反馈、奖励与结果，以及三个回路：下一次挑战、长期进度、社交和分享"></svg>
+   <div class="cap" aria-live="polite"><p class="small" id="core-n" style="margin:0"></p><h4 id="core-h"></h4><p id="core-d" style="margin:0 0 4px"></p><div id="core-m"></div></div>
+   <div class="row"><button class="b" id="core-prev">上一步</button><button class="b p" id="core-next">下一步</button><button class="b" id="core-play" aria-pressed="false">自动播放</button></div>
+  </figure>
+ </div>
+ <div class="wrap"><p class="small" style="margin-top:18px">带虚线下划线的词是术语，比如 <span class="t" data-k="coreloop">核心循环</span>、<span class="t" data-k="ftue">FTUE</span>：鼠标停在上面（手机上轻点）会弹出一句大白话解释。页面里所有模拟数字都是<b>示意</b>，用来看清趋势和关系，不是行业基准。</p></div>
+</header>
+
+<nav class="links" aria-label="章节导航"><div class="scroll">
+ <a class="home" href="../../index.html">← 知识库</a>
+ <a href="#why">定位</a>
+ <a href="#map">地图</a>
+ <a href="#m01"><b>01</b>玩家</a>
+ <a href="#m02"><b>02</b>玩法</a>
+ <a href="#m03"><b>03</b>心理</a>
+ <a href="#m04"><b>04</b>进度</a>
+ <a href="#m05"><b>05</b>交互</a>
+ <a href="#m06"><b>06</b>验证</a>
+ <a href="#m07"><b>07</b>技术</a>
+ <a href="#m08"><b>08</b>增长</a>
+ <a href="#theory">理论</a>
+ <a href="#rel">关系</a>
+ <a href="#cases">案例</a>
+ <a href="#road">路线</a>
+ <a href="#lib">资料</a>
+ <a href="#qs">问题库</a>
+ <a href="#kb">知识库</a>
+ <a href="#gloss">术语</a>
+</div></nav>
+
+<main>
+
+<!-- ============ 1–2 定位与背景 ============ -->
+<section class="band pale" id="why">
+ <div class="wrap">
+  <div class="sh"><h2>这个专题研究什么</h2><p class="q">以轻量级数字游戏为载体，通过简单易懂的交互、明确的目标、持续的反馈和可重复的玩法，为目标玩家创造娱乐价值，并形成可持续用户规模的产品设计与开发体系。</p></div>
+
+  <div class="cols2">
+   <div>
+    <h4 style="margin-bottom:8px">先分清两个概念：双层研究范围</h4>
+    <div class="scope" id="scope">
+     <button class="scp" aria-pressed="true" data-i="0"><small>产品层</small><b><span class="t" data-k="casual">休闲游戏</span></b><span>一种游戏类型：容易理解、容易开始，时间和操作门槛低。</span><i>研究：玩家体验、简单玩法、游戏机制</i></button>
+     <button class="scp" aria-pressed="false" data-i="1"><small>平台层</small><b><span class="t" data-k="mini">小游戏</span></b><span>轻量游戏产品，也指特定平台上的游戏应用形态。</span><i>研究：轻量设计、平台运行环境、分发机制</i></button>
+    </div>
+    <div class="plats" id="plats"></div>
+   </div>
+   <div>
+    <h4 style="margin-bottom:8px">研究边界：第一阶段先做什么，暂时不碰什么</h4>
+    <div class="bound">
+     <div><h5>优先研究</h5><ul><li>单人或轻社交休闲小游戏</li><li>益智、反应、消除、模拟、收集、策略、解谜</li><li>单局短、容易重新开始</li><li>核心机制 + 少量内容就能成立</li><li>少量用户测试就能快速验证</li></ul></div>
+     <div class="no"><h5>暂不深入</h5><ul><li>大型 MMORPG</li><li>复杂 3D 开放世界</li><li>大规模实时 PvP 网络架构</li><li>自研大型游戏引擎</li><li>复杂虚拟经济和金融化系统</li><li>大规模买量投放体系</li></ul></div>
+    </div>
+    <p class="small" style="margin-top:6px">不是不重要，而是与当前阶段的研究目标不匹配。</p>
+   </div>
+  </div>
+
+  <article class="demo" id="d-success">
+   <div class="dh"><h3>产品成功模型：为什么是「乘」而不是「加」</h3><div class="tags"><span class="tag">1.3 产品成功模型</span></div></div>
+   <p class="how">拖动四个因子。左边按笔记里的乘法模型计算，右边是如果把它们简单平均会得到的分数。试试把任意一项拖到接近 0。</p>
+   <div class="dg">
+    <div class="stage fig"><svg id="sc-svg" role="img" aria-label="乘法模型与加法模型的对比柱状图"></svg></div>
+    <div class="side">
+     <div>
+      <div class="ctl"><label for="sc-a">玩家价值</label><input type="range" id="sc-a" min="0" max="10" step="0.5" value="8"><output for="sc-a"></output></div>
+      <div class="ctl"><label for="sc-b">产品与渠道匹配</label><input type="range" id="sc-b" min="0" max="10" step="0.5" value="7"><output for="sc-b"></output></div>
+      <div class="ctl"><label for="sc-c">持续体验</label><input type="range" id="sc-c" min="0" max="10" step="0.5" value="6"><output for="sc-c"></output></div>
+      <div class="ctl"><label for="sc-d">商业可持续性</label><input type="range" id="sc-d" min="0" max="10" step="0.5" value="7"><output for="sc-d"></output></div>
+     </div>
+     <div class="row" id="sc-pre"><span class="small">预设：</span><button class="b sm" data-p="0">好玩但没渠道</button><button class="b sm" data-p="1">爆量但留不住</button><button class="b sm" data-p="2">各项平均</button></div>
+     <p class="note" id="sc-say"></p>
+    </div>
+   </div>
+   <p class="small" style="margin-top:10px">这是一个帮助分析问题的启发式模型，不是经过验证的数学公式。它提醒我们：不能只用下载量、DAU、游戏时长或广告收入中的某一项判断游戏是否成功。</p>
+  </article>
+
+  <article class="demo" id="d-era">
+   <div class="dh"><h3>小游戏是怎样演化来的</h3><div class="tags"><span class="tag">2.1 游戏产品的演化</span><span class="tag">2.2 六个重要特征</span></div></div>
+   <p class="how">点时间轴上的五个阶段。每个阶段都留下了今天小游戏还在用的设计思想。</p>
+   <div class="eras" id="era-bar" role="group" aria-label="演化阶段"></div>
+   <div class="erabody" id="era-body" aria-live="polite"></div>
+   <h4 style="margin:26px 0 8px">小游戏的六个重要特征 <span class="small" style="font-family:var(--sans);font-weight:400">· 是设计方向，不是每款游戏都必须同时满足的硬条件</span></h4>
+   <div class="feats" id="feats"></div>
+  </article>
+
+  <article class="demo" id="d-disc">
+   <div class="dh"><h3>一个跨学科专题：九门学科各贡献什么</h3><div class="tags"><span class="tag">2.3 跨学科结构</span><span class="tag">1.4 五种能力</span></div></div>
+   <p class="how">点任一学科，看它对游戏开发的贡献，以及主要喂给哪几个模块。</p>
+   <div class="dg even">
+    <div class="stage fig"><svg id="disc-svg" viewBox="0 0 520 400" role="img" aria-label="九门学科围绕小游戏研究"></svg></div>
+    <div class="side">
+     <div class="stp" id="disc-say" aria-live="polite"></div>
+     <div>
+      <h4 style="margin-bottom:6px">研究最终要形成的五种能力</h4>
+      <ol class="ladder">
+       <li><b>1</b><span>发现机会</span><p>判断哪些用户需求值得通过游戏解决</p></li>
+       <li><b>2</b><span>创造玩法</span><p>把创意转化成可运行、可体验的游戏机制</p></li>
+       <li><b>3</b><span>设计体验</span><p>让玩家快速理解游戏，并持续获得乐趣</p></li>
+       <li><b>4</b><span>验证产品</span><p>用用户测试和数据判断游戏是否真正有吸引力</p></li>
+       <li><b>5</b><span>运营产品</span><p>掌握增长、商业化、内容迭代和平台发布</p></li>
+      </ol>
+     </div>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 3 / 10.1 知识地图 ============ -->
+<section class="band" id="map">
+ <div class="wrap">
+  <div class="sh"><h2>八个模块，一张地图</h2><p class="q">游戏设计科学 + 玩家体验研究 + 软件产品工程 + 商业产品运营。点任一模块，看它的输入、输出、依赖，以及它和谁相连。</p></div>
+  <article class="demo" id="d-map" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="row" id="map-filter" style="margin-bottom:6px"><span class="small">高亮：</span></div>
+   <div class="row" id="map-mode" style="margin-bottom:12px"><span class="small">连线：</span><div class="seg"><button class="b sm" aria-pressed="true" data-m="main">主关系（10.1）</button><button class="b sm" aria-pressed="false" data-m="cross">跨模块关联（6.5）</button></div></div>
+   <div class="dg">
+    <div class="stage fig mapfig"><svg id="map-svg" role="img" aria-label="八个模块的关系图"></svg></div>
+    <div class="side"><div class="stp" id="map-say" aria-live="polite"></div></div>
+   </div>
+   <p class="small" style="margin-top:10px">这些模块不是按开发时间排列的。技术架构从原型阶段就会参与，产品验证也不应该等到发布之后才开始。</p>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 4 八个模块 ============ -->
+<section class="band pale" id="m01">
+ <div class="wrap">
+  <div class="mh"><span class="ml">01</span><div><h2>玩家与市场研究</h2><p class="q">研究核心：谁会玩这款游戏？他们为什么需要它？市场为什么会接受它？</p></div></div>
+  <div class="intro" data-m="m01"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m01"></div>
+ </div>
+</section>
+
+<section class="band" id="m02">
+ <div class="wrap">
+  <div class="mh"><span class="ml">02</span><div><h2>核心玩法与游戏机制设计</h2><p class="q">研究核心：如何构建一个简单、清晰、可重复，并且能产生持续乐趣的游戏系统？</p></div></div>
+  <div class="intro" data-m="m02"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m02"></div>
+ </div>
+</section>
+
+<section class="band pale" id="m03">
+ <div class="wrap">
+  <div class="mh"><span class="ml">03</span><div><h2>玩家心理与体验设计</h2><p class="q">研究核心：为什么某些游戏让人觉得有趣，甚至愿意持续投入？</p></div></div>
+  <div class="intro" data-m="m03"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m03"></div>
+ </div>
+</section>
+
+<section class="band" id="m04">
+ <div class="wrap">
+  <div class="mh"><span class="ml">04</span><div><h2>游戏内容、进度与经济系统</h2><p class="q">研究核心：如何让游戏在最初的新鲜感之后，仍然有值得探索的内容？</p></div></div>
+  <div class="intro" data-m="m04"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m04"></div>
+ </div>
+</section>
+
+<section class="band pale" id="m05">
+ <div class="wrap">
+  <div class="mh"><span class="ml">05</span><div><h2>游戏交互与视听设计</h2><p class="q">研究核心：如何让游戏不仅规则有趣，而且操作顺畅、反馈清晰、呈现有吸引力？</p></div></div>
+  <div class="intro" data-m="m05"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m05"></div>
+ </div>
+</section>
+
+<section class="band" id="m06">
+ <div class="wrap">
+  <div class="mh"><span class="ml">06</span><div><h2>产品验证、数据分析与实验</h2><p class="q">研究核心：如何知道自己的游戏真的好玩，而不是开发者自己觉得好玩？</p></div></div>
+  <div class="intro" data-m="m06"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m06"></div>
+ </div>
+</section>
+
+<section class="band pale" id="m07">
+ <div class="wrap">
+  <div class="mh"><span class="ml">07</span><div><h2>技术架构与工程实现</h2><p class="q">研究核心：如何用合理的技术架构开发一款运行稳定、加载迅速、容易迭代的小游戏？</p></div></div>
+  <div class="intro" data-m="m07"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m07"></div>
+ </div>
+</section>
+
+<section class="band" id="m08">
+ <div class="wrap">
+  <div class="mh"><span class="ml">08</span><div><h2>用户增长、商业化与持续运营</h2><p class="q">研究核心：如何让游戏获得用户，并形成长期可持续的商业价值？</p></div></div>
+  <div class="intro" data-m="m08"></div>
+  <div class="subs"></div>
+  <div class="demos" id="dm-m08"></div>
+ </div>
+</section>
+
+<!-- ============ 5 核心理论 ============ -->
+<section class="band pale" id="theory">
+ <div class="wrap">
+  <div class="sh"><h2>核心概念、理论和原理</h2><p class="q">知识树解决「研究什么」，这一节解决「为什么这样设计」。</p></div>
+
+  <article class="demo" id="d-mda" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>MDA：设计者和玩家从两头看同一款游戏</h3><div class="tags"><span class="tag">5.1 MDA 游戏设计框架</span></div></div>
+   <p class="how">切换视角和例子。设计者只能直接改「机制」，玩家最先感受到的却是「体验」。点任意一层看说明。</p>
+   <div class="row" style="margin-bottom:10px;gap:14px">
+    <div class="seg" id="mda-view"><button class="b sm" aria-pressed="true" data-v="d">设计者视角 M → A</button><button class="b sm" aria-pressed="false" data-v="p">玩家视角 A → M</button></div>
+    <div class="seg" id="mda-ex"></div>
+   </div>
+   <div class="mda" id="mda"></div>
+   <p class="note" style="margin-top:12px"><b>这说明</b>不要只从功能角度设计游戏，要从你希望玩家获得的体验反推规则和机制。局限：MDA 是分析和设计框架，不能自动预测产品成功，实际体验还受玩家差异、设备和情境影响。</p>
+  </article>
+
+  <article class="demo" id="d-fb">
+   <div class="dh"><h3>系统理论：正反馈让差距滚雪球，负反馈让比赛保持紧张</h3><div class="tags"><span class="tag">5.3 游戏机制与系统理论</span><span class="tag">2.3 正反馈 / 负反馈</span></div></div>
+   <p class="how">两名玩家实力相同，每回合随机得分。拖动滑块改变规则：正数＝领先者额外加分（滚雪球），负数＝落后者获得补偿（追赶机制）。点「再来一局」看不同的随机结果。</p>
+   <div class="dg">
+    <div class="stage fig"><svg id="fb-svg" role="img" aria-label="两名玩家的分差随回合变化"></svg></div>
+    <div class="side">
+     <div class="ctl"><label for="fb-k">反馈强度</label><input type="range" id="fb-k" min="-0.3" max="0.3" step="0.02" value="0"><output for="fb-k"></output></div>
+     <div class="row"><button class="b p" id="fb-run">再来一局</button><button class="b" id="fb-many">模拟 200 局</button></div>
+     <div class="ro"><div class="k"><b id="fb-gap">—</b><span>终局平均分差</span></div><div class="k"><b id="fb-flip">—</b><span>后半程发生反超的比例</span></div></div>
+     <p class="note" id="fb-say"></p>
+    </div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-theo">
+   <div class="dh"><h3>四种玩家动机理论</h3><div class="tags"><span class="tag">5.2 玩家动机理论</span><span class="tag">5.4 经济与激励</span><span class="tag">5.5 认知理论</span></div></div>
+   <p class="how">SDT 和 Flow 值得优先深入：它们让你从玩家心理理解体验，而不是单纯靠积分、签到、排行榜提高活跃度。</p>
+   <div class="theo" id="theo"></div>
+   <div class="cols2" style="margin-top:18px">
+    <div class="box"><h4>经济与激励理论的一条提醒</h4><p style="margin:0">让玩家<b>喜欢游戏</b>，与让玩家<b>购买商品</b>，是两种不同的设计目标。不能把玩家在游戏中所有的积极行为，都解释成未来的消费意愿。</p></div>
+    <div class="box"><h4>用户体验与认知理论</h4><p style="margin:0">感知、注意力、工作记忆、认知负荷、学习曲线、信息架构、交互可用性。推荐读 Celia Hodent《The Gamer's Brain》：认知心理学怎样用于游戏 UX。</p></div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-kind">
+   <div class="dh"><h3>这句话属于哪一类知识？</h3><div class="tags"><span class="tag">5.6 产品与实验理论 · 研究原则</span></div></div>
+   <p class="how">笔记建议把知识分成六类，尤其不要把行业经验或个人假设误写成科学定律。给每句话选一个类别。</p>
+   <div class="dg">
+    <div class="qz" id="kind-q"></div>
+    <div class="side">
+     <div class="ro"><div class="k"><b id="kind-done">0 / 0</b><span>已作答</span></div><div class="k ok"><b id="kind-ok">0</b><span>判断正确</span></div></div>
+     <table class="tbl"><thead><tr><th>类型</th><th>含义</th></tr></thead><tbody id="kind-tbl"></tbody></table>
+     <button class="b" id="kind-reset">重新开始</button>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 6 关系 ============ -->
+<section class="band" id="rel">
+ <div class="wrap">
+  <div class="sh"><h2>知识模块之间的逻辑关系</h2><p class="q">这些知识不是彼此独立的八本书，而是共同构成一个产品系统。四条逻辑主线串起了八个模块。</p></div>
+
+  <article class="demo" id="d-lines" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>四条逻辑主线</h3><div class="tags"><span class="tag">6.1 – 6.4</span></div></div>
+   <p class="how">选一条主线，再点链上的任一环节（或用「下一环」逐步走）。主线四会显示每一步可能在哪里流失玩家。</p>
+   <div class="thr" id="ln-tabs"></div>
+   <div class="chain" id="ln-chain"></div>
+   <div class="mpanel">
+    <div class="stp" id="ln-say" aria-live="polite"></div>
+    <div><div class="row"><button class="b" id="ln-prev">上一环</button><button class="b p" id="ln-next">下一环</button></div><p class="small" id="ln-sum" style="margin-top:10px"></p></div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-loops3">
+   <div class="dh"><h3>三个维度：为什么很多游戏首日不错、长期却留不住</h3><div class="tags"><span class="tag">6.3 从核心玩法到长期留存</span></div></div>
+   <div class="tri" id="tri"></div>
+   <p class="note" style="margin-top:10px"><b>这说明</b>许多游戏初期体验不错，但长期留存不好，原因可能是只设计了第一层。</p>
+  </article>
+
+  <article class="demo" id="d-mx">
+   <div class="dh"><h3>跨模块关联矩阵</h3><div class="tags"><span class="tag">6.5 重要的跨模块关联</span></div></div>
+   <p class="how">行是「影响方」，列是「被影响方」。点亮着的格子，看为什么存在这层联系。</p>
+   <div class="dg">
+    <div class="scrollx"><table class="cmx" id="mx"></table></div>
+    <div class="side"><div class="stp" id="mx-say" aria-live="polite"></div></div>
+   </div>
+  </article>
+
+  <article class="demo" id="d-trade">
+   <div class="dh"><h3>七组需要主动权衡的矛盾</h3><div class="tags"><span class="tag">6.6 矛盾和权衡</span></div></div>
+   <p class="how">每个滑块代表一个设计取向。拖到两端看会出什么问题，停在中间附近看平衡点。</p>
+   <div class="trade" id="trade"></div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 7 案例 ============ -->
+<section class="band pale" id="cases">
+ <div class="wrap">
+  <div class="sh"><h2>经典案例：从玩法表面进入底层机制</h2><p class="q">四个案例，各自对应不同的研究价值：简单规则怎样形成策略、简单游戏怎样自然传播、短暂玩法怎样变成长线产品，以及小游戏怎样和内容平台结合。</p></div>
+  <div class="ctabs" id="cs-tabs" role="group" aria-label="选择案例"></div>
+  <div class="cbody">
+   <div id="cs-main" aria-live="polite"></div>
+   <div class="side">
+    <div class="stage pad"><h4 style="margin-bottom:6px">这个案例主要教哪一层</h4><svg id="cs-svg" viewBox="0 0 360 250" role="img" aria-label="案例对应的循环层级"></svg><p class="small" id="cs-cap" style="margin:6px 0 0"></p></div>
+    <div id="cs-side"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 9 研究路线 ============ -->
+<section class="band" id="road">
+ <div class="wrap">
+  <div class="sh"><h2>分阶段研究路线</h2><p class="q">不按书籍目录学，而按建立产品能力的顺序学。先理解玩家，再理解游戏；先研究核心机制，再研究长期系统；先验证体验，再扩大投入。</p></div>
+  <div class="phases" id="ph-tabs" role="group" aria-label="选择阶段"></div>
+  <div class="pbody" id="ph-body" aria-live="polite"></div>
+
+  <article class="demo dep" id="d-dep">
+   <div class="dh"><h3>前置依赖：学这个之前要先懂什么</h3><div class="tags"><span class="tag">9.1 整体前置依赖关系</span></div></div>
+   <p class="how">点任一节点：<span style="color:var(--slate);font-weight:600">蓝色</span>是它的全部前置，<span style="color:var(--red);font-weight:600">红色</span>是依赖它的后续。虚线是「增长与商业化 → 玩家与市场认知」的回流，它让整张图变成闭环。</p>
+   <div class="stage fig"><svg id="dep-svg" viewBox="0 0 820 470" role="img" aria-label="十一个知识节点的前置依赖图"></svg></div>
+   <p class="note" id="dep-say" style="margin-top:10px"></p>
+  </article>
+
+  <article class="demo" id="d-path">
+   <div class="dh"><h3>第一条核心实践主线：先做一个可验证的小游戏</h3><div class="tags"><span class="tag">最终研究建议</span></div></div>
+   <p class="how">七步，每完成一步就勾上。进度保存在这台设备的浏览器里。</p>
+   <div class="dg">
+    <ol class="path" id="path"></ol>
+    <div class="side">
+     <div class="meter"><i id="path-bar" style="width:0"></i></div>
+     <p class="small" id="path-n" style="margin:0"></p>
+     <div class="stage pad"><h4 style="margin-bottom:6px">三个纵深专题</h4><svg id="abc-svg" viewBox="0 0 360 250" role="img" aria-label="专题 A、B、C 的循环关系"></svg><div id="abc-say" class="small"></div></div>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>最终应该形成的能力</b>不是「会开发小游戏」，而是能够独立完成：发现机会 → 设计玩法 → 构建体验 → 验证用户 → 改进产品 → 获取用户 → 持续运营。</p>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 8 资料 ============ -->
+<section class="band pale" id="lib">
+ <div class="wrap">
+  <div class="sh"><h2>权威书籍、论文、课程与资料</h2><p class="q">按模块筛选。右上角的序号是笔记建议的深入顺序：先建立设计语言，再理解玩家，再做机制分析，再研究产品验证，最后按目标平台补充工程和商业资料。</p></div>
+  <div class="filt" id="lib-f"></div>
+  <h4 style="margin:6px 0 8px">书籍</h4><div class="books" id="lib-books"></div>
+  <h4 style="margin:22px 0 8px">论文</h4><div class="scrollx"><table class="tbl" id="lib-papers"></table></div>
+  <h4 style="margin:22px 0 8px">课程与官方资料</h4><div class="scrollx"><table class="tbl" id="lib-docs"></table></div>
+  <p class="small" style="margin-top:12px">资料引用和平台说明具有时效性。技术 SDK、审核规则、广告政策、支付机制和游戏出版要求，实施时应以目标平台和主管部门当时发布的正式文件为准。不同平台的开发和审核规则不能互相套用。</p>
+ </div>
+</section>
+
+<!-- ============ 12 问题库 ============ -->
+<section class="band" id="qs">
+ <div class="wrap">
+  <div class="sh"><h2>值得进一步深入研究的关键问题</h2><p class="q">五个研究方向、二十五个问题。按方向和优先级筛选；点「★」把问题加入自己的研究清单（保存在本机浏览器）。</p></div>
+  <div class="filt" id="qs-f"></div>
+  <div class="qboard" id="qs-board"></div>
+ </div>
+</section>
+
+<!-- ============ 11 知识库组织 ============ -->
+<section class="band pale" id="kb">
+ <div class="wrap">
+  <div class="sh"><h2>长期知识库怎样组织</h2><p class="q">按知识本身的关系组织，而不是按书籍建文件夹。Markdown 保存理论、案例和研究记录，Mermaid 用于初期架构，draw.io 用于后期复杂系统。</p></div>
+  <div class="dg">
+   <div><h4 style="margin-bottom:8px">推荐目录结构 <button class="lnk" id="tree-all" type="button">全部展开</button></h4><div class="tree" id="tree"></div></div>
+   <div class="side">
+    <div><h4 style="margin-bottom:8px">六种长期知识资产</h4><div class="assets" id="assets"></div></div>
+    <div><h4 style="margin-bottom:8px">每篇知识文档保留的八个部分</h4><ol class="tpl8"><li>概念定义</li><li>为什么重要</li><li>背后的理论</li><li>设计上的应用</li><li>经典案例</li><li>局限性</li><li>关联知识</li><li>参考资料</li></ol></div>
+   </div>
+  </div>
+  <article class="demo" id="d-links">
+   <div class="dh"><h3>知识关联：笔记之间的双链</h3><div class="tags"><span class="tag">11.3 建议建立的知识关联</span></div></div>
+   <p class="how">点一个概念，看它连向哪些笔记。被多个中心概念共享的节点（如「即时反馈」「核心循环」）是知识图谱的枢纽。</p>
+   <div class="stage fig"><svg id="lk-svg" role="img" aria-label="知识关联图"></svg></div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 术语 ============ -->
+<section class="band" id="gloss">
+ <div class="wrap">
+  <div class="sh"><h2>术语表</h2><p class="q">全页出现过的术语，一句话解释。</p></div>
+  <input class="gsearch" id="gl-q" type="search" placeholder="搜索术语…" aria-label="搜索术语">
+  <div class="gloss" id="gl"></div>
+ </div>
+</section>
+
+</main>
+
+<footer>
+ <div class="wrap">内容来源：<a href="../game.md">product/game.md</a>《开发一款受市场欢迎的小游戏》研究专题知识架构 V1.0。页面中的模拟数字均为示意。演示用到的小游戏机制都是为讲解原理而写的原创小原型。 · <a href="../../index.html">返回知识库</a></div>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/overview.js"></script>
+<script src="js/m01-04.js"></script>
+<script src="js/m05-08.js"></script>
+<script src="js/extra.js"></script>
+</body>
+</html>

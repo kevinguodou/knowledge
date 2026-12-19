@@ -1,0 +1,225 @@
+<section class="band" id="m04">
+ <div class="wrap">
+  <div class="mh"><span class="ml">04</span><div><h2>存储引擎与索引</h2><p class="q">数据如何落盘、缓存、定位和读取？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">数据最终要落在磁盘或 SSD 上，而它们比内存慢好几个数量级。<span class="t" data-k="engine">存储引擎</span>研究的是：数据在<span class="t" data-k="page">页</span>里怎么摆，用什么结构建索引，写入怎么落盘，哪些页留在内存里，目的是让「找到一行」只花几次 I/O。B+Tree、LSM-Tree、列式存储、倒排索引，都是针对不同读写模式做的取舍。</p>
+    <dl class="io"><dt>研究对象</dt><dd>页、行与列的布局、索引结构、缓存、压缩、后台整理</dd><dt>主要输出</dt><dd>存储引擎原理体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>像一座图书馆。书（数据）放在书架的格子（页）里，目录卡片（索引）告诉你去哪一排哪一格；常借的书放在前台（Buffer Pool）。B+Tree 像一本按编号排好的总目录；LSM 像先把还回来的书堆在推车上，攒满一车再按顺序上架；列式存储则像把所有书的价格单独抄成一本账，统计总价时只翻这一本。</p>
+  </div>
+  <div class="subs"></div>
+
+  <div class="cols3 m04-dims">
+   <div class="box"><h4><span class="m04-dn">维度一</span>数据布局：行式 vs 列式</h4><p>同一行的字段放在一起，还是同一列的值放在一起。描述的是<b>物理组织方式</b>。</p></div>
+   <div class="box"><h4><span class="m04-dn">维度二</span>索引组织：B+Tree vs LSM-Tree</h4><p>原地维护一棵有序树，还是先攒写入、再批量刷盘和合并。描述的是<b>存储与索引的组织思路</b>。</p></div>
+   <div class="box"><h4><span class="m04-dn">维度三</span>工作负载：OLTP vs OLAP</h4><p>大量短小的点查和点写，还是少量的大扫描与聚合。描述的是<b>业务怎么用数据</b>。</p></div>
+  </div>
+  <p class="small" style="margin-top:8px">笔记 4.4 节特别提醒：这三组概念相关，但不属于同一个分类维度。InnoDB 是「行式 + B+Tree + OLTP」，ClickHouse 是「列式 + 类 LSM 的 MergeTree + OLAP」，Cassandra 则是「按行键组织的宽列 + LSM」，几种组合都存在。</p>
+
+  <!-- ============ d-io ============ -->
+  <article class="demo" id="d-io">
+   <div class="dh"><h3>为什么要有「页」和索引：存储层级差了几个数量级</h3><div class="tags"><span class="tag">4.1 计算机存储基础</span><span class="tag">4.2 数据页组织</span><span class="tag">6.2 主线二</span></div></div>
+   <p class="how">左边是对数刻度的延迟阶梯，数字只表示数量级。勾上「如果 1 纳秒 = 1 秒」，换成日常时间感受一下差距。右边拖动行数、切换 HDD / SSD，比较两种情况：行分散在不同的页里（<span class="t" data-k="seqio">随机 I/O</span>），或者行挨着放在连续的页里（顺序 I/O）。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="row" style="justify-content:space-between;margin-bottom:8px"><label class="chk" style="padding:0"><input type="checkbox" id="io-human"> 如果 1 纳秒 = 1 秒</label><span class="small">对数刻度 · 数量级示意</span></div>
+     <div class="io-lad" id="io-lad"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--green)"></i>CPU 缓存 / 内存</span><span><i class="sq sw" style="background:var(--slate)"></i>SSD</span><span><i class="sq sw" style="background:var(--red)"></i>机械硬盘 HDD</span><span><i class="sq sw" style="background:var(--ochre)"></i>网络</span></div>
+    </div>
+    <div class="side">
+     <div>
+      <div class="seg" id="io-dev" role="group" aria-label="存储设备"><button class="b sm" data-d="hdd" aria-pressed="true">机械硬盘 HDD</button><button class="b sm" data-d="ssd" aria-pressed="false">固态硬盘 SSD</button></div>
+      <div class="ctl" style="margin-top:8px"><label for="io-n">要读的行数</label><input type="range" id="io-n" min="0" max="5" step="0.1" value="2"><output for="io-n">100</output></div>
+      <p class="small" style="margin:0">示意：每行 200 字节，一页 16KB 放 80 行。</p>
+     </div>
+     <div class="ro">
+      <div class="k hot"><b id="io-rand">—</b><span>行分散：一行一页，随机读</span></div>
+      <div class="k ok"><b id="io-seq">—</b><span>行连续：定位一次，顺序读</span></div>
+      <div class="k"><b id="io-ratio">—</b><span>相差倍数</span></div>
+     </div>
+     <p class="note" id="io-say" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>磁盘一次读一整页（InnoDB 默认 16KB，PostgreSQL 默认 8KB），真正贵的是「定位」：HDD 每次随机读都要寻道，再等盘片转到位，读 1MB 连续数据花的时间和一次随机读差不多。所以存储引擎有两个目标：一是让一次查找碰尽量少的页，B+Tree 因此把树压得很矮；二是让经常一起读的数据挨在一起，<span class="t" data-k="clustered">聚簇索引</span>和列式存储都是为此。SSD 把随机读的代价降了大约两个数量级，但随机和顺序之间仍有差距，内存和磁盘之间的差距更是一直存在，这也是需要 <span class="t" data-k="bufferpool">Buffer Pool</span> 的原因（主线二：磁盘与内存的物理限制 → 页组织 → 索引结构）。</p>
+  </article>
+
+  <!-- ============ d-bt ============ -->
+  <article class="demo" id="d-bt">
+   <div class="dh"><h3>B+Tree 实验台：插入、分裂、查找、范围扫描</h3><div class="tags"><span class="tag">4.5 B-Tree 家族</span><span class="tag">5.2 B+Tree 与 LSM-Tree</span><span class="tag">十大知识点 · 2</span></div></div>
+   <p class="how">每个方框是一个节点，在真实数据库里就是一个页。插入一些键，看叶子被填满后怎样<span class="t" data-k="split">分裂</span>，又怎样把分隔键推给父节点；根节点分裂时，树长高一层。点「查找」看从根到叶子读了几页；点「范围查询」看它找到起点后，怎样沿着叶子之间的链表横着往后走。</p>
+   <div class="row" style="margin-bottom:8px">
+    <span class="small">每个节点最多放</span>
+    <div class="seg" id="bt-ord" role="group" aria-label="节点容量"><button class="b sm" data-m="3" aria-pressed="true">3 个键</button><button class="b sm" data-m="4" aria-pressed="false">4 个键</button><button class="b sm" data-m="5" aria-pressed="false">5 个键</button></div>
+   </div>
+   <div class="row" style="margin-bottom:8px">
+    <input type="number" id="bt-key" min="1" max="999" value="24" aria-label="键">
+    <button class="b p sm" id="bt-ins">插入</button>
+    <button class="b sm" id="bt-find">查找</button>
+    <button class="b sm" id="bt-rand">随机插 5 个</button>
+    <button class="b sm" id="bt-seq">顺序插 1–20</button>
+    <button class="b sm" id="bt-reset">清空</button>
+   </div>
+   <div class="row" style="margin-bottom:10px">
+    <span class="small">范围</span><input type="number" id="bt-a" value="10" aria-label="范围起点"><span class="small">到</span><input type="number" id="bt-b" value="30" aria-label="范围终点">
+    <button class="b sm" id="bt-range">范围查询</button>
+   </div>
+   <div class="stage pad">
+    <div class="scrollx bt-wrap"><svg id="bt-svg" role="img" aria-label="B+Tree 结构图：上层是内部节点，最下层是叶子，叶子之间有链表"></svg></div>
+    <div class="legend"><span><i class="sq sw" style="background:var(--ss);outline:2px solid var(--slate)"></i>查找经过的页</span><span><i class="sq sw" style="background:var(--rs);outline:2px solid var(--red)"></i>刚分裂的节点</span><span><i class="sq sw" style="background:var(--gs);outline:2px solid var(--green)"></i>范围扫描走过的叶子</span><span><i class="dash"></i>叶子链表</span></div>
+   </div>
+   <div class="dg even" style="margin-top:14px">
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="bt-h">—</b><span>树高（层）</span></div>
+      <div class="k"><b id="bt-n">—</b><span>节点数（页）</span></div>
+      <div class="k"><b id="bt-k">—</b><span>键数</span></div>
+      <div class="k hot"><b id="bt-io">—</b><span>上次操作读的页数</span></div>
+     </div>
+     <div class="stp" id="bt-say" aria-live="polite"></div>
+     <ul class="log" id="bt-log" aria-label="操作记录"></ul>
+    </div>
+    <div class="side box bt-calc">
+     <h4>扇出与树高：为什么三四层就够</h4>
+     <p class="small" style="margin:0">一个内部节点能放多少个「键 + 子页指针」，就叫<span class="t" data-k="fanout">扇出</span>。上面的实验台为了好看只放 3–5 个，真实的页能放上千个。</p>
+     <div class="seg" id="bt-pg" role="group" aria-label="页大小"><button class="b sm" data-p="4096" aria-pressed="false">4KB 页</button><button class="b sm" data-p="8192" aria-pressed="false">8KB 页</button><button class="b sm" data-p="16384" aria-pressed="true">16KB 页</button></div>
+     <div class="ctl"><label for="bt-kp">键 + 指针</label><input type="range" id="bt-kp" min="8" max="64" step="1" value="14"><output for="bt-kp">14 B</output></div>
+     <div class="ctl"><label for="bt-row">叶子里每条记录</label><input type="range" id="bt-row" min="0" max="7" step="1" value="6"><output for="bt-row">1KB</output></div>
+     <div class="ctl"><label for="bt-hh">树高</label><input type="range" id="bt-hh" min="1" max="5" step="1" value="3"><output for="bt-hh">3 层</output></div>
+     <div class="ro">
+      <div class="k"><b id="bt-fo">—</b><span>扇出</span></div>
+      <div class="k"><b id="bt-lr">—</b><span>每个叶子页的记录数</span></div>
+      <div class="k hot"><b id="bt-cap">—</b><span>这棵树能容纳</span></div>
+     </div>
+     <p class="small" id="bt-fsay" style="margin:0"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>B+Tree 的关键在「多叉」而不在「二叉」：一个节点就是一页，一页能放上千个键，所以树非常矮，查一行只需读树高那么多页，而根和上面几层几乎总在 Buffer Pool 里。数据全都放在叶子里，叶子之间用链表串起来，范围查询找到起点后顺着链表走就行。这就是它既擅长点查、又擅长范围查询的原因（笔记 4.4、5.2）。代价在写入：插入要先找到正确的叶子、原地修改，页满了要分裂，改的是磁盘上分散的页（随机写）；删除太多时还要合并相邻节点（这里没演示）。MySQL InnoDB 的表本身就是一棵按主键组织的 B+Tree（<span class="t" data-k="clustered">聚簇索引</span>），PostgreSQL 的默认索引也是 B-tree。</p>
+  </article>
+
+  <!-- ============ d-lsm ============ -->
+  <article class="demo" id="d-lsm">
+   <div class="dh"><h3>LSM-Tree 实验台：先攒在内存，再批量刷盘、后台合并</h3><div class="tags"><span class="tag">4.7 LSM-Tree</span><span class="tag">5.2 B+Tree 与 LSM-Tree</span><span class="tag">12.1 问题二</span></div></div>
+   <p class="how">每次写入先追加到 <span class="t" data-k="wal">WAL</span>，再放进内存里的有序 <span class="t" data-k="memtable">MemTable</span>（容量 4）。MemTable 满了，就整体刷成磁盘上一个<b>写完不再修改</b>的有序文件 <span class="t" data-k="sstable">SSTable</span>，放进 L0。L0 攒够 3 个文件，后台就把它们和 L1 合并（<span class="t" data-k="compaction">Compaction</span>）。读一个键时，从新到旧一层层找，<span class="t" data-k="bloom">布隆过滤器</span>帮你跳过肯定没有这个键的文件。划线的条目已经过期，红色的是<span class="t" data-k="tombstone">删除标记</span>。</p>
+   <div class="row" style="margin-bottom:10px">
+    <button class="b p sm" id="lsm-put">写入新键</button><button class="b sm" id="lsm-upd">覆盖已有键</button><button class="b sm" id="lsm-del">删除一个键</button><button class="b sm" id="lsm-bulk">批量写 20 次</button><button class="b sm" id="lsm-reset">重来</button>
+   </div>
+   <div class="dg">
+    <div class="stage pad lsm-stage" id="lsm-stage"></div>
+    <div class="side">
+     <div class="row"><input type="number" id="lsm-key" min="1" max="60" value="7" aria-label="要读的键"><button class="b sm" id="lsm-get">读取这个键</button></div>
+     <div class="ro">
+      <div class="k"><b id="lsm-uw">0</b><span>用户写入（条）</span></div>
+      <div class="k"><b id="lsm-dw">0</b><span>实际落盘（条）</span></div>
+      <div class="k hot"><b id="lsm-wa">—</b><span>写放大</span></div>
+      <div class="k"><b id="lsm-ra">—</b><span>上次读探查的文件数（读放大）</span></div>
+      <div class="k"><b id="lsm-sa">0</b><span>磁盘上的过期条目（空间放大）</span></div>
+     </div>
+     <div class="stp" id="lsm-say" aria-live="polite"></div>
+     <ul class="log" id="lsm-log" aria-label="操作记录"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>LSM 把随机写变成了顺序写：一次写入只需追加 WAL、改内存，刷盘和合并都是大块的顺序 I/O，所以适合写入量大的场景（RocksDB、Cassandra）。代价有三种<span class="t" data-k="amp">放大</span>：读一个键可能要查 MemTable 和好几个文件（读放大），布隆过滤器和 L1 文件之间互不重叠的键范围就是用来减少这种探查的；同一条数据会在一次次合并中被反复重写（写放大）；旧版本和删除标记要等到合并时才会清掉（空间放大）。B+Tree 正好相反：原地改页，读的路径固定是树高那么长，但每次更新都可能随机写一整页。笔记的提醒是：<b>不能简单地认为 LSM 一定比 B+Tree 快</b>，真实性能取决于读写比例、数据规模、缓存命中、后台合并和硬件条件。</p>
+  </article>
+
+  <!-- ============ d-rowcol ============ -->
+  <article class="demo" id="d-rowcol">
+   <div class="dh"><h3>行式 vs 列式：同一张表，两种摆法</h3><div class="tags"><span class="tag">4.3 行式存储</span><span class="tag">4.4 列式存储</span><span class="tag">4.11 压缩机制</span><span class="tag">12.4 问题十</span></div></div>
+   <p class="how">一张 12 行 × 6 列的订单表，在磁盘上分别按<span class="t" data-k="rowstore">行</span>、按<span class="t" data-k="colstore">列</span>装进 6 个块，每块 12 个值，颜色代表列。选一条查询，看两种布局各要读哪些块：<b>粗框</b>是必须读的块，块里<b>带框</b>的是真正用到的值，<b>变淡</b>的是读进来却用不上的值。</p>
+   <div class="seg" id="rc-q" role="group" aria-label="查询"><button class="b sm" data-q="point" aria-pressed="true">OLTP 点查</button><button class="b sm" data-q="agg" aria-pressed="false">OLAP 聚合</button><button class="b sm" data-q="all" aria-pressed="false">全表读取</button></div>
+   <pre class="sql" id="rc-sql" style="margin-top:10px"></pre>
+   <div class="cols2 rc-pair">
+    <div class="stage pad rc-side">
+     <h4>行式存储 · 同一行的字段挨着放</h4>
+     <div class="rc-blocks" id="rc-row"></div>
+     <div class="ro" style="margin-top:8px">
+      <div class="k"><b id="rc-row-b">—</b><span>读取的块</span></div>
+      <div class="k"><b id="rc-row-y">—</b><span>读取字节（示意）</span></div>
+      <div class="k"><b id="rc-row-u">—</b><span>有用的值 / 读进来的值</span></div>
+     </div>
+    </div>
+    <div class="stage pad rc-side">
+     <h4>列式存储 · 同一列的值挨着放</h4>
+     <div class="rc-blocks" id="rc-col"></div>
+     <div class="ro" style="margin-top:8px">
+      <div class="k"><b id="rc-col-b">—</b><span>读取的块</span></div>
+      <div class="k"><b id="rc-col-y">—</b><span>读取字节（示意）</span></div>
+      <div class="k"><b id="rc-col-u">—</b><span>有用的值 / 读进来的值</span></div>
+     </div>
+     <label class="chk"><input type="checkbox" id="rc-cmp"> 先按 status 排序，再压缩（<span class="t" data-k="rle">RLE</span> + <span class="t" data-k="dict">字典编码</span>）</label>
+    </div>
+   </div>
+   <div class="legend" id="rc-leg"></div>
+   <div class="dg even" style="margin-top:16px">
+    <div class="side">
+     <div class="ctl"><label for="rc-n">放大到</label><input type="range" id="rc-n" min="4" max="8" step="1" value="6"><output for="rc-n">100 万行</output></div>
+     <div class="ro">
+      <div class="k"><b id="rc-rb">—</b><span>行存要读</span></div>
+      <div class="k"><b id="rc-cb">—</b><span>列存要读</span></div>
+      <div class="k hot"><b id="rc-x">—</b><span>差距</span></div>
+     </div>
+     <p class="small" id="rc-ns" style="margin:0"></p>
+    </div>
+    <div class="side"><p class="note" id="rc-say" aria-live="polite"></p></div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>OLTP 的典型请求是「取一整行、改一整行」。行式布局一次 I/O 就能拿到整行，列式反而要跑 6 个地方去拼。OLAP 的典型请求是「扫很多行，只看其中几列」。列式只读用到的列，而且同一列的数据类型相同，排序后重复值多，压缩率高，还能配合<span class="t" data-k="vectorized">向量化执行</span>批量计算。所以交易型数据库（MySQL InnoDB）多用行存，分析型数据库（ClickHouse）多用列存。有两点别混：① 行式 / 列式说的是物理布局，和 B+Tree / LSM、OLTP / OLAP 不是同一个维度；② <span class="t" data-k="widecolumn">宽列数据库</span>（Cassandra、HBase）不是列式数据库，它按行键组织数据，和 ClickHouse 的列式布局完全不同。实际产品还可能混用几种布局，比如 <span class="t" data-k="htap">HTAP</span> 系统同时维护行存副本和列存副本，所以不能只凭产品名判断。</p>
+  </article>
+
+  <!-- ============ d-inv ============ -->
+  <article class="demo" id="d-inv">
+   <div class="dh"><h3>倒排索引：从「词」反查「文档」</h3><div class="tags"><span class="tag">4.8 倒排索引</span><span class="tag">7.7 Elasticsearch</span><span class="tag">6.2 主线二</span></div></div>
+   <p class="how">左边是几条已经分好词的聊天消息，词之间用空格隔开，划掉的是不进索引的停用词。右边的<span class="t" data-k="inverted">倒排索引</span>把每个词映射到包含它的消息编号，这张列表叫<span class="t" data-k="postings">倒排列表</span>。输入几个词，选「同时包含」或「任一包含」，看引擎怎样只读几条倒排列表就找到结果；再和 <code>LIKE '%词%'</code> 比一比，后者要把每条消息从头扫到尾。也可以自己加一条消息进索引。</p>
+   <div class="row" style="margin-bottom:8px">
+    <input type="text" id="inv-q" value="周末 爬山" aria-label="搜索词，用空格隔开" style="width:min(240px,100%)">
+    <div class="seg" id="inv-mode" role="group" aria-label="匹配方式"><button class="b sm" data-m="and" aria-pressed="true">同时包含（AND）</button><button class="b sm" data-m="or" aria-pressed="false">任一包含（OR）</button></div>
+   </div>
+   <div class="row" id="inv-ex" style="margin-bottom:12px"><span class="small">试试：</span><button class="b sm" data-q="周末 爬山">周末 爬山</button><button class="b sm" data-q="一起 电影">一起 电影</button><button class="b sm" data-q="推荐">推荐</button><button class="b sm" data-q="山">山</button></div>
+   <div class="dg even">
+    <div class="stage pad">
+     <h4 style="margin-bottom:6px">消息（文档）</h4>
+     <ol class="inv-docs" id="inv-docs"></ol>
+     <div class="row" style="margin-top:10px"><input type="text" id="inv-new" placeholder="加一条消息，词之间用空格" aria-label="新消息" style="flex:1;min-width:10em"><button class="b sm" id="inv-add">加入索引</button></div>
+    </div>
+    <div class="stage pad">
+     <h4 style="margin-bottom:6px">倒排索引：词 → 消息编号</h4>
+     <div class="inv-tw"><table class="dtable" id="inv-tbl"></table></div>
+    </div>
+   </div>
+   <div class="ro" style="margin-top:14px">
+    <div class="k ok"><b id="inv-hits">—</b><span>命中消息数</span></div>
+    <div class="k"><b id="inv-ix">—</b><span>倒排：读取的倒排条目</span></div>
+    <div class="k hot"><b id="inv-like">—</b><span>LIKE：逐字比较的字数（约）</span></div>
+   </div>
+   <p class="note" id="inv-say" aria-live="polite" style="margin-top:10px"></p>
+   <p class="note" style="margin-top:14px"><b>这说明</b>业务数据库擅长「按明确字段找数据」，而搜索要的是「哪些文档包含这些词，谁最相关」。倒排索引把方向反过来，先按词建好文档列表，查询时只读几条列表求交集或并集，代价只和这几个词有多常见有关，和总文档数基本无关；<code>LIKE '%词%'</code> 用不上普通的 B+Tree 索引，只能全表扫描。能搜到什么，由<span class="t" data-k="analyzer">分析器（分词器）</span>决定：搜「山」在这里找不到，因为词典里只有「爬山」。命中后还要按相关性排序，Elasticsearch / Lucene 默认用 <span class="t" data-k="bm25">BM25</span>。工程上通常让业务数据库保存权威数据，搜索引擎保存为搜索优化过的索引，两者之间会有同步延迟（笔记 7.7）。</p>
+  </article>
+
+  <!-- ============ d-bp ============ -->
+  <article class="demo" id="d-bp">
+   <div class="dh"><h3>Buffer Pool：一次全表扫描为什么会冲掉热点数据</h3><div class="tags"><span class="tag">4.10 缓存机制</span><span class="tag">3.8 内存管理</span><span class="tag">7.1 MySQL InnoDB</span></div></div>
+   <p class="how"><span class="t" data-k="bufferpool">缓冲池</span>里每格放一个数据页：左上角是刚用过的，右下角是最久没用的，满了就从末尾淘汰（<span class="t" data-k="lru">LRU</span>）。先点两三次「热点访问」让命中率升上来，再点「全表扫描」，一次读入 40 个只用一次的页，然后再做热点访问，看命中率掉了多少。最后切换到「冷热分区」，把同样的步骤再做一遍。</p>
+   <div class="row" style="margin-bottom:8px">
+    <div class="seg" id="bp-pol" role="group" aria-label="淘汰策略"><button class="b sm" data-p="lru" aria-pressed="true">朴素 LRU</button><button class="b sm" data-p="mid" aria-pressed="false">冷热分区（InnoDB 式）</button></div>
+   </div>
+   <div class="ctl" style="max-width:420px"><label for="bp-sz">缓冲池大小</label><input type="range" id="bp-sz" min="6" max="16" step="1" value="10"><output for="bp-sz">10 页</output></div>
+   <div class="row" style="margin:8px 0 12px">
+    <button class="b p sm" id="bp-hot">热点访问 × 50</button><button class="b sm" id="bp-scan">全表扫描 40 页</button><button class="b sm" id="bp-reset">清空重来</button>
+   </div>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="bp-head"><span>← 最近使用</span><span>最久未用，先被淘汰 →</span></div>
+     <div class="bp-slots" id="bp-slots"></div>
+     <div class="legend"><span><i class="sq sw" style="background:var(--rs)"></i>热点页 P1–P6</span><span><i class="sq sw" style="background:var(--ss)"></i>普通页</span><span><i class="sq sw" style="background:var(--pale);outline:1px solid var(--rule)"></i>扫描页 S1–S40</span><span><i class="dash"></i>虚线格 = 冷区（old）</span></div>
+    </div>
+    <div class="side">
+     <div class="ro">
+      <div class="k"><b id="bp-hr">—</b><span>累计命中率</span></div>
+      <div class="k ok"><b id="bp-last">—</b><span>最近一轮热点访问命中率</span></div>
+      <div class="k hot"><b id="bp-ev">—</b><span>上次扫描挤掉的热点页</span></div>
+     </div>
+     <div class="stp" id="bp-say" aria-live="polite"></div>
+     <ul class="log" id="bp-log" aria-label="操作记录"></ul>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>数据库自己管理页缓存（InnoDB 的 Buffer Pool、PostgreSQL 的 shared_buffers），因为它比操作系统更清楚哪些页重要。朴素 LRU 有个弱点：一次大扫描（报表、备份、全表导出）会读进大量只用一次的页，把真正的热点页挤出去，扫描结束后热点查询全部打到磁盘上。InnoDB 的办法是把 LRU 链表分成 young / old 两段，old 段默认约占 3/8。新读入的页先放到 old 段头部，只有在 old 段里停留超过 <code>innodb_old_blocks_time</code> 之后再被访问，才会晋升到 young 段。PostgreSQL 则给大表的顺序扫描分配一个小的环形缓冲区（ring buffer）。这也解释了为什么在 OLTP 库上跑大型分析查询会拖慢线上请求：资源争用正是 OLTP 和 OLAP 分家的原因之一（笔记 2.2）。</p>
+  </article>
+ </div>
+</section>

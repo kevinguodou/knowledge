@@ -1,0 +1,148 @@
+
+<!-- ============ 1 定位 ============ -->
+<section class="band pale" id="why">
+ <div class="wrap">
+  <div class="sh"><h2>这个专题研究什么</h2><p class="q">研究数据库不能只停留在「怎么建表、怎么写 SQL」。要回答的是：一条 SQL 从应用发出后，数据库内部究竟做了什么？数据最终放在哪里？并发写入如何保证正确？单机失效或网络分区时系统如何处理？</p></div>
+
+  <div class="cols2">
+   <div>
+    <h4 style="margin-bottom:6px">要建立的四种能力 <span class="small">1.2</span></h4>
+    <ol class="ladder">
+     <li><b>1</b><span>分类能力</span><p>判断一个数据库属于什么技术路线：关系型、文档型、键值型、列式、图、向量的本质差异。</p></li>
+     <li><b>2</b><span>机制理解</span><p>能解释索引、事务、MVCC、WAL、B+Tree、LSM-Tree、优化器、复制、分片和共识协议怎样工作。</p></li>
+     <li><b>3</b><span>选型能力</span><p>从数据模型、读写模式、一致性、延迟、吞吐、容量、成本和运维复杂度出发做选择。</p></li>
+     <li><b>4</b><span>架构设计</span><p>理解单机、主从、分布式数据库、数据仓库、数据湖和多数据库组合架构。</p></li>
+    </ol>
+   </div>
+   <div>
+    <h4 style="margin-bottom:6px">研究对象分四层 <span class="small">1.3</span></h4>
+    <ol class="ladder">
+     <li><b>1</b><span>理论</span><p>数据模型、事务理论、存储结构、分布式系统 <small>关注：为什么这样设计</small></p></li>
+     <li><b>2</b><span>技术</span><p>存储引擎、索引、执行引擎、复制和分片 <small>关注：如何实现</small></p></li>
+     <li><b>3</b><span>产品</span><p>PostgreSQL、MySQL、Redis、MongoDB、ClickHouse 等 <small>关注：各自如何取舍</small></p></li>
+     <li><b>4</b><span>应用</span><p>OLTP、OLAP、缓存、搜索、实时分析、AI 数据检索 <small>关注：在什么场景使用</small></p></li>
+    </ol>
+   </div>
+  </div>
+
+  <article class="demo" id="d-dims">
+   <div class="dh"><h3>分类维度练习：它到底是「哪一种」东西？</h3><div class="tags"><span class="tag">1.4 必须区分的核心术语</span><span class="tag">4.4 三个分类维度</span></div></div>
+   <p class="how">每张卡片是一个常见名词。判断它属于哪个维度：逻辑模型、物理布局、存储组织、工作负载、产品、机制，还是数据基础设施。答完会告诉你为什么。</p>
+   <div class="dg">
+    <div class="stage pad">
+     <div class="dm-top"><span class="small" id="dm-prog"></span><span class="small" id="dm-score"></span></div>
+     <p class="dm-card" id="dm-card" aria-live="polite"></p>
+     <div class="dm-opts" id="dm-opts" role="group" aria-label="选择维度"></div>
+     <p class="note" id="dm-fb" aria-live="polite"></p>
+     <div class="row"><button class="b p" id="dm-next" disabled>下一张</button><button class="b" id="dm-reset">重新开始</button></div>
+    </div>
+    <div class="side">
+     <div><h4 style="margin-bottom:6px">已分好的卡片</h4><div class="dm-bins" id="dm-bins"></div></div>
+     <p class="note"><b>这说明</b>笔记反复强调三组「不是一回事」：<b style="display:inline;color:var(--ink)">数据库模型与存储结构</b>（关系型是逻辑模型，行存列存是物理布局）；<b style="display:inline;color:var(--ink)">产品与架构</b>（PostgreSQL 是产品，MVCC 是并发控制机制，B+Tree 是索引结构，主从复制是高可用机制）；<b style="display:inline;color:var(--ink)">数据库与数据基础设施</b>（Kafka、对象存储会和数据库协同，但不都是 DBMS）。还要把「行式/列式」「B+Tree/LSM-Tree」「OLTP/OLAP」看成三个独立的维度：它们相关，但不在同一个分类轴上。</p>
+    </div>
+   </div>
+   <div class="scrollx" style="margin-top:18px"><table class="tbl">
+    <thead><tr><th>概念</th><th>含义</th><th>代表</th></tr></thead>
+    <tbody>
+     <tr><td>Database</td><td>数据的逻辑集合或组织形式</td><td>MySQL 中的一个数据库</td></tr>
+     <tr><td><span class="t" data-k="dbms">DBMS</span></td><td>管理数据库的软件系统</td><td>PostgreSQL、MySQL</td></tr>
+     <tr><td><span class="t" data-k="engine">Storage Engine</span></td><td>负责数据物理存储、索引和相关操作的引擎</td><td>InnoDB、RocksDB</td></tr>
+     <tr><td>Database Cluster</td><td>多个数据库节点组成的集群</td><td>TiDB Cluster</td></tr>
+     <tr><td>Data Warehouse</td><td>面向分析和报表的数据管理系统</td><td>Snowflake、BigQuery</td></tr>
+     <tr><td>Data Lake</td><td>用对象存储等保存大规模原始数据的数据架构</td><td>S3 + Parquet</td></tr>
+     <tr><td><span class="t" data-k="lakehouse">Lakehouse</span></td><td>在数据湖存储上提供表管理、事务和分析能力的架构</td><td>Iceberg + Spark/Trino</td></tr>
+     <tr><td>Database Service</td><td>把数据库作为托管服务提供的平台</td><td>Amazon RDS、Cloud SQL</td></tr>
+    </tbody></table></div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 2 演进 ============ -->
+<section class="band" id="history">
+ <div class="wrap">
+  <div class="sh"><h2>数据库为什么不断演进</h2><p class="q">本质上，是计算机系统面对不断变化的数据规模、数据结构、访问方式和可靠性要求，一次又一次做技术权衡。新技术并没有完全取代旧技术：关系型数据库仍承担大量核心交易，Redis 没有取代 MySQL，向量数据库也没有取代搜索引擎。</p></div>
+
+  <article class="demo" id="d-evo" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>七个阶段，但它们一直共存到今天</h3><div class="tags"><span class="tag">2.1 演进路线</span><span class="tag">2.2 六个驱动力</span></div></div>
+   <p class="how">点时间轴上的任一阶段，看它的特征、突破和代表产品。再点下面的「驱动力」，看是哪种压力推出了哪些阶段。横条一直延伸到右端，表示那条技术路线今天仍在使用。年份是大致起点，仅供定位。</p>
+   <div class="stage pad"><div class="fig"><svg id="evo-svg" role="img" aria-label="数据库技术演进时间轴"></svg></div></div>
+   <div class="row" style="margin:12px 0 4px"><span class="small">驱动力：</span><div class="seg" id="evo-drv" role="group" aria-label="驱动力"></div></div>
+   <div class="dg" style="margin-top:12px">
+    <div class="stp" id="evo-info" aria-live="polite"></div>
+    <div class="side"><p class="note" id="evo-drv-say" aria-live="polite"></p></div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ 3 地图 ============ -->
+<section class="band pale" id="map">
+ <div class="wrap">
+  <div class="sh"><h2>知识地图：八个模块，六条主线</h2><p class="q">模块按「研究对象和技术问题」划分，不按产品品牌划分。纵向看是从理论到实现再到应用；横向看，不同产品共享底层技术，只是侧重不同。所以学某个产品之前，先掌握它背后的通用理论。</p></div>
+  <article class="demo" id="d-map" style="margin-top:0;border-top:0;padding-top:0">
+   <div class="dh"><h3>选一条主线，看它怎样穿过各个模块</h3><div class="tags"><span class="tag">3.1 八大模块</span><span class="tag">6.1–6.6 六条逻辑主线</span></div></div>
+   <p class="how">先选一条主线，链条上的每一环都可以点：对应模块会高亮，右侧给出解释和可以动手的实验链接。点模块卡片的标题可以直接跳到该模块。</p>
+   <div class="thr" id="map-thr" role="group" aria-label="六条主线"></div>
+   <div class="chain" id="map-chain" aria-label="主线链条"></div>
+   <div class="kmap" id="map-k">
+    <svg id="map-svg" aria-hidden="true"></svg>
+    <div class="kgrid" id="map-grid"></div>
+   </div>
+   <div class="mpanel">
+    <div class="stp" id="map-info" aria-live="polite"></div>
+    <p class="note" id="map-why" aria-live="polite"></p>
+   </div>
+  </article>
+ </div>
+</section>
+
+<!-- ============ M01 基础理论 ============ -->
+<section class="band" id="m01">
+ <div class="wrap">
+  <div class="mh"><span class="ml">01</span><div><h2>数据库基础理论</h2><p class="q">数据库为什么产生？需要满足什么基本要求？</p></div></div>
+  <div class="intro">
+   <div><p class="lead">在数据库出现之前，程序直接读写文件：数据冗余、多个程序共享困难，并发和故障恢复全靠应用自己写。DBMS 把这些共性难题收拢到一个系统里，再用<span class="t" data-k="independence">数据独立性</span>把「应用怎么看数据」和「数据在磁盘上怎么放」分开。这个模块还建立评价数据库的共同语言：负载类型、延迟、吞吐、可用性、持久性和成本。</p>
+    <dl class="io"><dt>研究对象</dt><dd>数据管理发展史、DBMS、数据独立性、ACID、分类、负载、评价指标</dd><dt>主要输出</dt><dd>数据库基本理论体系</dd></dl></div>
+   <p class="hs"><b>通俗地说</b>文件系统像自己家里的储物间，东西放哪只有你知道；数据库像一座有管理员的仓库：你只说「要 3 号货」，管理员决定货放在哪个架子、怎样防止两个人同时拿走最后一件、停电后怎样对账。</p>
+  </div>
+  <div class="subs"></div>
+
+  <article class="demo" id="d-indep">
+   <div class="dh"><h3>直接读文件 vs 交给 DBMS：一次变化，两种后果</h3><div class="tags"><span class="tag">1.1 文件系统时代</span><span class="tag">1.3 数据独立性</span><span class="tag">5.1 关系模型</span></div></div>
+   <p class="how">两个程序都要读「用户 2 的城市」。左边直接解析文件，右边写 SQL。点一种变化，看两边各自会发生什么。</p>
+   <div class="row" style="margin-bottom:12px"><div class="seg" id="ind-chg" role="group" aria-label="发生的变化"></div></div>
+   <div class="cols2">
+    <div class="stage pad ind-side">
+     <h4>方式 A：应用直接读文件</h4>
+     <pre class="codebox" id="ind-file"></pre>
+     <pre class="codebox ind-code" id="ind-fcode"></pre>
+     <p class="ind-res" id="ind-fres" aria-live="polite"></p>
+    </div>
+    <div class="stage pad ind-side">
+     <h4>方式 B：通过 DBMS 访问</h4>
+     <pre class="sql" id="ind-sql"></pre>
+     <div class="ind-dbms" id="ind-dbms"></div>
+     <p class="ind-res" id="ind-dres" aria-live="polite"></p>
+    </div>
+   </div>
+   <p class="note" style="margin-top:14px"><b>这说明</b>Codd 关系模型的核心思想是：应用程序不应该依赖数据实际存储在磁盘上的方式，而应该通过抽象的数据模型来管理数据。<b style="display:inline;color:var(--ink)">物理独立性</b>让 DBMS 可以换布局、加索引而不影响应用；<b style="display:inline;color:var(--ink)">逻辑独立性</b>让表结构演进时旧查询照常工作。并发控制、故障恢复、权限这些「每个应用都要重写一遍」的东西，也一并交给了 DBMS。这就是数据库和普通文件存储的本质区别。</p>
+  </article>
+
+  <article class="demo" id="d-load">
+   <div class="dh"><h3>负载指纹：OLTP、OLAP 和 HTAP 长得不一样</h3><div class="tags"><span class="tag">1.6 负载特征</span><span class="tag">1.7 评价体系</span><span class="tag">5.5 工作负载理论</span><span class="tag">12.4 问题十</span></div></div>
+   <p class="how">选一个业务场景，或者直接拖动六个负载特征。左边雷达图是这份负载的「指纹」，右边是几种存储架构与它的匹配程度。打分是帮助理解的启发式示意，不是选型公式。</p>
+   <div class="row" style="margin-bottom:10px"><div class="seg" id="ld-pre" role="group" aria-label="业务场景"></div></div>
+   <div class="dg even">
+    <div class="stage pad">
+     <div class="fig radar"><svg id="ld-svg" role="img" aria-label="负载特征雷达图"></svg></div>
+     <div id="ld-ctl"></div>
+    </div>
+    <div class="side">
+     <div class="fit" id="ld-bars"></div>
+     <p class="note" id="ld-say" aria-live="polite"></p>
+     <p class="note"><b>这说明</b><span class="t" data-k="oltp">OLTP</span> 是大量短小的读写，每次只碰几行，要低延迟和强一致；<span class="t" data-k="olap">OLAP</span> 是少量重查询，扫描海量行、只看几列、做聚合，要高吞吐扫描。两者争抢同一套资源，才发展出行存 + B+Tree 和列存 + 向量化两套架构，以及试图兼顾的 <span class="t" data-k="htap">HTAP</span>。评价一个数据库时，延迟、吞吐、可用性、持久性和成本必须放在具体负载下比较。</p>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>

@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "knowledge-static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-c",
+        "import sys; sys.path=[p for p in sys.path if p]; import os; os.chdir('/private/tmp/claude-501/s/090936490136/scratchpad/site'); import runpy; sys.argv=['http.server','8765','--bind','127.0.0.1']; runpy.run_module('http.server', run_name='__main__')"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "math-map",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-c",
+        "import sys; sys.path=[p for p in sys.path if p]; import os; os.chdir('/private/tmp/claude-501/s/976186924165/scratchpad/site'); import runpy; sys.argv=['http.server','8766','--bind','127.0.0.1']; runpy.run_module('http.server', run_name='__main__')"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "database-page",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-c",
+        "import sys; sys.path=[p for p in sys.path if p]; import os; os.chdir('/private/tmp/claude-501/s/566796843310/scratchpad/site'); import runpy; sys.argv=['http.server','8767','--bind','127.0.0.1']; runpy.run_module('http.server', run_name='__main__')"
+      ],
+      "port": 8767
+    }
+  ]
+}
